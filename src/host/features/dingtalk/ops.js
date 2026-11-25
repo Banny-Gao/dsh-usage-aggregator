@@ -7,7 +7,16 @@
 //   2. 绝不信「发送任务 ID」是消息 ID —— 发完必须回查，回查不到就报「未确认送达」；
 //   3. 任何回显都带「姓名 + 唯一标识片段」，避免同名发错人。
 
-import { runProcess } from '../../shared/cmd.js';
+import { runProcess, runProcessStreaming } from '../../shared/cmd.js';
+import {
+  AUTH_PHASE_DONE,
+  AUTH_PHASE_FAILED,
+  AUTH_PHASE_WAITING,
+  createAuthState,
+  parseAuthProgress,
+  parseAuthResult,
+  pickAuthProfile,
+} from './auth.js';
 import { detectEnvironment, installDws } from './install.js';
 import { explainFailure, runDws } from './dws.js';
 import { collectChats, collectMessages, collectPeople, idHint } from './shapes.js';
@@ -24,6 +33,26 @@ export const UNREAD_MESSAGE_LIMIT = 5;
 
 /** 回查时用来定位消息的关键词长度。 */
 const KEYWORD_LENGTH = 18;
+
+/**
+ * 设备授权的超时（毫秒）。
+ *
+ * 设备码本身 900 秒有效，CLI 每 5 秒轮询一次 —— 超时给到 10 分钟，
+ * 比设备码的有效期长一点，用户不会在最后关头被插件单方面掐断。
+ */
+const AUTH_TIMEOUT_MS = 600000;
+
+/**
+ * 把一段输出压成一行能给人看的话（失败原因用）。
+ *
+ * @param {string} text 原始输出。
+ * @returns {string} 一行说明；没有内容就是空串。
+ */
+function tailOf(text) {
+  const lines = String(text ?? '').split('\n').filter((line) => line.trim() !== '');
+  if (lines.length === 0) return '';
+  return lines.slice(-3).join(' ').slice(0, 300);
+}
 
 /**
  * 在 JSON 里深找一个带指定键名的值。
@@ -108,6 +137,10 @@ export function createOps(deps = {}) {
   const hasCustomDws = deps.dws !== undefined && deps.dws !== null;
   /** 跑外部命令。 */
   const runner = deps.run ?? runProcess;
+  /** 流式跑命令（设备授权要边跑边收输出，才拿得到中间态的设备码）。 */
+  const streamer = deps.stream ?? runProcessStreaming;
+  /** 授权成功后的收尾（面板那侧去触发一次轮询）。 */
+  const onAuthSuccess = typeof deps.onAuthSuccess === 'function' ? deps.onAuthSuccess : () => {};
   /** 环境探测（可注入，便于自检）。 */
   const detect = deps.detect ?? ((options) => detectEnvironment(options));
   /** 装 dws（可注入，便于自检）。 */
@@ -119,6 +152,8 @@ export function createOps(deps = {}) {
   const resolvedBySession = new Map();
   /** dws 是否装着的探测结果。 */
   let probe = null;
+  /** 设备授权的状态（授权要等用户扫码，HTTP 不能一直挂着）。 */
+  let auth = createAuthState();
   /** 安装任务状态（装 dws 可能要一两分钟，HTTP 不能一直挂着）。 */
   let installJob = {
     running: false,
@@ -239,6 +274,175 @@ export function createOps(deps = {}) {
    */
   function installState() {
     return { ...installJob };
+  }
+
+  /**
+   * 读授权状态（面板轮询用）。
+   *
+   * @returns {object} 授权状态。
+   */
+  function authState() {
+    return {
+      running: auth.running,
+      phase: auth.phase,
+      userCode: auth.userCode,
+      verifyUrl: auth.verifyUrl,
+      profile: auth.profile,
+      ok: auth.ok,
+      error: auth.error,
+      startedAt: auth.startedAt,
+      finishedAt: auth.finishedAt,
+    };
+  }
+
+  /**
+   * 记一次授权失败。
+   *
+   * @param {string} message 失败原因。
+   */
+  function failAuth(message) {
+    auth.ok = false;
+    auth.error = message;
+    auth.phase = AUTH_PHASE_FAILED;
+    auth.running = false;
+    auth.finishedAt = now();
+  }
+
+  /**
+   * 挑这次授权要用的 profile。
+   *
+   * 优先用**过期**的那个（它的令牌刷不动了，正是要重新授权的那个）；
+   * 没有过期的就用当前 profile。问不出来就不带 --profile。
+   *
+   * @returns {Promise<{id: string, corpName: string, userName: string}|null>} 挑中的 profile。
+   */
+  async function pickLoginProfile() {
+    const result = await callDws(['profile', 'list']);
+    if (result.ok !== true) return null;
+    return pickAuthProfile(result.json);
+  }
+
+  /**
+   * 后台跑一次设备授权。
+   *
+   * 授权全程由 dws CLI 完成 —— 插件不碰凭据，只负责把设备码与验证链接摆到用户面前，
+   * 以及如实汇报结果。
+   *
+   * @param {{id: string}|null} picked 要用的 profile（没有就是 null）。
+   * @returns {Promise<void>} 完成。
+   */
+  async function runLogin(picked) {
+    const bin = probe?.value?.path ?? '';
+    const args = ['auth', 'login', '--device'];
+    if (picked !== null) args.push('--profile', picked.id);
+
+    let stdoutSeen = '';
+    let stderrSeen = '';
+    let result = null;
+
+    /**
+     * 记一段输出：认出设备码与验证链接就**立刻**记下来（中间态，用户要马上扫码）。
+     *
+     * ⚠️ 真 CLI 把设备码与那几行进度打在 **stderr** 上（stdout 只留最后那份结果
+     * JSON）—— 只认 stdout 的话，面板永远等不到码，用户看着「授权中…」干等。
+     *
+     * @param {string} text 这一路流到目前为止的全部输出。
+     */
+    function absorb(text) {
+      const progress = parseAuthProgress(text);
+      if (progress.userCode !== '') auth.userCode = progress.userCode;
+      if (progress.verifyUrl !== '') auth.verifyUrl = progress.verifyUrl;
+    }
+
+    try {
+      result = await streamer(bin === '' ? 'dws' : bin, args, {
+        timeoutMs: AUTH_TIMEOUT_MS,
+        env,
+        onStdout: (chunk) => {
+          stdoutSeen += chunk;
+          absorb(stdoutSeen);
+        },
+        onStderr: (chunk) => {
+          stderrSeen += chunk;
+          absorb(stderrSeen);
+        },
+      });
+    } catch (error) {
+      failAuth(String(error?.message ?? error));
+      return;
+    }
+
+    if (result.missing === true) {
+      failAuth('本机没有装 dws 命令');
+      return;
+    }
+    if (result.timedOut === true) {
+      failAuth('授权超时（一直没等到扫码确认）');
+      return;
+    }
+    if (result.ok !== true) {
+      // 失败原因先看结果 JSON 里的 message（最具体），再看 stderr 末尾那几行。
+      // ⚠️ 真 CLI 的进度行与设备码在 stderr、结果 JSON 在 stdout ——
+      // 只看 stderr 会把「用户拒绝了授权」说成「Waiting for user authorization」。
+      const failed = parseAuthResult(result.stdout + '\n' + result.stderr);
+      const detail = failed.error !== ''
+        ? failed.error
+        : (tailOf(result.stderr) !== '' ? tailOf(result.stderr) : tailOf(result.stdout));
+      failAuth(detail === '' ? 'dws auth login 失败（退出码 ' + result.code + '）' : detail);
+      return;
+    }
+
+    // 结果 JSON 认两路流：真 CLI 把它打在 stdout，但失败与提示在 stderr，
+    // 两边一起认才不会在「结果换了个流」的形态下误判成没返回结果。
+    const parsed = parseAuthResult(result.stdout + '\n' + result.stderr);
+    if (parsed.ok !== true) {
+      failAuth(parsed.error === '' ? '授权没成功（dws 没有返回结果）' : parsed.error);
+      return;
+    }
+
+    auth.ok = true;
+    auth.error = '';
+    auth.phase = AUTH_PHASE_DONE;
+    auth.running = false;
+    auth.finishedAt = now();
+    // 登录态变了：作废探测缓存，下一次 status() 会重新探，loggedIn 才变成 yes。
+    probe = null;
+    try {
+      onAuthSuccess();
+    } catch {
+      /* 收尾失败不影响授权结果 */
+    }
+  }
+
+  /**
+   * 发起一次设备授权（后台跑，调用方立刻返回）。
+   *
+   * @returns {Promise<{ok: boolean, started?: boolean, error?: string, auth?: object}>} 启动结果。
+   */
+  async function startAuth() {
+    // 先占位：探测环境与挑 profile 也要时间，不占位的话连点两下会起两个进程。
+    if (auth.running) return { ok: false, error: '授权已经在进行中' };
+    auth = { ...createAuthState(), running: true, phase: AUTH_PHASE_WAITING, startedAt: now() };
+
+    let picked = null;
+    try {
+      const state = await availability();
+      if (state.installed !== true) {
+        const message = '本机没有装 dws 命令';
+        failAuth(message);
+        return { ok: false, error: message };
+      }
+      picked = await pickLoginProfile();
+    } catch (error) {
+      // 探测环境这一步不该把异常甩给 HTTP 层：如实报一句，状态也别卡在「在跑」。
+      const message = String(error?.message ?? error);
+      failAuth(message);
+      return { ok: false, error: message };
+    }
+
+    auth.profile = picked === null ? '' : picked.id;
+    void runLogin(picked);
+    return { ok: true, started: true, auth: authState() };
   }
 
   /**
@@ -516,6 +720,10 @@ export function createOps(deps = {}) {
     ensureInstalled,
     /** 读安装任务状态。 */
     installState,
+    /** 发起一次设备授权（后台跑）。 */
+    startAuth,
+    /** 读授权状态。 */
+    authState,
     settings,
     saveSettings,
     resolveRecipient,

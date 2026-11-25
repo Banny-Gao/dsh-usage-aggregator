@@ -2,11 +2,12 @@
 //
 // 浏览器侧入口：同源 HTTP 路由的声明层。
 //
-// 六条路由：
+// 七条路由：
 //   GET  <base>/settings        —— 读设置与状态（面板初始化）
 //   POST <base>/settings/save   —— 保存设置（开关、轮询间隔）
 //   POST <base>/poll            —— 手动拉一次钉钉消息
 //   POST <base>/install         —— 启动一次 dws 安装（缺依赖时自动补装）
+//   POST <base>/auth/login      —— 发起一次设备授权（扫码即登录，不用去终端敲命令）
 //   GET  <base>/pending         —— 读待处理清单（页面上的小徽标按它提示）
 //   POST <base>/ignore          —— 把一条从待处理清单里去掉（用户点【忽略】）
 //
@@ -31,6 +32,7 @@ export function createRouteSpecs(options) {
     { method: 'POST', path: `${prefix}/settings/save`, run: (body) => controller.saveSettings(body) },
     { method: 'POST', path: `${prefix}/poll`, run: () => controller.pollNow() },
     { method: 'POST', path: `${prefix}/install`, run: () => controller.install() },
+    { method: 'POST', path: `${prefix}/auth/login`, run: () => controller.authLogin() },
     { method: 'GET', path: `${prefix}/pending`, run: () => controller.pending() },
     { method: 'POST', path: `${prefix}/ignore`, run: (body) => controller.ignore(body) },
   ];

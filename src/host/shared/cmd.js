@@ -19,7 +19,7 @@
 //   3. 命令与参数里出现 CR / LF 一律拒绝 —— cmd.exe 把它当命令分隔符，
 //      挡不住就等于开了命令注入的口子。
 
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { stat } from 'node:fs/promises';
 import { delimiter, extname, isAbsolute, join } from 'node:path';
 
@@ -190,3 +190,106 @@ export function runProcess(command, args, options = {}) {
     });
   }));
 }
+
+/**
+ * 跑一条命令，边跑边收输出。
+ *
+ * 为什么要另有一个函数：runProcess 用 execFile **一次性**收全部输出 ——
+ * 拿不到「命令还在跑的时候已经打出来的那几行」。设备授权正是这种形状：
+ * dws 先打出设备码与验证链接，然后停下来等用户扫码，这两行必须**立刻**拿给
+ * 用户看，等命令结束就晚了（用户还没扫码，命令也不会结束）。
+ *
+ * Windows 上的解析与换行防护复用 prepare()，与 runProcess 一致；
+ * 返回值同形，调用方好复用同一套判断。
+ *
+ * @param {string} command 可执行文件名或路径。
+ * @param {string[]} args 参数列表。
+ * @param {{cwd?: string, env?: object, timeoutMs?: number, onStdout?: Function, onStderr?: Function}} options 运行选项。
+ * @returns {Promise<{ok: boolean, code: number|null, stdout: string, stderr: string, timedOut: boolean, missing: boolean}>} 运行结果。
+ */
+export function runProcessStreaming(command, args, options = {}) {
+  const list = Array.isArray(args) ? args.map((item) => String(item)) : [];
+  const env = options.env === undefined ? process.env : { ...process.env, ...options.env };
+  const timeout = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const onStdout = typeof options.onStdout === 'function' ? options.onStdout : () => {};
+  const onStderr = typeof options.onStderr === 'function' ? options.onStderr : () => {};
+
+  return prepare(String(command), list, env).then((ready) => new Promise((resolve) => {
+    let stdout = '';
+    let stderr = '';
+    let exitCode = null;
+    let timedOut = false;
+    let missing = false;
+    let settled = false;
+    let timer = null;
+
+    /**
+     * 收尾：只跑一次。
+     */
+    function settle() {
+      if (settled) return;
+      settled = true;
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      resolve({
+        ok: exitCode === 0,
+        code: exitCode === null ? 1 : exitCode,
+        stdout,
+        stderr,
+        timedOut,
+        // 可执行文件不存在（ENOENT）与「跑起来了但退出码非零」是两回事，
+        // 与 runProcess 一样单独标出来。
+        missing,
+      });
+    }
+
+    const child = spawn(ready.command, ready.args, {
+      cwd: options.cwd,
+      env,
+      windowsHide: true,
+      windowsVerbatimArguments: ready.verbatim,
+    });
+
+    if (timeout > 0) {
+      timer = setTimeout(() => {
+        timedOut = true;
+        try {
+          child.kill();
+        } catch {
+          /* 已经退出了 */
+        }
+      }, timeout);
+    }
+
+    child.stdout?.on('data', (chunk) => {
+      const text = chunk.toString('utf8');
+      stdout += text;
+      // 回调是调用方的事：它抛了也不能把宿主进程带崩。
+      try {
+        onStdout(text);
+      } catch {
+        /* 回调自己的问题 */
+      }
+    });
+    child.stderr?.on('data', (chunk) => {
+      const text = chunk.toString('utf8');
+      stderr += text;
+      try {
+        onStderr(text);
+      } catch {
+        /* 回调自己的问题 */
+      }
+    });
+    child.on('error', (error) => {
+      if (error?.code === 'ENOENT') missing = true;
+      settle();
+    });
+    child.on('close', (code) => {
+      exitCode = typeof code === 'number' ? code : null;
+      settle();
+    });
+  }));
+}
+

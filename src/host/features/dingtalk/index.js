@@ -45,7 +45,13 @@ export function apply(ctx, featureConfig = {}, shared) {
   const config = featureConfig !== null && typeof featureConfig === 'object' ? featureConfig : {};
   const base = `${shared.base}/${routePrefix}`;
 
-  const ops = createOps({ env: process.env });
+  const ops = createOps({
+    env: process.env,
+    // 授权刚成功时顺手拉一次：面板上那条「还没登录」的旧错误该消失了。
+    onAuthSuccess: () => {
+      if (enabled) void receiverOf().poll();
+    },
+  });
   const contextReader = createContextReader();
 
   /** 可选服务：卡片 / 技能 / 会话注册表。 */
@@ -199,7 +205,15 @@ export function apply(ctx, featureConfig = {}, shared) {
           const settings = await ops.settings(config.enabled === true);
           const availability = await ops.availability();
           const state = receiverOf().status();
-          return { ok: true, enabled, settings, availability, install: ops.installState(), ...state };
+          return {
+            ok: true,
+            enabled,
+            settings,
+            availability,
+            install: ops.installState(),
+            auth: ops.authState(),
+            ...state,
+          };
         },
         async saveSettings(body) {
           const result = await ops.saveSettings(body);
@@ -209,6 +223,9 @@ export function apply(ctx, featureConfig = {}, shared) {
         },
         async install() {
           return ops.startInstall();
+        },
+        async authLogin() {
+          return ops.startAuth();
         },
         async pending() {
           return { ok: true, ...receiverOf().pending() };

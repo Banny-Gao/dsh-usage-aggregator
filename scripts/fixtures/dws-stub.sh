@@ -16,6 +16,11 @@
 
 set -u
 
+# 把这次收到的参数记到文件里（自检要验「--profile 带对了」「没起第二个进程」）。
+if [ -n "${DWS_STUB_ARGS_FILE:-}" ]; then
+  printf 'dws-stub %s\n' "$*" >> "$DWS_STUB_ARGS_FILE"
+fi
+
 # 当前毫秒时间戳。
 now_ms() {
   node -e 'process.stdout.write(String(Date.now()))'
@@ -159,6 +164,66 @@ case "$command_name" in
     esac
     ;;
 
+  profile)
+    case "$sub_name" in
+      list)
+        # profile 列表（按真 CLI 的形态）：currentProfile 给的是**显示名**，
+        # 同一个身份另有一条稳定标识（corpId:userId）—— 那条是过期的，
+        # 正是要重新授权的那个。
+        printf '{\n  "success": true,\n  "currentProfile": "示例科技-陈世康",\n  "previousProfile": "ding509fc72d6685d56d4ac5d6980864d335:17115982080624778",\n  "profiles": [\n    {\n      "profile": "ding509fc72d6685d56d4ac5d6980864d335:17115982080624778",\n      "corpId": "ding509fc72d6685d56d4ac5d6980864d335",\n      "corpName": "示例科技",\n      "userId": "17115982080624778",\n      "userName": "陈世康",\n      "status": "expired",\n      "isCurrent": false\n    },\n    {\n      "profile": "示例科技-陈世康",\n      "corpId": "ding509fc72d6685d56d4ac5d6980864d335",\n      "corpName": "示例科技",\n      "userId": "17115982080624778",\n      "userName": "陈世康",\n      "status": "active",\n      "isCurrent": true\n    }\n  ]\n}\n'
+        exit 0
+        ;;
+      *)
+        unknown_command
+        ;;
+    esac
+    ;;
+
+  auth)
+    case "$sub_name" in
+      status)
+        # 登录态：没登录（真 CLI 在这里给的是 JSON）。
+        printf '{"success":true,"authenticated":false,"token_valid":false,"message":"旧版登录态已无法由当前认证服务刷新，请把 --profile 参数设置为下方 profile 标识"}\n'
+        exit 0
+        ;;
+
+      login)
+        # 设备授权：先把设备码与验证链接打出来（用户靠它扫码），停一会儿，
+        # 最后给一份结果 JSON —— 真 CLI 就是这个形状。
+        #
+        # ⚠️ 真 CLI 把**进度行与设备码打在 stderr 上**，stdout 只留最后那份结果
+        # JSON（实测：dws auth login --device >out 2>err 时 out 是 0 字节，
+        # 设备码在 err 里）。桩照这个形状打，自检才守得住真形态 ——
+        # 只往 stdout 打的桩，会让「只认 stdout」的读法一路绿灯。
+        code="${DWS_STUB_USER_CODE:-TRFP-DDXS}"
+        {
+          printf '● Step 1: Requesting device authorization code...\n\n'
+          printf '  authorization code: %s\n' "$code"
+          printf '  Authorization code will expire in 900 seconds.\n\n'
+          printf '  Authorization link (code included):\n'
+          printf 'https://login.dingtalk.com/oauth2/device/verify.htm?caller=dws&callerUmt=stub-token&user_code=%s\n\n' "$code"
+          printf '  Link for entering the code manually:\n'
+          printf 'https://login.dingtalk.com/oauth2/device/verify.htm?caller=dws&callerUmt=stub-token\n\n'
+          printf '● Step 2: Waiting for user authorization...\n'
+          printf '  ● [1] polling ... (5s) Waiting for user authorization...\n'
+        } >&2
+        sleep "${DWS_STUB_LOGIN_DELAY:-1}"
+        if [ -n "${DWS_STUB_LOGIN_FAIL:-}" ]; then
+          printf '● Step 3: Exchanging authorization code for Access Token...\n' >&2
+          printf '{\n  "success": false,\n  "message": "授权失败：用户拒绝了本次授权请求",\n  "token_valid": false\n}\n'
+          exit 1
+        fi
+        printf '● Step 3: Exchanging authorization code for Access Token...\n' >&2
+        printf '● Step 4: Checking organization CLI auth status...\n' >&2
+        printf '{\n  "success": true,\n  "message": "登录成功",\n  "token_valid": true,\n  "refresh_token_valid": true,\n  "expires_at": "2099-01-01T00:00:00+08:00",\n  "corp_id": "ding509fc72d6685d56d4ac5d6980864d335",\n  "corp_name": "示例科技",\n  "user_name": "陈世康"\n}\n'
+        exit 0
+        ;;
+
+      *)
+        unknown_command
+        ;;
+    esac
+    ;;
   *)
     unknown_command
     ;;

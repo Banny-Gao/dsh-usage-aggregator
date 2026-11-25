@@ -249,12 +249,68 @@ check('装不上：显示原因', () => {
   assert.ok(html.includes('E404 not found'));
 });
 
-check('装了但没登录：提示用户自己扫码（插件不碰凭据）', () => {
+check('装了但没登录：面板里给一键授权（插件不碰凭据）', () => {
+  const html = markup(renderPanel({
+    availability: { installed: true, version: 'dws 1.0.99', path: '', loggedIn: 'no', installers: [] },
+    auth: { running: false, phase: 'idle', userCode: '', verifyUrl: '', profile: '', ok: false, error: '', startedAt: 0, finishedAt: 0 },
+  }));
+  assert.ok(html.includes('>一键授权<'), '要有【一键授权】按钮');
+  assert.ok(html.includes('不用去终端'), '登录提示要指向面板按钮，不是终端');
+  assert.ok(!html.includes('自动安装 dws'), '已经装了就不该再显示安装按钮');
+});
+
+/* ── 设置页：一键授权 ── */
+
+check('授权中：摆出设备码与可点的验证链接', () => {
+  const html = markup(renderPanel({
+    availability: { installed: true, version: 'dws 1.0.99', path: '', loggedIn: 'no', installers: [] },
+    auth: {
+      running: true,
+      phase: 'waiting',
+      userCode: 'ABCD-1234',
+      verifyUrl: 'https://login.dingtalk.com/oauth2/challenge?code=ABCD-1234',
+      profile: 'default',
+      ok: false,
+      error: '',
+      startedAt: 1,
+      finishedAt: 0,
+    },
+  }));
+  assert.ok(html.includes('ABCD-1234'), '要显示设备码');
+  assert.ok(
+    html.includes('href="https://login.dingtalk.com/oauth2/challenge?code=ABCD-1234"'),
+    '验证链接要能点开（href 在 HTML 里）',
+  );
+  assert.ok(html.includes('复制'), '要有复制按钮');
+  assert.ok(html.includes('授权中'), '按钮要显示进行中');
+});
+
+check('授权失败：显示原因并把按钮留着能再点一次', () => {
+  const html = markup(renderPanel({
+    availability: { installed: true, version: 'dws 1.0.99', path: '', loggedIn: 'no', installers: [] },
+    auth: {
+      running: false,
+      phase: 'failed',
+      userCode: '',
+      verifyUrl: '',
+      profile: 'default',
+      ok: false,
+      error: 'dws auth login 退出码 1',
+      startedAt: 1,
+      finishedAt: 2,
+    },
+  }));
+  assert.ok(html.includes('授权失败'), '要说清是失败');
+  assert.ok(html.includes('dws auth login 退出码 1'), '要给出失败原因');
+  assert.ok(html.includes('>一键授权<'), '按钮要恢复可点（能重试）');
+});
+
+check('老 Host（status 里没有 auth 字段）：渲染不崩，仍有一键授权按钮', () => {
   const html = markup(renderPanel({
     availability: { installed: true, version: 'dws 1.0.99', path: '', loggedIn: 'no', installers: [] },
   }));
-  assert.ok(html.includes('dws auth login'), '要给出登录命令');
-  assert.ok(!html.includes('自动安装 dws'), '已经装了就不该再显示安装按钮');
+  assert.ok(html.includes('>一键授权<'), '老 Host 也要有一键授权按钮');
+  assert.ok(!html.includes('设备码'), '没在授权就不该摆设备码');
 });
 
 /* ── 全局小徽标：待处理清单 ── */

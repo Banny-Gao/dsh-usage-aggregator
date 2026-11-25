@@ -3795,7 +3795,7 @@ var dshUsageAggregator = (function(exports) {
 	* @see src/client/index.js —— 聚合入口用同一套 define，聚合页自己也会显示构建时间。
 	*/
 	var BUILD_AT$1 = (function() {
-		return "2026-11-20 18:07:40";
+		return "2026-11-24 18:58:06";
 	})();
 	/**
 	* 根面板：接口列表 + 详情 + 接入。
@@ -7789,7 +7789,7 @@ var dshUsageAggregator = (function(exports) {
 		dwsVersion: "版本：{version}",
 		dwsPath: "路径：{path}",
 		dwsLoginOk: "已登录（登录态在 dws 那边，插件不碰凭据）。",
-		dwsLoginNo: "还没登录：在终端跑一次 dws auth login 扫码。",
+		dwsLoginNo: "还没登录：点下面的【一键授权】就能在这里扫码，不用去终端。",
 		dwsLoginUnknown: "登录状态没问出来（dws auth status 没给结论）。",
 		dwsInstallHint: "下面这按钮会自动挑一条本机有的路装上：npm 全局 / Homebrew / 官方安装脚本。",
 		dwsInstallNone: "本机没找到可用的安装器（要 npm 或 Homebrew，或能下脚本的 curl）。",
@@ -7802,6 +7802,16 @@ var dshUsageAggregator = (function(exports) {
 		methodNpm: "npm 全局",
 		methodBrew: "Homebrew",
 		methodScript: "官方安装脚本",
+		authLoginBtn: "一键授权",
+		authLoginRunning: "授权中…",
+		authWaiting: "请在钉钉里扫码完成授权（设备码和验证链接在下面）：",
+		authCodeLabel: "设备码",
+		authUrlLabel: "验证链接",
+		authCopy: "复制",
+		authCopied: "已复制",
+		authDone: "授权成功，已登录。",
+		authFailed: "授权失败：{error}",
+		authStartFailed: "授权没启动起来：{error}",
 		close: "关闭",
 		panelTitle: "钉钉待处理（{count} 条）",
 		empty: "现在没有待处理的钉钉消息。",
@@ -7887,7 +7897,7 @@ var dshUsageAggregator = (function(exports) {
 		dwsVersion: "Version: {version}",
 		dwsPath: "Path: {path}",
 		dwsLoginOk: "Logged in (the login state lives in dws; the plugin never touches credentials).",
-		dwsLoginNo: "Not logged in yet: run dws auth login once in a terminal and scan the code.",
+		dwsLoginNo: "Not logged in yet: press “Authorize” below to scan the code here — no terminal needed.",
 		dwsLoginUnknown: "Login state is unknown (dws auth status gave no verdict).",
 		dwsInstallHint: "The button below picks whichever route this machine has: npm global / Homebrew / the official install script.",
 		dwsInstallNone: "No installer available here (needs npm or Homebrew, or curl to fetch the script).",
@@ -7900,6 +7910,16 @@ var dshUsageAggregator = (function(exports) {
 		methodNpm: "npm global",
 		methodBrew: "Homebrew",
 		methodScript: "official script",
+		authLoginBtn: "Authorize",
+		authLoginRunning: "Authorizing…",
+		authWaiting: "Scan the code with DingTalk to finish authorizing (the device code and the verification link are below):",
+		authCodeLabel: "Device code",
+		authUrlLabel: "Verification link",
+		authCopy: "Copy",
+		authCopied: "Copied",
+		authDone: "Authorized — you are logged in.",
+		authFailed: "Authorization failed: {error}",
+		authStartFailed: "Could not start authorization: {error}",
 		close: "Close",
 		panelTitle: "DingTalk pending ({count})",
 		empty: "No pending DingTalk messages.",
@@ -7959,6 +7979,10 @@ var dshUsageAggregator = (function(exports) {
 		/** 启动一次 dws 安装（后台跑，进度靠 status 轮询）。 */
 		install: function() {
 			return callApi("POST", DINGTALK_ENDPOINT + "/install", {});
+		},
+		/** 发起一次钉钉授权（后台跑，进度靠 status 轮询）。 */
+		authLogin: function() {
+			return callApi("POST", DINGTALK_ENDPOINT + "/auth/login", {});
 		},
 		/** 读待处理清单（页面上的小徽标按它提示）。 */
 		pending: function() {
@@ -8065,6 +8089,10 @@ var dshUsageAggregator = (function(exports) {
 		".dsh-dt-msg.is-ok{color:var(--dsw-alias-state-success-primary);}",
 		".dsh-dt-msg.is-warn{color:var(--dsw-alias-state-warn-primary);}",
 		".dsh-dt-foot-note{margin:0;font-size:11px;color:var(--dsw-alias-label-tertiary);}",
+		".dsh-dt-auth{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-2);}",
+		".dsh-dt-auth-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}",
+		".dsh-dt-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:18px;font-weight:600;letter-spacing:.08em;color:var(--dsw-alias-label-primary);}",
+		".dsh-dt-link{font-size:12px;color:var(--dsw-alias-state-info-primary);overflow-wrap:anywhere;}",
 		".dsh-dt-badge-blinking{animation:dsh-dt-badge-pulse 1.8s ease-in-out infinite;}",
 		"@keyframes dsh-dt-badge-pulse{0%,100%{box-shadow:0 0 0 0 rgba(47,111,237,.45);}50%{box-shadow:0 0 0 8px rgba(47,111,237,0);}}",
 		".dsh-dt-badge-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px 10px;border-bottom:1px solid var(--dsw-alias-border-l1);}",
@@ -8668,6 +8696,9 @@ var dshUsageAggregator = (function(exports) {
 		const [busy, setBusy] = useState(false);
 		const [polling, setPolling] = useState(false);
 		const [installing, setInstalling] = useState(false);
+		const [authStarting, setAuthStarting] = useState(false);
+		const [authStartError, setAuthStartError] = useState("");
+		const [copied, setCopied] = useState("");
 		/** Host 那边的安装任务状态（装 dws 要下二进制，可能要一两分钟）。 */
 		const installJob = status?.install ?? {
 			running: false,
@@ -8678,6 +8709,16 @@ var dshUsageAggregator = (function(exports) {
 		};
 		/** 本地刚点了安装，或者 Host 那边正在装 —— 两者取并，按钮才不会点出第二次。 */
 		const installRunning = installing === true || installJob.running === true;
+		/** Host 那边的授权任务状态。老 Host 没有这个字段 —— 当作没在授权（idle）处理。 */
+		const authJob = status?.auth ?? null;
+		const authPhase = authJob !== null && typeof authJob === "object" ? String(authJob.phase ?? "idle") : "idle";
+		/** 授权还在跑：Host 说 running（刚启动，码还没拿到），或停在 waiting（等用户扫码）。 */
+		const authActive = authJob !== null && typeof authJob === "object" && (authJob.running === true || authPhase === "waiting");
+		const authCode = authJob !== null && typeof authJob === "object" ? String(authJob.userCode ?? "") : "";
+		const authUrl = authJob !== null && typeof authJob === "object" ? String(authJob.verifyUrl ?? "") : "";
+		const authError = authJob !== null && typeof authJob === "object" ? String(authJob.error ?? "") : "";
+		/** 授权失败：Host 明确说 failed，或留了错误信息且已经不在跑了。 */
+		const authFailed = authJob !== null && typeof authJob === "object" && (authPhase === "failed" || authError !== "" && authActive !== true);
 		/**
 		* 重新读一次 Host 的状态。
 		*/
@@ -8717,6 +8758,19 @@ var dshUsageAggregator = (function(exports) {
 				window.clearInterval(timer);
 			};
 		}, [installRunning]);
+		useEffect(function() {
+			if (authActive !== true) return void 0;
+			const timer = window.setInterval(function() {
+				api.status().then((result) => {
+					if (result === null || typeof result !== "object") return;
+					setStatus(result);
+					if (result.settings !== null) setSettings(result.settings);
+				}).catch(() => {});
+			}, 2e3);
+			return function() {
+				window.clearInterval(timer);
+			};
+		}, [authActive]);
 		if (settings === null) return h("div", { className: "dsh-dt-page" }, h(Styles$1, null), error !== "" ? h("p", { className: "dsh-dt-msg is-error" }, error) : h("p", { className: "dsh-dt-msg" }, "…"));
 		/**
 		* 改一项设置。
@@ -8796,6 +8850,43 @@ var dshUsageAggregator = (function(exports) {
 				setError(t("installFailed", { error: String(failure.message || failure) }));
 			});
 		};
+		/**
+		* 发起一次授权。
+		*
+		* 授权在 Host 那边后台跑（设备码要等 dws 吐出来），这里只负责把按钮按下去，
+		* 进度靠上面那个轮询看 status。
+		*/
+		const authLogin = () => {
+			setAuthStarting(true);
+			setAuthStartError("");
+			api.authLogin().then((result) => {
+				setAuthStarting(false);
+				if (result !== null && typeof result === "object" && result.auth !== null && result.auth !== void 0) setStatus((current) => current === null ? current : {
+					...current,
+					auth: result.auth
+				});
+				refresh();
+			}).catch((failure) => {
+				setAuthStarting(false);
+				setAuthStartError(t("authStartFailed", { error: String(failure.message || failure) }));
+			});
+		};
+		/**
+		* 复制一段文本（设备码 / 验证链接）。
+		*
+		* 剪贴板可能被浏览器或权限挡住 —— 复制失败就静默，不能把面板搞崩。
+		*
+		* @param {string} text 要复制的文本。
+		*/
+		const copy = (text) => {
+			if (typeof navigator === "undefined" || !navigator.clipboard || typeof navigator.clipboard.writeText !== "function") return;
+			navigator.clipboard.writeText(text).then(() => {
+				setCopied(text);
+				window.setTimeout(() => {
+					setCopied((current) => current === text ? "" : current);
+				}, 1500);
+			}).catch(() => {});
+		};
 		const availability = status?.availability ?? {
 			installed: false,
 			version: "",
@@ -8811,7 +8902,20 @@ var dshUsageAggregator = (function(exports) {
 			hint: t("enabledHint"),
 			checked: settings.enabled === true,
 			onChange: (value) => change("enabled", value)
-		})), h("div", { className: "dsh-dt-card-box" }, h("h3", { className: "dsh-dt-card-title" }, t("sectionStatus")), h("p", { className: "dsh-dt-msg" }, availability.installed === true ? t("dwsReady") + (availability.version !== "" ? "（" + t("dwsVersion", { version: availability.version }) + "）" : "") : t("dwsMissing")), availability.installed === true && availability.path !== "" && availability.path !== "dws" ? h("p", { className: "dsh-dt-msg" }, t("dwsPath", { path: availability.path })) : null, availability.installed === true ? h("p", { className: "dsh-dt-msg" + (availability.loggedIn === "no" ? " is-warn" : "") }, availability.loggedIn === "yes" ? t("dwsLoginOk") : availability.loggedIn === "no" ? t("dwsLoginNo") : t("dwsLoginUnknown")) : null, availability.installed === false ? h("p", { className: "dsh-dt-msg" }, t("dwsInstallHint")) : null, availability.installed === false && installers.length === 0 ? h("p", { className: "dsh-dt-msg is-warn" }, t("dwsInstallNone")) : null, installJob.running === true ? h("p", { className: "dsh-dt-msg" }, methodLabel === "" ? t("installingShort") : t("installing", { method: methodLabel })) : null, installJob.running === false && installJob.ok === true ? h("p", { className: "dsh-dt-msg is-ok" }, t("installDone", { method: methodLabel })) : null, installJob.running === false && installJob.error !== "" ? h("p", { className: "dsh-dt-msg is-error" }, t("installFailed", { error: String(installJob.error) })) : null, h("p", { className: "dsh-dt-msg" }, t("unread", { count: String(status?.unread ?? 0) })), Number.isFinite(status?.pendingCount) && status.pendingCount > 0 ? h("p", { className: "dsh-dt-msg is-warn" }, t("pending", { count: String(status.pendingCount) })) : null, h("p", { className: "dsh-dt-msg" }, at === 0 ? t("neverPolled") : t("lastPoll", {
+		})), h("div", { className: "dsh-dt-card-box" }, h("h3", { className: "dsh-dt-card-title" }, t("sectionStatus")), h("p", { className: "dsh-dt-msg" }, availability.installed === true ? t("dwsReady") + (availability.version !== "" ? "（" + t("dwsVersion", { version: availability.version }) + "）" : "") : t("dwsMissing")), availability.installed === true && availability.path !== "" && availability.path !== "dws" ? h("p", { className: "dsh-dt-msg" }, t("dwsPath", { path: availability.path })) : null, availability.installed === true ? h("p", { className: "dsh-dt-msg" + (availability.loggedIn === "no" ? " is-warn" : "") }, availability.loggedIn === "yes" ? t("dwsLoginOk") : availability.loggedIn === "no" ? t("dwsLoginNo") : t("dwsLoginUnknown")) : null, authActive === true ? h("div", { className: "dsh-dt-auth" }, h("p", { className: "dsh-dt-msg" }, t("authWaiting")), authCode !== "" ? h("div", { className: "dsh-dt-auth-row" }, h("span", { className: "dsh-dt-label" }, t("authCodeLabel")), h("code", { className: "dsh-dt-code" }, authCode), h("button", {
+			type: "button",
+			className: "dsh-dt-btn",
+			onClick: () => copy(authCode)
+		}, copied === authCode ? t("authCopied") : t("authCopy"))) : null, authUrl !== "" ? h("div", { className: "dsh-dt-auth-row" }, h("span", { className: "dsh-dt-label" }, t("authUrlLabel")), h("a", {
+			className: "dsh-dt-link",
+			href: authUrl,
+			target: "_blank",
+			rel: "noopener noreferrer"
+		}, authUrl), h("button", {
+			type: "button",
+			className: "dsh-dt-btn",
+			onClick: () => copy(authUrl)
+		}, copied === authUrl ? t("authCopied") : t("authCopy"))) : null) : null, authPhase === "done" ? h("p", { className: "dsh-dt-msg is-ok" }, t("authDone")) : null, authFailed === true ? h("p", { className: "dsh-dt-msg is-error" }, t("authFailed", { error: authError })) : null, authStartError !== "" ? h("p", { className: "dsh-dt-msg is-error" }, authStartError) : null, availability.installed === false ? h("p", { className: "dsh-dt-msg" }, t("dwsInstallHint")) : null, availability.installed === false && installers.length === 0 ? h("p", { className: "dsh-dt-msg is-warn" }, t("dwsInstallNone")) : null, installJob.running === true ? h("p", { className: "dsh-dt-msg" }, methodLabel === "" ? t("installingShort") : t("installing", { method: methodLabel })) : null, installJob.running === false && installJob.ok === true ? h("p", { className: "dsh-dt-msg is-ok" }, t("installDone", { method: methodLabel })) : null, installJob.running === false && installJob.error !== "" ? h("p", { className: "dsh-dt-msg is-error" }, t("installFailed", { error: String(installJob.error) })) : null, h("p", { className: "dsh-dt-msg" }, t("unread", { count: String(status?.unread ?? 0) })), Number.isFinite(status?.pendingCount) && status.pendingCount > 0 ? h("p", { className: "dsh-dt-msg is-warn" }, t("pending", { count: String(status.pendingCount) })) : null, h("p", { className: "dsh-dt-msg" }, at === 0 ? t("neverPolled") : t("lastPoll", {
 			at: stamp(at),
 			count: String(status?.lastPollCount ?? 0)
 		})), Number.isFinite(status?.lastBaselined) && status.lastBaselined > 0 ? h("p", { className: "dsh-dt-msg is-warn" }, t("baseline", { count: String(status.lastBaselined) })) : null, status?.lastError ? h("p", { className: "dsh-dt-msg is-error" }, String(status.lastError)) : null, h("div", { className: "dsh-dt-field" }, h("div", { className: "dsh-dt-control" }, availability.installed === false ? h("button", {
@@ -8819,7 +8923,12 @@ var dshUsageAggregator = (function(exports) {
 			className: "dsh-dt-btn is-primary",
 			disabled: installRunning,
 			onClick: install
-		}, installRunning ? t("installingShort") : t("installBtn")) : null, h("button", {
+		}, installRunning ? t("installingShort") : t("installBtn")) : null, availability.installed === true && availability.loggedIn !== "yes" ? h("button", {
+			type: "button",
+			className: "dsh-dt-btn is-primary",
+			disabled: authActive === true || authStarting === true,
+			onClick: authLogin
+		}, authActive === true || authStarting === true ? t("authLoginRunning") : t("authLoginBtn")) : null, h("button", {
 			type: "button",
 			className: "dsh-dt-btn",
 			disabled: polling === true || settings.enabled !== true,
@@ -9103,7 +9212,7 @@ var dshUsageAggregator = (function(exports) {
 	* 由 vite 的 define 注入。页面上显示它，是为了回答「我改了代码，怎么没生效」——
 	* 看到旧时间戳就知道进程里的还是旧产物。
 	*/
-	var BUILD_AT = "2026-11-20 18:07:40";
+	var BUILD_AT = "2026-11-24 18:58:06";
 	/**
 	* 声明要等的服务。
 	*

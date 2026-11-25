@@ -20,7 +20,7 @@
 
 import { strict as assert } from 'node:assert';
 import { register } from 'node:module';
-import { access, chmod, constants, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { access, chmod, constants, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,6 +41,7 @@ register('data:text/javascript,' + encodeURIComponent([
 
 // card.js 必须在解析钩子注册**之后**再加载，所以这里用动态 import。
 const { createSendKind } = await import('../src/host/features/dingtalk/card.js');
+const { parseAuthProgress, parseAuthResult, pickAuthProfile } = await import('../src/host/features/dingtalk/auth.js');
 const { explainFailure, runDws } = await import('../src/host/features/dingtalk/dws.js');
 const { detectEnvironment, installDws } = await import('../src/host/features/dingtalk/install.js');
 const { collectChats, collectMessages, collectPeople } = await import('../src/host/features/dingtalk/shapes.js');
@@ -678,6 +679,211 @@ await check('装不上时如实报失败（不假装成功）', async () => {
 });
 
 await rm(FAKE_HOME, { recursive: true, force: true });
+
+console.log('');
+console.log('→ 一键授权：面板点一下就能扫码登录');
+const AUTH_HOME = await mkdtemp(join(tmpdir(), 'dws-auth-'));
+const AUTH_ARGS_FILE = join(AUTH_HOME, 'args.txt');
+
+/** 假环境：dws 就是那份假脚本；登录态由测试自己改（验证缓存作废）。 */
+const authEnv = { loggedIn: 'no' };
+
+/**
+ * 假的环境探测。
+ *
+ * @returns {Promise<object>} 探测结果。
+ */
+function fakeDetect() {
+  return Promise.resolve({
+    installed: true,
+    version: 'dws 0.9.9',
+    path: STUB,
+    loggedIn: authEnv.loggedIn,
+    installers: [],
+  });
+}
+
+/** 真 CLI 的 auth login --device 输出形态（设备码 + 验证链接）。 */
+const REAL_LOGIN_OUTPUT = [
+  '● Step 1: Requesting device authorization code...',
+  '',
+  '  authorization code: TRFP-DDXS',
+  '  Authorization code will expire in 900 seconds.',
+  '',
+  '  Authorization link (code included):',
+  'https://login.dingtalk.com/oauth2/device/verify.htm?caller=dws&callerUmt=abc123&user_code=TRFP-DDXS',
+  '',
+  '  Link for entering the code manually:',
+  'https://login.dingtalk.com/oauth2/device/verify.htm?caller=dws&callerUmt=abc123',
+].join('\n');
+
+await check('parseAuthProgress：从真 CLI 形态的输出里认出设备码与验证链接', () => {
+  const progress = parseAuthProgress(REAL_LOGIN_OUTPUT);
+  assert.equal(progress.userCode, 'TRFP-DDXS', '要认出 authorization code 那一行');
+  assert.ok(progress.verifyUrl.includes('user_code=TRFP-DDXS'), '要挑带 user_code 的那个链接');
+  assert.ok(!progress.verifyUrl.endsWith('callerUmt=abc123'), '不能挑「手动输码」那条链接');
+  const empty = parseAuthProgress('一点线索都没有');
+  assert.equal(empty.userCode, '');
+  assert.equal(empty.verifyUrl, '');
+});
+
+await check('parseAuthResult：尾部那份 JSON 说了算（成功与失败各认一次）', () => {
+  const good = parseAuthResult([
+    '● Step 4: Checking organization CLI auth status...',
+    '{',
+    '  "success": true,',
+    '  "message": "登录成功",',
+    '  "token_valid": true',
+    '}',
+  ].join('\n'));
+  assert.equal(good.ok, true);
+  assert.equal(good.error, '');
+  const bad = parseAuthResult('{\n  "success": false,\n  "message": "授权失败：用户拒绝了本次授权请求",\n  "token_valid": false\n}');
+  assert.equal(bad.ok, false, 'success 为 false 不能算成功');
+  assert.match(bad.error, /用户拒绝/, '失败原因取结果里的 message');
+  const none = parseAuthResult('命令行崩了，什么结果都没有');
+  assert.equal(none.ok, false, '没有结果 JSON 不能算成功');
+  assert.ok(none.error !== '', '没有结果 JSON 时要给一句实话（输出最后一行）');
+});
+
+await check('pickAuthProfile：过期的优先，其次当前的，认不出来就是 null', () => {
+  const expired = pickAuthProfile({
+    success: true,
+    currentProfile: '示例科技-陈世康',
+    profiles: [
+      { profile: 'ding-b:222', corpId: 'ding-b', corpName: '示例科技', userId: '222', userName: '陈世康', status: 'expired', isCurrent: false },
+      { profile: '示例科技-陈世康', corpId: 'ding-a', corpName: '示例科技', userId: '111', userName: '陈世康', status: 'active', isCurrent: true },
+    ],
+  });
+  assert.equal(expired.id, 'ding-b:222', '过期的那个优先于当前的');
+  assert.equal(expired.userName, '陈世康');
+  const current = pickAuthProfile({
+    currentProfile: '示例科技-陈世康',
+    profiles: [
+      { profile: 'ding-a:111', corpId: 'ding-a', corpName: '示例科技', userId: '111', userName: '陈世康', status: 'active', isCurrent: false },
+      { profile: '示例科技-陈世康', corpId: 'ding-a', corpName: '示例科技', userId: '111', userName: '陈世康', status: 'active', isCurrent: true },
+    ],
+  });
+  assert.equal(current.id, 'ding-a:111', '当前那条是显示名时，改用同一个身份的稳定标识');
+  assert.equal(pickAuthProfile('这不是 JSON'), null, '认不出来就返回 null，不猜');
+  assert.equal(pickAuthProfile({ profiles: [] }), null);
+});
+
+await check('pickAuthProfile：真机上 dws profile list 的输出认得出来', () => {
+  // 这一段是真机上 dws v1.0.69 的 profile list --format json 原样输出：
+  // currentProfile 给的是**显示名**，同一个人另有一条稳定标识的条目。
+  const real = JSON.parse([
+    '{',
+    '  "success": true,',
+    '  "currentProfile": "一智科技(成都)有限公司-高志鹏",',
+    '  "previousProfile": "ding509fc72d6685d56d4ac5d6980864d335:17115982080624778",',
+    '  "profiles": [',
+    '    {',
+    '      "profile": "ding509fc72d6685d56d4ac5d6980864d335:17115982080624778",',
+    '      "corpId": "ding509fc72d6685d56d4ac5d6980864d335",',
+    '      "corpName": "一智科技(成都)有限公司",',
+    '      "userId": "17115982080624778",',
+    '      "userName": "高志鹏",',
+    '      "status": "active",',
+    '      "isCurrent": false',
+    '    },',
+    '    {',
+    '      "profile": "一智科技(成都)有限公司-高志鹏",',
+    '      "corpId": "ding509fc72d6685d56d4ac5d6980864d335",',
+    '      "corpName": "一智科技(成都)有限公司",',
+    '      "userName": "高志鹏",',
+    '      "status": "active",',
+    '      "isCurrent": true',
+    '    }',
+    '  ]',
+    '}',
+  ].join('\n'));
+  const picked = pickAuthProfile(real);
+  assert.equal(picked.id, 'ding509fc72d6685d56d4ac5d6980864d335:17115982080624778', '要拿稳定标识那条，不要显示名那条');
+  assert.equal(picked.corpName, '一智科技(成都)有限公司');
+  assert.equal(picked.userName, '高志鹏');
+});
+
+process.env.DWS_STUB_ARGS_FILE = AUTH_ARGS_FILE;
+const authOps = createOps({ detect: fakeDetect });
+
+await check('startAuth：后台发起授权，状态先到 waiting（有设备码与验证链接）', async () => {
+  const started = await authOps.startAuth();
+  assert.equal(started.ok, true, started.error);
+  assert.equal(started.started, true);
+  await waitFor(() => authOps.authState().userCode !== '', 5000);
+  const waiting = authOps.authState();
+  assert.equal(waiting.phase, 'waiting');
+  assert.equal(waiting.userCode, 'TRFP-DDXS');
+  assert.ok(waiting.verifyUrl.includes('user_code=TRFP-DDXS'), '要给出带码的验证链接');
+  assert.equal(waiting.running, true);
+  assert.equal(waiting.ok, false, '还没扫码完不能算成功');
+});
+
+await check('授权在跑时再点一次：拒绝，且不起第二个进程', async () => {
+  const again = await authOps.startAuth();
+  assert.equal(again.ok, false);
+  assert.match(again.error, /已经在进行中/);
+});
+
+await check('授权成功：phase 转 done、ok 为真', async () => {
+  await waitFor(() => authOps.authState().phase === 'done' || authOps.authState().phase === 'failed', 15000);
+  const state = authOps.authState();
+  assert.equal(state.phase, 'done', '授权失败原因：' + state.error);
+  assert.equal(state.ok, true);
+  assert.equal(state.error, '');
+  assert.equal(state.running, false);
+  assert.ok(state.finishedAt > 0, '要有结束时间');
+});
+
+await check('授权时带的是过期那个 profile（--profile 传对了）', async () => {
+  const lines = (await readFile(AUTH_ARGS_FILE, 'utf8')).split('\n').filter((line) => line !== '');
+  const logins = lines.filter((line) => line.includes('auth login --device'));
+  assert.equal(logins.length, 1, '只该起一个授权进程，实际起了 ' + logins.length + ' 个');
+  assert.match(logins[0], /--profile/, '要带 --profile');
+  assert.match(logins[0], /ding509fc72d6685d56d4ac5d6980864d335:17115982080624778/, '带的是过期那个 profile（稳定标识那条）');
+});
+
+await check('授权成功后作废探测缓存：登录态重新探成已登录', async () => {
+  authEnv.loggedIn = 'yes';
+  const probe = await authOps.availability();
+  assert.equal(probe.loggedIn, 'yes', '授权后要重新探测，登录态才认得出来');
+});
+
+const failOps = createOps({ detect: fakeDetect });
+await check('授权失败：phase 是 failed、error 非空，不谎报成功', async () => {
+  process.env.DWS_STUB_LOGIN_FAIL = '1';
+  try {
+    const started = await failOps.startAuth();
+    assert.equal(started.ok, true, started.error);
+    await waitFor(() => failOps.authState().phase === 'failed' || failOps.authState().phase === 'done', 15000);
+  } finally {
+    delete process.env.DWS_STUB_LOGIN_FAIL;
+  }
+  const state = failOps.authState();
+  assert.equal(state.phase, 'failed', '失败要说失败');
+  assert.equal(state.ok, false, '失败不能报成功');
+  assert.ok(state.error !== '', '失败要有原因');
+  assert.match(state.error, /用户拒绝/);
+});
+
+const noDwsOps = createOps({
+  detect: () => Promise.resolve({
+    installed: false,
+    version: '',
+    path: '',
+    loggedIn: 'unknown',
+    installers: [],
+  }),
+});
+await check('本机没装 dws 时如实说没装（不起进程）', async () => {
+  const result = await noDwsOps.startAuth();
+  assert.equal(result.ok, false);
+  assert.match(result.error, /没有装 dws/);
+});
+
+delete process.env.DWS_STUB_ARGS_FILE;
+await rm(AUTH_HOME, { recursive: true, force: true });
 
 console.log('');
 if (failures.length > 0) {

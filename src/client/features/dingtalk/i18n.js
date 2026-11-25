@@ -53,7 +53,7 @@ export const zh = {
   dwsVersion: '版本：{version}',
   dwsPath: '路径：{path}',
   dwsLoginOk: '已登录（登录态在 dws 那边，插件不碰凭据）。',
-  dwsLoginNo: '还没登录：在终端跑一次 dws auth login 扫码。',
+  dwsLoginNo: '还没登录：点下面的【一键授权】就能在这里扫码，不用去终端。',
   dwsLoginUnknown: '登录状态没问出来（dws auth status 没给结论）。',
   dwsInstallHint: '下面这按钮会自动挑一条本机有的路装上：npm 全局 / Homebrew / 官方安装脚本。',
   dwsInstallNone: '本机没找到可用的安装器（要 npm 或 Homebrew，或能下脚本的 curl）。',
@@ -66,6 +66,18 @@ export const zh = {
   methodNpm: 'npm 全局',
   methodBrew: 'Homebrew',
   methodScript: '官方安装脚本',
+
+  // ── 一键授权（面板上扫码，不去终端）───────────────────────────────────
+  authLoginBtn: '一键授权',
+  authLoginRunning: '授权中…',
+  authWaiting: '请在钉钉里扫码完成授权（设备码和验证链接在下面）：',
+  authCodeLabel: '设备码',
+  authUrlLabel: '验证链接',
+  authCopy: '复制',
+  authCopied: '已复制',
+  authDone: '授权成功，已登录。',
+  authFailed: '授权失败：{error}',
+  authStartFailed: '授权没启动起来：{error}',
 
   // ── 全局小徽标（待处理清单）─────────────────────────────────────────────
   close: '关闭',
@@ -155,7 +167,7 @@ export const en = {
   dwsVersion: 'Version: {version}',
   dwsPath: 'Path: {path}',
   dwsLoginOk: 'Logged in (the login state lives in dws; the plugin never touches credentials).',
-  dwsLoginNo: 'Not logged in yet: run dws auth login once in a terminal and scan the code.',
+  dwsLoginNo: 'Not logged in yet: press “Authorize” below to scan the code here — no terminal needed.',
   dwsLoginUnknown: 'Login state is unknown (dws auth status gave no verdict).',
   dwsInstallHint: 'The button below picks whichever route this machine has: npm global / Homebrew / the official install script.',
   dwsInstallNone: 'No installer available here (needs npm or Homebrew, or curl to fetch the script).',
@@ -168,6 +180,18 @@ export const en = {
   methodNpm: 'npm global',
   methodBrew: 'Homebrew',
   methodScript: 'official script',
+
+  // ── One-click authorization (scan here, no terminal) ────────────────────
+  authLoginBtn: 'Authorize',
+  authLoginRunning: 'Authorizing…',
+  authWaiting: 'Scan the code with DingTalk to finish authorizing (the device code and the verification link are below):',
+  authCodeLabel: 'Device code',
+  authUrlLabel: 'Verification link',
+  authCopy: 'Copy',
+  authCopied: 'Copied',
+  authDone: 'Authorized — you are logged in.',
+  authFailed: 'Authorization failed: {error}',
+  authStartFailed: 'Could not start authorization: {error}',
 
   // ── Global badge (pending list) ───────────────────────────────────────
   close: 'Close',

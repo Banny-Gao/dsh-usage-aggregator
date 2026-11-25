@@ -77,6 +77,11 @@ const CSS = [
   '.dsh-dt-msg.is-ok{color:var(--dsw-alias-state-success-primary);}',
   '.dsh-dt-msg.is-warn{color:var(--dsw-alias-state-warn-primary);}',
   '.dsh-dt-foot-note{margin:0;font-size:11px;color:var(--dsw-alias-label-tertiary);}',
+  // 授权中：设备码要一眼看清（等宽大字），链接要能点。
+  '.dsh-dt-auth{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-2);}',
+  '.dsh-dt-auth-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}',
+  '.dsh-dt-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:18px;font-weight:600;letter-spacing:.08em;color:var(--dsw-alias-label-primary);}',
+  '.dsh-dt-link{font-size:12px;color:var(--dsw-alias-state-info-primary);overflow-wrap:anywhere;}',
 
   // ── 悬浮栏里的钉钉入口（待处理清单）────────────────────────────────────
   // 入口按钮与面板外壳由悬浮栏统一（src/client/shared/dock-style.js），

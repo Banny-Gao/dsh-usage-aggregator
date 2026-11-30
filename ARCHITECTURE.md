@@ -116,7 +116,7 @@ Host 侧是空座位（`export const name` + 空 `apply()`），**100% 的行为
    （`pnpm store prune` / `uv cache prune`），`full` 整个缓存清空
    （`npm cache clean --force`）。两者都不影响任何已装好的东西。
 4. **执行前 Agent 先说明**。面板确认后把体检结论与勾选清单交给当前会话的 Agent
-   （走 DSH 自己的 prompt 管线：`ctx.sessions.scope(id).conversation.send(text)`
+   （走 DSH 自己的 prompt 管线：`ctx.sessions.scope(id).get('conversation').send(text)`
    → Host `session/prompt` → `agent.followup(message)`），Agent 先说清楚要做什么，
    再调 `system_boost` 的 `execute` 动作执行。会话不可用时面板直接执行兜底。
    交接这一步**不许卡死**：取会话、取 conversation、发消息三步都裹异常处理，
@@ -225,7 +225,7 @@ dsh-usage-aggregator/
 │   ├── client/                  # ── 客户端半边（浏览器）──
 │   │   ├── index.js             # 入口：window.__ModuleLoader__.load(...) + 装配
 │   │   ├── runtime.js           # React 注入（唯一接触 require 的地方）
-│   │   ├── shared/              # 共享内核：i18n.js / api.js / constants.js
+│   │   ├── shared/              # 共享内核：i18n.js / api.js / constants.js / session.js
 │   │   ├── hub/                 # 聚合设置页：panel.js / styles.js / i18n.js
 │   │   └── features/
 │   │       ├── theme/           # ← 原 dsh-axzo-theme/src
@@ -511,6 +511,7 @@ config:
 | 20 | 补全**不改官方 placeholder、不改别人的节点与样式** | 顶掉别人的 placeholder 会让「无可用会话」「父会话离线」这些官方状态说错话 |
 | 21 | 补全的模型调用有闸（最少字数 / 防抖 / 缓存 / 掐旧请求） | 每敲几个字就问一次模型：又慢又烧钱 |
 | 22 | 补全失败**安静退成「没有建议」** | 在用户打字时弹错误，是最打断人的失败方式 |
+| 23 | 取 conversation 走 `scope.get('conversation')`，**不写** `scope.conversation` | cordis 的属性访问是「按 inject 取服务」：会话 scope 那个 fiber 没 inject 过 conversation，取别的 fiber 提供的服务会抛 `cannot get property "conversation" without inject` —— 消息投不进会话，界面只显示「处理失败」 |
 
 ---
 

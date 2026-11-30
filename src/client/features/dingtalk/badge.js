@@ -21,6 +21,7 @@
 
 import { h, useCallback, useEffect, useRef, useState } from '../../runtime.js';
 import { DockButton, DockPanel } from '../../shared/dock.js';
+import { conversationOf } from '../../shared/session.js';
 import { api } from './api.js';
 import { BubbleIcon } from './icon.js';
 import { Styles } from './styles.js';
@@ -164,7 +165,10 @@ export function DingtalkEntry(props) {
       return Promise.reject(new Error(t('noSessions')));
     }
     const scope = service.scope(sessionId);
-    const conversation = scope === undefined || scope === null ? undefined : scope.conversation;
+    // 取 conversation 只能走 scope.get()：属性访问（scope.conversation）在 cordis 里
+    // 是「按 inject 取服务」，会话 scope 那个 fiber 取不到别的 fiber 提供的服务，
+    // 会直接抛 cannot get property "conversation" without inject。
+    const conversation = conversationOf(scope);
     if (conversation === undefined || conversation === null || typeof conversation.send !== 'function') {
       return Promise.reject(new Error(t('noSession')));
     }

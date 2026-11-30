@@ -3795,7 +3795,7 @@ var dshUsageAggregator = (function(exports) {
 	* @see src/client/index.js —— 聚合入口用同一套 define，聚合页自己也会显示构建时间。
 	*/
 	var BUILD_AT$1 = (function() {
-		return "2026-11-24 18:58:06";
+		return "2026-11-26 18:35:04";
 	})();
 	/**
 	* 根面板：接口列表 + 详情 + 接入。
@@ -5711,6 +5711,19 @@ var dshUsageAggregator = (function(exports) {
 		tab: "Boost",
 		hubIntro: "The rocket in the bottom-right corner shows the same check: here you get the full list and findings."
 	};
+	// src/client/shared/session.js
+	/**
+	* 取会话 scope 上的 conversation 服务。
+	*
+	* @param {object|null|undefined} scope 会话 scope（`sessions.scope(id)` 的返回值）。
+	* @returns {object|null} conversation 服务；取不到时为 null。
+	*/
+	function conversationOf(scope) {
+		if (scope === void 0 || scope === null) return null;
+		if (typeof scope.get !== "function") return null;
+		const conversation = scope.get("conversation");
+		return conversation === void 0 || conversation === null ? null : conversation;
+	}
 	// src/client/features/boost/view.js
 	/** 与 Host 侧同一套路径（src/client/shared/constants.js）。 */
 	var api$2 = {
@@ -6036,8 +6049,7 @@ var dshUsageAggregator = (function(exports) {
 				let conversation;
 				try {
 					const service = runtime === void 0 || runtime === null ? null : runtime.sessions;
-					const scope = sessionId !== null && service !== null && typeof service.scope === "function" ? service.scope(sessionId) : void 0;
-					conversation = scope === void 0 || scope === null ? void 0 : scope.conversation;
+					conversation = conversationOf(sessionId !== null && service !== null && typeof service.scope === "function" ? service.scope(sessionId) : void 0);
 				} catch (error) {
 					failed(String(error && error.message ? error.message : error));
 					return;
@@ -8251,8 +8263,7 @@ var dshUsageAggregator = (function(exports) {
 		const deliverTo = useCallback(function(sessionId, item) {
 			const service = sessions;
 			if (service === null || typeof service.scope !== "function") return Promise.reject(new Error(t("noSessions")));
-			const scope = service.scope(sessionId);
-			const conversation = scope === void 0 || scope === null ? void 0 : scope.conversation;
+			const conversation = conversationOf(service.scope(sessionId));
 			if (conversation === void 0 || conversation === null || typeof conversation.send !== "function") return Promise.reject(new Error(t("noSession")));
 			return conversation.send(buildTask(t, item));
 		}, [sessions, t]);
@@ -9212,7 +9223,7 @@ var dshUsageAggregator = (function(exports) {
 	* 由 vite 的 define 注入。页面上显示它，是为了回答「我改了代码，怎么没生效」——
 	* 看到旧时间戳就知道进程里的还是旧产物。
 	*/
-	var BUILD_AT = "2026-11-24 18:58:06";
+	var BUILD_AT = "2026-11-26 18:35:04";
 	/**
 	* 声明要等的服务。
 	*

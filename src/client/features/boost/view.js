@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useState } from '../../runtime.js';
 import { callApi } from '../../shared/api.js';
 import { BOOST_ENDPOINT } from '../../shared/constants.js';
+import { conversationOf } from '../../shared/session.js';
 
 /** 与 Host 侧同一套路径（src/client/shared/constants.js）。 */
 export const api = {
@@ -353,7 +354,7 @@ export function useHandoff(options) {
       const scope = sessionId !== null && service !== null && typeof service.scope === 'function'
         ? service.scope(sessionId)
         : undefined;
-      conversation = scope === undefined || scope === null ? undefined : scope.conversation;
+      conversation = conversationOf(scope);
     } catch (error) {
       failed(String(error && error.message ? error.message : error));
       return;

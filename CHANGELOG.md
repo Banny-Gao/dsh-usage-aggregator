@@ -7,6 +7,22 @@
 
 ---
 
+## Unreleased · 2026-11-26 · 消息投不进会话（取 conversation 的写法错了）
+
+### 修复
+
+- **「新开会话处理」失败**：点【新开会话处理】（以及【处理】【处理到当前会话】）
+  只弹一句「处理失败：cannot get property "conversation" without inject」，
+  消息进不了会话。根因是取 conversation 用了**属性访问** `scope.conversation`：
+  cordis 的属性访问是「按 inject 取服务」，会话 scope 那个 fiber 没 inject 过
+  conversation，而 conversation 由 ui-conversation 插件的**另一个 fiber** 提供，
+  属性访问必然抛。改成 `scope.get('conversation')` —— 走同一棵树的服务仓库，
+  拿到同一个实例（DSH 自己也这么取）。
+- **「交给 Agent 执行」一并修好**：小火箭的交接用的是同一处写法，之前也会以
+  同样的报错收场（面板兜底直接执行）。
+
+---
+
 ## 0.8.1 · 2026-11-25 · 面板里一键授权（不用再去终端扫码）
 
 ### 新增

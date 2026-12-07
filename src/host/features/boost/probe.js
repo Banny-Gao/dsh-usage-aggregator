@@ -18,23 +18,19 @@ import { aggregateByApp, sampleProcesses } from './processes.js';
 /**
  * 量一个目录占多少字节。
  *
- * POSIX 上用 du -sk（系统工具更快也更准）；du 拿不到就退回自己遍历。
- * Windows 上不用 du —— 它（Git 自带的那个）遇到没权限的子目录就整体失败，
- * 量不了 C:\Windows\Temp 这种地方，所以直接自己遍历。
+ * ⚠️ 这里报的是**文件真实字节数**（apparent size），不是磁盘占用块数。
+ *   `du -sk` 报的是后者 —— 一个 3 KB 的目录在 4 KB 块的盘上会报成 8 KB，
+ *   面板上「这个目录多大、删了能省多少」就成了假账。所以统一自己遍历。
+ *   （GNU du 有 --apparent-size，macOS 的 du 没有；与其按平台分叉，不如一处算准。）
+ *
+ * 自己遍历的另一个好处：Windows 上不用 du —— 它（Git 自带的那个）遇到没权限的
+ * 子目录就整体失败，量不了 C:\Windows\Temp 这种地方。
  *
  * @param {string} path 路径。
  * @param {{timeoutMs?: number}} options 选项。
  * @returns {Promise<number|null>} 字节数；量不了就是 null。
  */
 export async function measureBytes(path, options = {}) {
-  if (process.platform !== 'win32') {
-    const result = await runCommand('du', ['-sk', path], { timeoutMs: options.timeoutMs ?? 60000 });
-    if (result.ok) {
-      const head = result.stdout.split(/\s+/)[0];
-      const value = Number(head);
-      if (Number.isFinite(value)) return value * 1024;
-    }
-  }
   return measureByWalking(path);
 }
 

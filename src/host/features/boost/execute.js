@@ -84,8 +84,29 @@ const ROOT_CACHE_DIRS = [
  */
 const PROFILE_DIR_PATTERN = /^(Default|Profile \d+|Guest Profile|System Profile)$/;
 
-/** Windows 上比较路径不区分大小写（NTFS 默认如此），POSIX 上区分。 */
-const CASE_INSENSITIVE = process.platform === 'win32';
+/**
+ * 这个平台是不是 Windows。
+ *
+ * ⚠️ 用**函数**而不是模块加载时的常量（`process.platform === 'win32'`）：
+ *   平台判定会被**路径本身**牵着走 —— 一台 macOS 上的机器，命令行里也可能
+ *   出现 `C:\Users\...` 这样的 Windows 路径（挂载盘、wine、跨平台脚本）。
+ *   写死成常量的话，Windows 路径的处理分支在非 Windows 机器上**永远进不去**，
+ *   于是「Windows 路径的护栏」这类逻辑既没法在 macOS 上验证、也没法在
+ *   macOS 上被测到 —— 守卫一旦写错，要等到 Windows 用户身上才暴露。
+ *
+ * 判据：文本里**含有**盘符形状的路径（`C:\` 或 `C:/`），或运行平台就是 Windows。
+ *
+ * ⚠️ 用「含有」而不是「以盘符开头」：传进来的常常是**整行命令行**
+ * （`node C:\Users\x\cache\a.js`），盘符不在开头。只认开头的话，命令行里的
+ * 反斜杠路径不会被统一分隔符，正则就永远匹配不上。
+ *
+ * @param {string} value 路径或命令行片段。
+ * @returns {boolean} 是 Windows 语义时是 true。
+ */
+function isWindowsPath(value) {
+  if (typeof value === 'string' && /[a-zA-Z]:[\\/]/.test(value)) return true;
+  return process.platform === 'win32';
+}
 
 /**
  * 把分隔符统一成 '/'（Windows 的命令行里两种分隔符混着用）。
@@ -96,7 +117,7 @@ const CASE_INSENSITIVE = process.platform === 'win32';
  * @returns {string} 统一分隔符后的文本。
  */
 function unifySeparators(value) {
-  return CASE_INSENSITIVE ? value.replace(/\\/g, '/') : value;
+  return isWindowsPath(value) ? value.replace(/\\/g, '/') : value;
 }
 
 /**
@@ -204,8 +225,9 @@ async function pathExists(target) {
 export function findInUseSubdirs(cachePath, commandLines) {
   const used = new Set();
   if (typeof cachePath !== 'string' || cachePath === '') return used;
+  const windows = isWindowsPath(cachePath);
   const prefix = trimTrailingSeparators(unifySeparators(cachePath));
-  const pattern = new RegExp(`${escapeRegExp(prefix)}/`, CASE_INSENSITIVE ? 'i' : '');
+  const pattern = new RegExp(`${escapeRegExp(prefix)}/`, windows ? 'i' : '');
   for (const line of commandLines) {
     const unified = unifySeparators(line);
     const match = pattern.exec(unified);
@@ -235,10 +257,11 @@ export function findInUseSubdirs(cachePath, commandLines) {
  */
 export function isPathInUse(path, commandLines) {
   if (typeof path !== 'string' || path === '') return false;
+  const windows = isWindowsPath(path);
   const target = trimTrailingSeparators(unifySeparators(path));
   const pattern = new RegExp(
     `(?:^|[\\s="])${escapeRegExp(target)}(?![\\/\\w.-])`,
-    CASE_INSENSITIVE ? 'i' : '',
+    windows ? 'i' : '',
   );
   return commandLines.some((line) => pattern.test(unifySeparators(line)));
 }
@@ -307,7 +330,10 @@ function checkWindowsPath(value, home) {
  * 这个路径能不能删。
  *
  * 路径的**形状**决定用哪套规则：以 '/' 开头是 POSIX 路径，驱动器 / UNC 开头是
- * Windows 路径。POSIX 上 Windows 形状的路径不算绝对路径（macOS 上没有这种路径）。
+ * Windows 路径。判据是**路径本身**的形状而不是运行平台 —— 一台 macOS 上也可能
+ * 出现 Windows 形状的路径（挂载盘、跨平台脚本），那套护栏必须照样生效；
+ * 反过来也一样，真正的 Windows 路径在任何平台上都不该被当成「不是绝对路径」
+ * 而放过去。
  *
  * 层数口径两边对称：POSIX 的根（'/'）与 Windows 的盘符（C:\）都**不算成「段」**，
  * 但 Windows 的盘符本身算一级 —— 所以 C:\$Recycle.Bin（盘符 + 一段）放行，
@@ -321,7 +347,7 @@ export function checkPathAllowed(path, home) {
   if (typeof path !== 'string' || path.trim() === '') return { ok: false, reason: '路径为空' };
   const value = path.trim();
   if (value.startsWith('/')) return checkPosixPath(value, home);
-  if (CASE_INSENSITIVE && (win32.isAbsolute(value) || /^[a-zA-Z]:/.test(value))) {
+  if (isWindowsPath(value) && (win32.isAbsolute(value) || /^[a-zA-Z]:/.test(value))) {
     return checkWindowsPath(value, home);
   }
   return { ok: false, reason: '不是绝对路径' };

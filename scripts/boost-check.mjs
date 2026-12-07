@@ -17,7 +17,7 @@ import { strict as assert } from 'node:assert';
 import { mkdtemp, mkdir, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { isAbsolute, join } from 'node:path';
+import { isAbsolute, join, win32 } from 'node:path';
 import { spawn } from 'node:child_process';
 import { zstdCompressSync } from 'node:zlib';
 
@@ -468,7 +468,11 @@ await check('Windows 条目：算出来的路径是绝对路径', () => {
     if (typeof adapter.locatePath !== 'function') continue;
     const value = adapter.locatePath('C:\\Users\\x', env, {});
     if (value === null) continue;
-    assert.ok(isAbsolute(value), `${adapter.id} 算出来的路径不是绝对路径：${value}`);
+    // ⚠️ 必须用 win32.isAbsolute 判，不能用平台默认的 isAbsolute：
+    //   默认那个在 macOS 上按 POSIX 规则判，'C:\Users\x\Temp' 一律不是绝对路径 ——
+    //   于是这条断言在非 Windows 机器上永远失败，而它要验的其实是
+    //   「Windows 条目算出来的路径在 Windows 语义下是绝对的」。
+    assert.ok(win32.isAbsolute(value), `${adapter.id} 算出来的路径不是绝对路径：${value}`);
   }
 });
 

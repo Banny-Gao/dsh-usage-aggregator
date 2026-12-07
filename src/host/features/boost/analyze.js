@@ -10,8 +10,25 @@
 //
 // 无论哪一级，数字都来自 probe.js 的实测，模型只负责解释，不负责报数。
 
-import { parse } from 'node:path';
+import { parse, win32 } from 'node:path';
 import { callModelText, extractJson } from '../../shared/llm.js';
+
+/**
+ * 这个路径是不是**盘根**。
+ *
+ * POSIX 上是 '/'，Windows 上是 'C:\'（也可能是 UNC 的 '\\server\share\'）。
+ *
+ * ⚠️ 解析器按**路径形状**选，不按运行平台选：平台默认的 parse 在 macOS 上按
+ *   POSIX 规则解析 'C:\'，root 是空串 —— 于是 Windows 的盘根永远认不出来，
+ *   诊断会把个人目录当成系统盘报出去。
+ *
+ * @param {string} path 路径。
+ * @returns {boolean} 是盘根时是 true。
+ */
+function isRootPath(path) {
+  if (typeof path !== 'string' || path === '') return false;
+  return /^[a-zA-Z]:[\\/]/.test(path) ? win32.parse(path).root === path : parse(path).root === path;
+}
 
 /** 送去分析的提示词：只输出 JSON，不许编数字。 */
 const SYSTEM_PROMPT = [
@@ -119,7 +136,12 @@ export function ruleAnalysis(facts, items) {
 
   // 系统盘根：POSIX 上是 '/'，Windows 上是 'C:\' —— 用「路径本身是不是根」来认，
   // 写死结尾字符在 Windows 上永远匹配不上。
-  const disk = facts.disk.find((item) => parse(item.path).root === item.path) ?? facts.disk[0] ?? null;
+  //
+  // ⚠️ 解析要用**路径形状**决定的那一套（win32.parse / posix.parse），不能用
+  //   平台默认的 parse：默认那个在 macOS 上按 POSIX 规则解析 'C:\'，root 是空串，
+  //   于是「这条是不是系统盘根」永远判不中 —— 结果是**报错了根盘**：把
+  //   'C:\Users\x'（个人目录）当成系统盘报剩余空间，而真正的 C:\ 盘被漏掉。
+  const disk = facts.disk.find((item) => isRootPath(item.path)) ?? facts.disk[0] ?? null;
   if (disk !== null) {
     findings.push(`磁盘剩余 ${humanBytes(disk.freeBytes)}（已用 ${disk.usePct}%）`);
     if (disk.usePct >= 90) {

@@ -31,7 +31,7 @@
 
 import { readdir, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
+import { basename, delimiter, dirname, isAbsolute, join, resolve, win32 } from 'node:path';
 
 import { runProcess } from '../../shared/cmd.js';
 
@@ -81,7 +81,11 @@ export async function runCommand(cmd, args, options = {}) {
 function envPath(env, name, ...rest) {
   const base = env?.[name];
   if (typeof base !== 'string' || base === '') return null;
-  return join(base, ...rest);
+  // Windows 的环境变量里是反斜杠路径。拼的时候必须用 win32 的 join ——
+  // 平台默认的 join 在 macOS 上会拼出 'C:\Users\x/AppData/Local/Temp'
+  // 这种混着两种分隔符的路径，它**不再是合法的 Windows 绝对路径**，
+  // 后面那道「路径是不是绝对路径」的护栏就会把它拒掉（表现为「条目找不到」）。
+  return /^[a-zA-Z]:[\\/]/.test(base) ? win32.join(base, ...rest) : join(base, ...rest);
 }
 
 /**
@@ -419,7 +423,14 @@ export const ADAPTERS = [
       const root = env?.SystemRoot;
       if (typeof root !== 'string' || root === '') return null;
       // 回收站在**每个盘**的根上，这里取系统盘那一个（Windows 所在盘）。
-      return join(dirname(root), '$Recycle.Bin');
+      //
+      // ⚠️ 必须用 win32 的 dirname/join：平台默认的那两个按 POSIX 规则处理，
+      //   在 macOS 上 dirname('C:\\Windows') 是 ''，拼出来的是 '$Recycle.Bin'
+      //   —— 一个**相对路径**，后面的「是不是绝对路径」护栏会把它拒掉
+      //   （表现为「清空回收站这一项找不到路径」）。
+      return /^[a-zA-Z]:[\\/]/.test(root)
+        ? win32.join(win32.dirname(root), '$Recycle.Bin')
+        : join(dirname(root), '$Recycle.Bin');
     },
     action: { type: 'command', cmd: 'powershell.exe', args: ['-NoProfile', '-NonInteractive', '-Command', 'Clear-RecycleBin -Force'] },
     note: '清空回收站里的全部文件 —— 删掉之后就找不回来了，所以默认不勾。回收站是空的或被禁用时命令会报错，会如实报告。',

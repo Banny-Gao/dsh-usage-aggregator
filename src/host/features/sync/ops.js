@@ -1,0 +1,490 @@
+// src/host/features/sync/ops.js
+//
+// 门面：设置读写 + 一次同步的全部动作。
+//
+// 动作分三种粒度，面板与 Agent 工具共用同一套实现：
+//   status   —— 只看不动
+//   pull / export / push / apply —— 单步，出问题好定位
+//   run      —— 一键同步：拉取 → 导出 → 推送 → 还原
+//
+// 为什么 run 的先后顺序是这个
+// --------------------------
+//   1. 先拉：远端可能已经有另一台机器推上去的历史，先拿下来才能看出差异；
+//   2. 再导出：把本机现状写成仓库里的文件（只覆盖**本机确实有内容**的那些路径）；
+//   3. 再推送：这一步之后另一台机器才看得到本机的历史；
+//   4. 最后还原：把仓库里（含刚拉下来的远端内容）的历史写回本机。
+// 反过来（先推后拉）会把远端的新历史当成冲突，或者更糟 —— 用本机版本盖掉它。
+//
+// 一条铁律：**任一阶段失败就停**。不同步一半还继续往下走，会得到一台
+// 「配置是新的、历史是旧的」的机器，比彻底没同步更难排查。
+
+import { existsSync } from 'node:fs';
+import { homedir, hostname } from 'node:os';
+import * as git from './git.js';
+import { collectSourceCwds, derivePathMap, mergePathMap } from './analyze.js';
+import { expandHome } from './paths.js';
+import { exportSnapshot } from './snapshot.js';
+import { restoreSnapshot } from './restore.js';
+import { normalizeSettings } from './settings.js';
+import { defaultRepoPath, dataDir, readOverrides, resolveDshHome, writeOverrides } from './store.js';
+
+/** 一次任务最多保留多少个阶段记录。 */
+const MAX_STAGES = 8;
+
+/**
+ * 造门面。
+ *
+ * @param {{env?: object, defaults: object, now?: function, hostName?: function}} deps 依赖。
+ * @returns {object} 门面。
+ */
+export function createOps(deps) {
+  const env = deps.env ?? process.env;
+  const defaults = normalizeSettings(deps.defaults ?? {});
+  const now = typeof deps.now === 'function' ? deps.now : () => Date.now();
+  const hostName = typeof deps.hostName === 'function' ? deps.hostName : () => hostname();
+
+  /** 当前正在跑的任务（同一时间只允许一个）。 */
+  let job = null;
+
+  /**
+   * 读当前生效的设置：插件配置打底，落盘的用户覆盖压在上面。
+   *
+   * @returns {Promise<{settings: object, overrides: object}>} 设置与原始覆盖。
+   */
+  async function readSettings() {
+    const overrides = await readOverrides(env);
+    return { settings: normalizeSettings(overrides, defaults), overrides: overrides };
+  }
+
+  /**
+   * 保存设置（只覆盖传进来的字段）。
+   *
+   * @param {object} patch 要改的字段。
+   * @returns {Promise<object>} 保存后的设置。
+   */
+  async function saveSettings(patch) {
+    const current = await readOverrides(env);
+    const merged = { ...current };
+    for (const key of ['enabled', 'repo', 'localPath', 'branch', 'remote', 'machine']) {
+      if (Object.prototype.hasOwnProperty.call(patch, key)) merged[key] = patch[key];
+    }
+    if (Object.prototype.hasOwnProperty.call(patch, 'history')) {
+      merged.history = { ...(current.history ?? {}), ...(patch.history ?? {}) };
+    }
+    if (Array.isArray(patch.pathMap)) merged.pathMap = patch.pathMap;
+    merged.updatedAt = new Date(now()).toISOString();
+    await writeOverrides(merged, env);
+    return normalizeSettings(merged, defaults);
+  }
+
+  /**
+   * 本机的仓库工作副本位置。
+   *
+   * @param {object} settings 设置。
+   * @returns {string} 绝对路径。
+   */
+  function repoPathOf(settings) {
+    const configured = expandHome(settings.localPath);
+    if (configured !== '') return configured;
+    return defaultRepoPath(env);
+  }
+
+  /**
+   * 读一次概览：仓库在哪、跟远端差多少、上次同步是什么时候。
+   *
+   * 全部是只读操作；仓库不存在也不报错，只是把 exists 置 false。
+   *
+   * @returns {Promise<object>} 概览。
+   */
+  async function status() {
+    const { settings, overrides } = await readSettings();
+    const repoPath = repoPathOf(settings);
+    const present = await git.isRepo(repoPath);
+    const result = {
+      enabled: settings.enabled,
+      settings: settings,
+      repoPath: repoPath,
+      exists: present,
+      branch: '',
+      remoteUrl: '',
+      changes: [],
+      ahead: 0,
+      behind: 0,
+      head: { sha: '', subject: '' },
+      lastRun: overrides.lastRun ?? null,
+      job: job === null ? null : snapshotJob(),
+      dataDir: dataDir(env),
+      dshHome: resolveDshHome(env),
+    };
+    if (!present) return result;
+
+    result.branch = await git.currentBranch(repoPath);
+    result.remoteUrl = await git.remoteUrl(repoPath, settings.remote);
+    const statusResult = await git.status(repoPath);
+    result.changes = statusResult.files.slice(0, 50);
+    result.changeCount = statusResult.files.length;
+    if (result.branch !== '') {
+      const divergence = await git.divergence(repoPath, `${settings.remote}/${result.branch}`);
+      result.ahead = divergence.ahead;
+      result.behind = divergence.behind;
+    }
+    result.head = await git.head(repoPath);
+    return result;
+  }
+
+  /**
+   * 确保本机有一份可用的工作副本：没有就克隆，有就校验远端。
+   *
+   * @param {object} settings 设置。
+   * @param {string} repoPath 工作副本位置。
+   * @returns {Promise<{ok: boolean, cloned: boolean, error: string}>} 结果。
+   */
+  async function ensureRepo(settings, repoPath) {
+    if (await git.isRepo(repoPath)) return { ok: true, cloned: false, error: '' };
+    if (settings.repo === '') {
+      return { ok: false, cloned: false, error: '还没有配置仓库地址：请在同步设置里填远端仓库（例如 git@github.com:you/ds-bot-history.git）' };
+    }
+    const cloned = await git.clone(settings.repo, repoPath, settings.branch);
+    return { ok: cloned.ok, cloned: cloned.ok, error: cloned.error };
+  }
+
+  /**
+   * 拉取：fetch + merge。冲突时中止合并并把清单交回上层。
+   *
+   * @param {object} settings 设置。
+   * @param {string} repoPath 工作副本。
+   * @returns {Promise<object>} 阶段结果。
+   */
+  async function pull(settings, repoPath) {
+    const fetched = await git.fetch(repoPath, settings.remote, settings.branch);
+    if (!fetched.ok) return { ok: false, stage: 'pull', error: fetched.error };
+    const merged = await git.merge(repoPath, `${settings.remote}/${settings.branch}`);
+    if (merged.ok) return { ok: true, stage: 'pull', detail: '已是最新或已合并' };
+    if (merged.conflicts.length > 0) await git.abortMerge(repoPath);
+    return {
+      ok: false,
+      stage: 'pull',
+      error: merged.conflicts.length > 0
+        ? '远端与本地有冲突，已中止合并（未改动任何文件）。冲突：' + merged.conflicts.slice(0, 10).join('、')
+        : merged.error,
+      conflicts: merged.conflicts,
+    };
+  }
+
+  /**
+   * 导出：本机 → 仓库快照。命中凭证就停。
+   *
+   * @param {object} settings 设置。
+   * @param {string} repoPath 工作副本。
+   * @param {function} [onProgress] 进度。
+   * @returns {Promise<object>} 阶段结果。
+   */
+  async function exportToRepo(settings, repoPath, onProgress) {
+    const result = await exportSnapshot({
+      home: resolveDshHome(env),
+      repoDir: repoPath,
+      profile: typeof env.DSH_PROFILE === 'string' && env.DSH_PROFILE !== '' ? env.DSH_PROFILE : 'web',
+      history: settings.history,
+      onProgress: onProgress,
+    });
+    if (result.hits.length > 0) {
+      return {
+        ok: false,
+        stage: 'export',
+        error: `导出内容里有 ${result.hits.length} 处疑似凭证，已中止（没有提交、没有推送）：`
+          + result.hits.slice(0, 5).map((hit) => `${hit.file}（${hit.label}）`).join('、'),
+        hits: result.hits,
+      };
+    }
+    return { ok: true, stage: 'export', detail: `导出 ${result.files} 个文件（${formatBytes(result.bytes)}）`, result: result };
+  }
+
+  /**
+   * 推送：有变更才 commit，然后 push。
+   *
+   * @param {object} settings 设置。
+   * @param {string} repoPath 工作副本。
+   * @returns {Promise<object>} 阶段结果。
+   */
+  async function pushRepo(settings, repoPath) {
+    const statusResult = await git.status(repoPath);
+    if (!statusResult.ok) return { ok: false, stage: 'push', error: statusResult.error };
+    if (statusResult.files.length === 0) return { ok: true, stage: 'push', detail: '没有变更，跳过提交', committed: false };
+
+    const staged = await git.addAll(repoPath);
+    if (!staged.ok) return { ok: false, stage: 'push', error: staged.error };
+
+    const machine = settings.machine !== '' ? settings.machine : hostName();
+    const message = `sync: ${machine} · ${new Date(now()).toISOString().slice(0, 19).replace('T', ' ')}`;
+    const committed = await git.commit(repoPath, message);
+    if (!committed.ok) return { ok: false, stage: 'push', error: committed.error };
+
+    const pushed = await git.push(repoPath, settings.remote, settings.branch);
+    if (!pushed.ok) return { ok: false, stage: 'push', error: pushed.error };
+    return {
+      ok: true,
+      stage: 'push',
+      detail: `已提交并推送 ${statusResult.files.length} 项变更`,
+      committed: true,
+      files: statusResult.files.length,
+    };
+  }
+
+  /**
+   * 还原：仓库快照 → 本机历史。
+   *
+   * @param {object} settings 设置。
+   * @param {string} repoPath 工作副本。
+   * @param {function} [onProgress] 进度。
+   * @returns {Promise<object>} 阶段结果。
+   */
+  async function applyFromRepo(settings, repoPath, onProgress) {
+    const result = await restoreSnapshot({
+      home: resolveDshHome(env),
+      repoDir: repoPath,
+      pathMap: settings.pathMap,
+      onProgress: onProgress,
+    });
+    const parts = [`还原 ${result.written} 个文件（其中会话 ${result.sessions} 个）`];
+    if (result.unmatched.length > 0) {
+      parts.push(`${result.unmatched.length} 个会话的工作目录未命中路径映射，已按原路径写入`);
+    }
+    if (result.pending.length > 0) {
+      parts.push(`${result.pending.length} 个配置类文件按设计只导出不还原`);
+    }
+    return { ok: true, stage: 'apply', detail: parts.join('；'), result: result };
+  }
+
+  /**
+   * 起一次同步任务（不等待完成，进度靠 job() 轮询）。
+   *
+   * @param {string} action 动作：run / pull / export / push / apply / status。
+   * @returns {Promise<object>} 立即返回的任务快照。
+   */
+  async function start(action) {
+    if (job !== null && job.running === true) {
+      return { ok: false, error: '已经有一次同步在进行中，等它结束再试' };
+    }
+    const { settings } = await readSettings();
+    if (settings.enabled !== true) return { ok: false, error: '同步已关闭：先在设置里打开总开关' };
+
+    job = {
+      id: `${now()}-${Math.random().toString(36).slice(2, 8)}`,
+      action: action,
+      running: true,
+      stage: 'starting',
+      startedAt: now(),
+      finishedAt: 0,
+      stages: [],
+      error: '',
+      result: null,
+      progress: null,
+    };
+    const current = job;
+    runJob(current, settings).catch((failure) => {
+      current.error = String(failure !== null && failure !== undefined && failure.message ? failure.message : failure);
+    }).finally(() => {
+      current.running = false;
+      current.stage = current.error === '' ? 'done' : 'failed';
+      current.finishedAt = now();
+      if (current.error === '') {
+        void persistLastRun(current);
+      }
+    });
+    return { ok: true, job: snapshotJob() };
+  }
+
+  /**
+   * 跑任务。
+   *
+   * @param {object} current 任务对象。
+   * @param {object} settings 设置。
+   * @returns {Promise<void>} 完成。
+   */
+  async function runJob(current, settings) {
+    const repoPath = repoPathOf(settings);
+    current.stage = 'repo';
+    const ready = await ensureRepo(settings, repoPath);
+    if (!ready.ok) {
+      current.error = ready.error;
+      return;
+    }
+    if (ready.cloned === true) current.stages.push({ stage: 'repo', ok: true, detail: '首次克隆完成' });
+
+    const steps = stepsOf(current.action);
+    for (const step of steps) {
+      current.stage = step;
+      const outcome = await runStep(step, settings, repoPath, current);
+      current.stages.push({
+        stage: step,
+        ok: outcome.ok,
+        detail: outcome.ok ? (outcome.detail ?? '') : (outcome.error ?? ''),
+      });
+      if (outcome.ok !== true) {
+        current.error = outcome.error ?? `${step} 失败`;
+        if (Array.isArray(outcome.conflicts)) current.result = { conflicts: outcome.conflicts };
+        return;
+      }
+      if (outcome.result !== undefined) current.result = outcome.result;
+    }
+  }
+
+  /**
+   * 一个动作要跑哪些阶段。
+   *
+   * @param {string} action 动作。
+   * @returns {string[]} 阶段清单。
+   */
+  function stepsOf(action) {
+    if (action === 'pull') return ['pull'];
+    if (action === 'export') return ['export'];
+    if (action === 'push') return ['export', 'push'];
+    if (action === 'apply') return ['apply'];
+    return ['pull', 'export', 'push', 'apply'];
+  }
+
+  /**
+   * 跑一个阶段。
+   *
+   * @param {string} step 阶段名。
+   * @param {object} settings 设置。
+   * @param {string} repoPath 工作副本。
+   * @param {object} current 任务对象。
+   * @returns {Promise<object>} 阶段结果。
+   */
+  async function runStep(step, settings, repoPath, current) {
+    const onProgress = (done, total) => {
+      current.progress = { done: done, total: total };
+    };
+    if (step === 'pull') return pull(settings, repoPath);
+    if (step === 'export') return exportToRepo(settings, repoPath, onProgress);
+    if (step === 'push') return pushRepo(settings, repoPath);
+    return applyFromRepo(settings, repoPath, onProgress);
+  }
+
+  /**
+   * 把这次结果记进 store（面板上「上次同步」用）。
+   *
+   * @param {object} current 任务对象。
+   * @returns {Promise<void>} 完成。
+   */
+  async function persistLastRun(current) {
+    try {
+      const overrides = await readOverrides(env);
+      overrides.lastRun = {
+        at: new Date(current.finishedAt).toISOString(),
+        action: current.action,
+        stages: current.stages.map((item) => ({ stage: item.stage, ok: item.ok, detail: item.detail })),
+      };
+      await writeOverrides(overrides, env);
+    } catch {
+      // 记录失败不影响这次同步的结果 —— 不要把成功变成失败。
+    }
+  }
+
+  /**
+   * 任务快照（深拷贝，避免外部改到正在跑的对象）。
+   *
+   * @returns {object} 快照。
+   */
+  function snapshotJob() {
+    if (job === null) return null;
+    return {
+      id: job.id,
+      action: job.action,
+      running: job.running,
+      stage: job.stage,
+      startedAt: job.startedAt,
+      finishedAt: job.finishedAt,
+      error: job.error,
+      stages: job.stages.map((item) => ({ ...item })).slice(-MAX_STAGES),
+      result: job.result,
+      progress: job.progress,
+    };
+  }
+
+  /**
+   * 分析路径映射：读仓库里的会话头，对照本机目录推规则。
+   *
+   * 只读：不写设置，把待应用的合并结果一起返回，由调用方决定要不要落盘。
+   *
+   * @returns {Promise<object>} 分析结果。
+   */
+  async function analyzePaths() {
+    const { settings } = await readSettings();
+    const repoPath = repoPathOf(settings);
+    if (!(await git.isRepo(repoPath))) {
+      return { ok: false, error: '还没有工作副本：先同步一次（会克隆仓库），再分析路径' };
+    }
+    const sources = collectSourceCwds(repoPath);
+    const derived = derivePathMap({ sources: sources, localHome: homedir(), exists: existsSync });
+    const merged = mergePathMap(settings.pathMap, derived.rules);
+    return {
+      ok: true,
+      sourceCount: sources.length,
+      rules: derived.rules,
+      local: derived.local,
+      unmatched: derived.unmatched,
+      current: settings.pathMap,
+      merged: merged.pathMap,
+      added: merged.added,
+      replaced: merged.replaced,
+    };
+  }
+
+  /**
+   * 写入路径映射。
+   *
+   * @param {Array<object>} [rules] 要写入的映射；省略时现场分析并合并。
+   * @returns {Promise<object>} 保存后的设置。
+   */
+  async function applyPathMap(rules) {
+    let pathMap = rules;
+    if (!Array.isArray(pathMap)) {
+      const analysis = await analyzePaths();
+      if (analysis.ok !== true) throw new Error(analysis.error);
+      pathMap = analysis.merged;
+    }
+    const cleaned = [];
+    for (const rule of pathMap) {
+      if (rule === null || typeof rule !== 'object') continue;
+      const from = typeof rule.from === 'string' ? rule.from.trim() : '';
+      const to = typeof rule.to === 'string' ? rule.to.trim() : '';
+      if (from === '' || to === '') continue;
+      cleaned.push({ from: from, to: to });
+    }
+    const overrides = await readOverrides(env);
+    overrides.pathMap = cleaned;
+    overrides.updatedAt = new Date(now()).toISOString();
+    await writeOverrides(overrides, env);
+    return normalizeSettings(overrides, defaults);
+  }
+
+  return {
+    settings: readSettings,
+    saveSettings: saveSettings,
+    status: status,
+    analyzePaths: analyzePaths,
+    applyPathMap: applyPathMap,
+    start: start,
+    job: snapshotJob,
+  };
+}
+
+/**
+ * 把字节数说成人话。
+ *
+ * @param {number} bytes 字节数。
+ * @returns {string} 例如「40.1 MiB」。
+ */
+export function formatBytes(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  const units = ['B', 'KiB', 'MiB', 'GiB'];
+  let value = bytes;
+  let index = 0;
+  while (value >= 1024 && index < units.length - 1) {
+    value /= 1024;
+    index += 1;
+  }
+  return `${value.toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
+}

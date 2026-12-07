@@ -22,6 +22,7 @@ import * as boost from './boost/index.js';
 import * as autocomplete from './autocomplete/index.js';
 import * as dingtalk from './dingtalk/index.js';
 import * as effort from './effort/index.js';
+import * as sync from './sync/index.js';
 
 /** 全部 Host 功能。 */
-export const features = [theme, usage, expander, boost, autocomplete, dingtalk, effort];
+export const features = [theme, usage, expander, boost, autocomplete, dingtalk, effort, sync];

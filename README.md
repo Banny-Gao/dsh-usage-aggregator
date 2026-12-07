@@ -30,14 +30,14 @@ PTC 基座 +《硬指标手册》全文作为人格约束，并把手册的「�
 
 ```
 src/client/          客户端半边
-  index.js           装配层：注册 7 个 locale 命名空间 → 建 7 个 translator → 依次 apply
-  hub/               聚合设置页：一个 settings.section + 七个页签
+  index.js           装配层：注册 8 个 locale 命名空间 → 建 8 个 translator → 依次 apply
+  hub/               聚合设置页：一个 settings.section + 八个页签
   shared/            i18n / api / constants · dock（悬浮栏：几个常驻入口收在一条可拖拽的窄栏里）
-  features/          theme · usage · expander · boost · autocomplete · dingtalk · effort（互不 import）
+  features/          theme · usage · expander · boost · autocomplete · dingtalk · effort · sync（互不 import）
 src/host/            Host 半边
   index.js           装配层：遍历功能，交给各功能的 apply
   shared/            http（统一的路由与安全网关）· context（配置与端点）· llm（收模型正文）
-  features/          theme（空座位）· usage · expander · boost · autocomplete · dingtalk · effort
+  features/          theme（空座位）· usage · expander · boost · autocomplete · dingtalk · effort · sync
 client/client.js     构建产物（DSH 加载它）
 skills/              随包附带的 Agent 技能（dingtalk-sofa：模型什么时候该提议外发）
 presets/             本包携带的 Agent 预设（预设补丁 + 守卫模块）
@@ -64,6 +64,7 @@ docs/adr/            架构决策记录
 | `dingtalk_read` | 拉 @我 / 未读会话的消息（只读；拉回来不自动处理） |
 | `dingtalk_find` | 按姓名解析钉钉收件人，返回候选（姓名 + 唯一标识片段） |
 | `effort_control` | `status`（报当前档位与深度模式状态，只读）· `set`（切档位）· `deep_mode`（开/关深度模式） |
+| `dsbot_sync` | `status`（只读概览）· `run`（一键同步）· `pull` · `export` · `push` · `apply` · `paths`（推导并写入路径映射） |
 
 **Agent 预设**（本包携带，基座取自官方 PTC 预设）：
 
@@ -71,7 +72,7 @@ docs/adr/            架构决策记录
 |---|---|
 | `hard-metrics`（显示名「硬指标」） | PTC 基座（与官方 `preset-ptc` 差四处：人格约束换成《硬指标手册》全文、多一个守卫行、多 `name`/`description`、`order` 为 5）；追加 `hard-metrics-guard`，把「永不自动提交或推送」落到工具执行层 —— 提交 / 推送必须有用户**当轮**的显式授权，每个动作各只够用一次；提交命令没做成（退出码非零）时这次授权不算用掉，重试不用再问用户；复合指令（如「提交，然后继续 X」）里的「提交」同样算当轮授权；`git checkout --` / `git reset --hard` / `git clean -f` 一律拒绝；重命令（类型检查 / 静态检查 / 全量测试 / 端到端测试 / 构建）子代理一律不跑，主代理每跑一次都要用户当轮同意；项目自己的包脚本按脚本链内容判定 |
 
-**HTTP 路由**（32 条，全部在 `/dsh-usage-aggregator/` 之下）：
+**HTTP 路由**（38 条，全部在 `/dsh-usage-aggregator/` 之下）：
 
 | 前缀 | 条数 | 用途 |
 |---|---|---|
@@ -81,6 +82,7 @@ docs/adr/            架构决策记录
 | `/autocomplete` | 4 | `settings`（读设置）· `settings/save`（存设置）· `models`（可选模型）· `suggest`（要候选） |
 | `/dingtalk` | 7 | `settings`（读设置与状态）· `settings/save`（存设置）· `poll`（手动拉一次）· `install`（装 dws）· `auth/login`（扫码登录）· `pending`（读待处理清单）· `ignore`（把一条从清单里去掉） |
 | `/effort` | 4 | `settings`（读设置）· `settings/save`（存设置）· `state`（读本会话的深度模式）· `state/save`（开/关本会话的深度模式） |
+| `/sync` | 6 | `status`（概览与任务进度）· `settings`（读设置）· `settings/save`（存设置）· `run`（起一次同步）· `paths/analyze`（推导路径映射，只读）· `paths/apply`（写入映射） |
 
 **配置**：写在 profile 的 `cordis.patch.yml` 里，**只对 Host 半边生效**。
 

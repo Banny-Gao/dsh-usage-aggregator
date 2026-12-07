@@ -29,7 +29,8 @@ export const zh = {
   tabAutocomplete: 'AI 补全',
   tabDingtalk: '钉钉',
   tabEffort: '推理档位',
-  hint: '七块能力在同一个插件里。左侧切换，下方是当前功能的设置。',
+  tabSync: '同步',
+  hint: '八块能力在同一个插件里。左侧切换，下方是当前功能的设置。',
   empty: '没有可用的功能。',
   buildAt: '客户端构建于 {at}',
 };
@@ -43,7 +44,8 @@ export const en = {
   tabAutocomplete: 'AI Complete',
   tabDingtalk: 'DingTalk',
   tabEffort: 'Effort',
-  hint: 'Seven capabilities in one plugin. Switch below to configure each one.',
+  tabSync: 'Sync',
+  hint: 'Eight capabilities in one plugin. Switch below to configure each one.',
   empty: 'No capability available.',
   buildAt: 'Client built at {at}',
 };

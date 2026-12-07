@@ -118,8 +118,8 @@ var dshUsageAggregator = (function(exports) {
 	* locale 命名空间。**保持不变**：改名会让新旧命名空间并存（locale 服务按命名
 	* 空间存字典，旧的不注销就一直占着）。
 	*/
-	var NS$7 = "settings.axzoTheme";
-	var STYLE_ID$2 = "dsh-axzo-theme-style";
+	var NS$8 = "settings.axzoTheme";
+	var STYLE_ID$3 = "dsh-axzo-theme-style";
 	var PANEL_STYLE_ID = "dsh-axzo-theme-panel-style";
 	/** localStorage key —— **保持不变**：改了用户已保存的主色 / 开关 / 品牌名全丢。 */
 	var LS_PRIMARY = "dsh-axzo-theme:primary";
@@ -901,7 +901,7 @@ var dshUsageAggregator = (function(exports) {
 		};
 	}
 	// src/client/features/theme/i18n.js
-	var zh$7 = {
+	var zh$8 = {
 		tab: "AxzoTheme",
 		sectionPreset: "预设色板",
 		sectionColor: "主色微调",
@@ -963,7 +963,7 @@ var dshUsageAggregator = (function(exports) {
 		sbGrainLabel: "磨砂纹理",
 		fontLabel: "字体"
 	};
-	var en$7 = {
+	var en$8 = {
 		tab: "AxzoTheme",
 		sectionPreset: "Presets",
 		sectionColor: "Fine-tune",
@@ -1039,7 +1039,7 @@ var dshUsageAggregator = (function(exports) {
 	* 旧调用点全都只传 key，行为不变。
 	*/
 	function makeTranslator(locale) {
-		return makeTranslator$1(locale, NS$7, zh$7);
+		return makeTranslator$1(locale, NS$8, zh$8);
 	}
 	// src/client/features/theme/panel.js
 	function sliderTrack(field, primary) {
@@ -1668,10 +1668,10 @@ var dshUsageAggregator = (function(exports) {
 	}
 	function applyGlobalStyle(flags, brand) {
 		if (typeof document === "undefined") return;
-		var tag = document.getElementById(STYLE_ID$2);
+		var tag = document.getElementById(STYLE_ID$3);
 		if (tag === null) {
 			tag = document.createElement("style");
-			tag.id = STYLE_ID$2;
+			tag.id = STYLE_ID$3;
 			tag.setAttribute("data-plugin", PLUGIN_ID$1);
 			document.head.appendChild(tag);
 		}
@@ -2293,10 +2293,10 @@ var dshUsageAggregator = (function(exports) {
 	}
 	// src/client/features/theme/index.js
 	var theme_exports = /* @__PURE__ */ __exportAll({
-		HubView: () => HubView$6,
-		apply: () => apply$7,
-		dictionaries: () => dictionaries$6,
-		meta: () => meta$6
+		HubView: () => HubView$7,
+		apply: () => apply$8,
+		dictionaries: () => dictionaries$7,
+		meta: () => meta$7
 	});
 	/**
 	* 功能标识。
@@ -2309,9 +2309,9 @@ var dshUsageAggregator = (function(exports) {
 	* 命名空间同时只能被一个包注册 —— 新旧插件并存时本功能探不到自己的字典，
 	* 页签上会显示裸的 key 名。
 	*/
-	var meta$6 = {
+	var meta$7 = {
 		id: "theme",
-		namespace: NS$7,
+		namespace: NS$8,
 		hubOrder: 10,
 		hubTabKey: "tabTheme"
 	};
@@ -2319,9 +2319,9 @@ var dshUsageAggregator = (function(exports) {
 	* 完整字典。聚合入口拿它注册 locale 命名空间
 	* （src/client/index.js → ctx.locale.register(feature.meta.namespace, feature.dictionaries)）。
 	*/
-	var dictionaries$6 = {
-		zh: zh$7,
-		en: en$7
+	var dictionaries$7 = {
+		zh: zh$8,
+		en: en$8
 	};
 	/**
 	* 命名空间是否已被注册。
@@ -2355,7 +2355,7 @@ var dshUsageAggregator = (function(exports) {
 	* @param {object} ctx 插件上下文。
 	* @param {(key: string, vars?: object) => string} t 本功能命名空间的 translator。
 	*/
-	function apply$7(ctx, t) {
+	function apply$8(ctx, t) {
 		ctx.effect(function() {
 			startOsPrefs();
 			return function() {
@@ -2458,7 +2458,7 @@ var dshUsageAggregator = (function(exports) {
 			var unsubscribe = subscribePrefs(applyStyle);
 			return function() {
 				unsubscribe();
-				var tag = document.getElementById(STYLE_ID$2);
+				var tag = document.getElementById(STYLE_ID$3);
 				if (tag !== null) tag.remove();
 			};
 		}, PLUGIN_ID$1 + ": global style");
@@ -2466,7 +2466,7 @@ var dshUsageAggregator = (function(exports) {
 			if (namespaceRegistered(ctx.locale, "settings.axzoTheme")) return void 0;
 			var dispose = null;
 			try {
-				dispose = ctx.locale.register(NS$7, dictionaries$6);
+				dispose = ctx.locale.register(NS$8, dictionaries$7);
 			} catch (err) {
 				console.warn("[" + PLUGIN_ID$1 + "] locale register failed", err);
 			}
@@ -2485,7 +2485,7 @@ var dshUsageAggregator = (function(exports) {
 	* 聚合页用 h(View, { t, ctx }) 渲染，而原 Panel 收到的正是 { t, ctx } ——
 	* 原样透传即可。
 	*/
-	var HubView$6 = (props) => h(Panel$1, props);
+	var HubView$7 = (props) => h(Panel$1, props);
 	// src/client/features/usage/constants.js
 	/**
 	* locale 命名空间。
@@ -2493,14 +2493,14 @@ var dshUsageAggregator = (function(exports) {
 	* ⚠️ 保持 'usage-query' 不变 —— 改名会让「已注册的旧命名空间」与「新命名空间」并存，
 	* 字典被注册两次，切换语言时会出现两套文案。
 	*/
-	var NS$6 = "usage-query";
+	var NS$7 = "usage-query";
 	/**
 	* 样式元素的 data 属性值。
 	*
 	* 用 data 属性而不是 id：同一份 CSS 可能被多个挂载点各渲染一次（设置页 + 会话头芯片），
 	* 重复的 id 是非法的。
 	*/
-	var STYLE_ID$1 = "dsh-usage-query-style";
+	var STYLE_ID$2 = "dsh-usage-query-style";
 	/**
 	* 槽位注册用的 id：会话头入口用它。
 	*
@@ -2508,7 +2508,7 @@ var dshUsageAggregator = (function(exports) {
 	*/
 	var PANEL_ID = "usage-query";
 	// src/client/features/usage/i18n.js
-	var zh$6 = {
+	var zh$7 = {
 		tab: "用量查询",
 		title: "用量查询",
 		emptyTitle: "还没有接入任何接口",
@@ -2618,7 +2618,7 @@ var dshUsageAggregator = (function(exports) {
 		chipUnpin: "取消顶部显示",
 		autoSoon: "即将"
 	};
-	var en$6 = {
+	var en$7 = {
 		tab: "Usage",
 		title: "Usage query",
 		emptyTitle: "No provider yet",
@@ -2777,6 +2777,8 @@ var dshUsageAggregator = (function(exports) {
 	var DINGTALK_ENDPOINT = ENDPOINT_BASE + "/dingtalk";
 	/** 推理档位的路由前缀。 */
 	var EFFORT_ENDPOINT = ENDPOINT_BASE + "/effort";
+	/** DS Bot 同步的路由前缀。 */
+	var SYNC_ENDPOINT = ENDPOINT_BASE + "/sync";
 	// src/client/features/usage/api.js
 	/**
 	* 用量查询的全部接口。
@@ -2795,7 +2797,7 @@ var dshUsageAggregator = (function(exports) {
 	* | setAnalysisModel | POST /usage/analysis-model |
 	* | raw | GET  /usage/raw?id=… |
 	*/
-	var api$5 = {
+	var api$6 = {
 		state: function() {
 			return callApi("GET", USAGE_ENDPOINT);
 		},
@@ -3248,7 +3250,7 @@ var dshUsageAggregator = (function(exports) {
 			setStatus(t("fieldOrderSaving"));
 			setTone("idle");
 			setRows(next);
-			api$5.setFieldOrder(provider.id, next.map(function(row) {
+			api$6.setFieldOrder(provider.id, next.map(function(row) {
 				return row.path;
 			})).then(function() {
 				setStatus(t("fieldOrderSaved"));
@@ -3266,7 +3268,7 @@ var dshUsageAggregator = (function(exports) {
 		var reset = function() {
 			setStatus(t("fieldOrderSaving"));
 			setTone("idle");
-			api$5.setFieldOrder(provider.id, []).then(function() {
+			api$6.setFieldOrder(provider.id, []).then(function() {
 				setStatus(t("fieldOrderSaved"));
 				setTone("ok");
 				return props.onChanged();
@@ -3387,7 +3389,7 @@ var dshUsageAggregator = (function(exports) {
 			});
 		})();
 		var loadRaw = function() {
-			api$5.raw(provider.id).then(function(result) {
+			api$6.raw(provider.id).then(function(result) {
 				setRawText(typeof result.text === "string" ? result.text : JSON.stringify(result.data, null, 2));
 			}).catch(function(error) {
 				setRawError(String(error.message || error));
@@ -3558,7 +3560,7 @@ var dshUsageAggregator = (function(exports) {
 				data: image.data,
 				mediaType: image.mediaType
 			};
-			api$5.importRequest(payload).then(function(result) {
+			api$6.importRequest(payload).then(function(result) {
 				setBusy(false);
 				setPhase("");
 				setText("");
@@ -3645,7 +3647,7 @@ var dshUsageAggregator = (function(exports) {
 		var wrapRef = useRef(null);
 		var panelRef = useRef(null);
 		var load = function() {
-			return api$5.models().then(function(next) {
+			return api$6.models().then(function(next) {
 				setData(next);
 			}).catch(function(failure) {
 				setError(String(failure.message || failure));
@@ -3692,7 +3694,7 @@ var dshUsageAggregator = (function(exports) {
 		var apply = function(providerId, modelId) {
 			setBusy(true);
 			setError("");
-			api$5.setAnalysisModel(providerId, modelId).then(function(result) {
+			api$6.setAnalysisModel(providerId, modelId).then(function(result) {
 				setBusy(false);
 				setOpen(false);
 				setData(function(prev) {
@@ -3797,7 +3799,7 @@ var dshUsageAggregator = (function(exports) {
 	* @see src/client/index.js —— 聚合入口用同一套 define，聚合页自己也会显示构建时间。
 	*/
 	var BUILD_AT$1 = (function() {
-		return "2026-12-07 10:09:13";
+		return "2026-12-07 17:22:56";
 	})();
 	/**
 	* 根面板：接口列表 + 详情 + 接入。
@@ -3815,7 +3817,7 @@ var dshUsageAggregator = (function(exports) {
 		var [busy, setBusy] = useState(false);
 		var [message, setMessage] = useState("");
 		var load = function() {
-			return api$5.state().then(function(next) {
+			return api$6.state().then(function(next) {
 				setState(next);
 				setError("");
 				setSelectedId(function(current) {
@@ -3862,7 +3864,7 @@ var dshUsageAggregator = (function(exports) {
 			setBusy(true);
 			setMessage("");
 			Promise.all(queryable.map(function(item) {
-				return api$5.refresh(item.id).catch(function() {
+				return api$6.refresh(item.id).catch(function() {
 					return null;
 				});
 			})).then(function() {
@@ -3923,16 +3925,16 @@ var dshUsageAggregator = (function(exports) {
 			busy,
 			onReload: load,
 			onRefresh: function(id) {
-				run(api$5.refresh(id));
+				run(api$6.refresh(id));
 			},
 			onRenew: function(id) {
-				run(api$5.renew(id, true), t("renewDone"));
+				run(api$6.renew(id, true), t("renewDone"));
 			},
 			onReanalyze: function(id, image) {
-				run(api$5.reanalyze(id, image === void 0 ? void 0 : image));
+				run(api$6.reanalyze(id, image === void 0 ? void 0 : image));
 			},
 			onRemove: function(id) {
-				run(api$5.remove(id));
+				run(api$6.remove(id));
 			},
 			onUpdate: function(provider) {
 				setPreset({
@@ -3944,7 +3946,7 @@ var dshUsageAggregator = (function(exports) {
 		}), h("p", { className: "duq-foot" }, "数据与登录态只存在本机（$DSH_HOME/dsh-usage-query/store.json，仅本人可读）。" + (state === null || state.autoRefresh === void 0 || state.autoRefresh.enabled === false ? "" : "自动查询 " + intervalText(state.autoRefresh.intervalSeconds, t) + "一轮。") + (BUILD_AT$1 === "" ? "" : "　客户端构建于 " + BUILD_AT$1 + "。")));
 	}
 	// src/client/features/usage/styles.js
-	var CSS$7 = [
+	var CSS$8 = [
 		".duq-root{display:flex;flex-direction:column;gap:14px;font-size:13px;line-height:1.6;color:var(--dsw-alias-label-primary,#111827);}",
 		".duq-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;}",
 		".duq-headtext{flex:1 1 auto;min-width:0;}",
@@ -4125,10 +4127,10 @@ var dshUsageAggregator = (function(exports) {
 	* 设置页带一份，会话头芯片就会在「设置没打开」时以裸 DOM 出现。同一份 CSS
 	* 重复出现是幂等的，用 data 属性标记而不是 id，避免重复 id。
 	*/
-	function Styles$6() {
+	function Styles$7() {
 		return h("style", {
-			"data-dsh-usage-query": STYLE_ID$1,
-			dangerouslySetInnerHTML: { __html: CSS$7 }
+			"data-dsh-usage-query": STYLE_ID$2,
+			dangerouslySetInnerHTML: { __html: CSS$8 }
 		});
 	}
 	/**
@@ -4138,7 +4140,7 @@ var dshUsageAggregator = (function(exports) {
 	* 一处打开时，另一处也得有样式可用。
 	*/
 	function PanelShell(props) {
-		return h(React.Fragment, null, h(Styles$6, null), h(Panel, props));
+		return h(React.Fragment, null, h(Styles$7, null), h(Panel, props));
 	}
 	// src/client/features/usage/hover.js
 	/**
@@ -4452,7 +4454,7 @@ var dshUsageAggregator = (function(exports) {
 		});
 		var load = function() {
 			loadedAt.current = Date.now();
-			return api$5.state().then(function(next) {
+			return api$6.state().then(function(next) {
 				setState(next);
 			}).catch(function() {});
 		};
@@ -4573,7 +4575,7 @@ var dshUsageAggregator = (function(exports) {
 		var chipName = first !== null && providers.length > 1 && chipProvider !== null ? clipText(chipProvider.label, 12) : "";
 		var pickChip = function(id) {
 			var next = chipId === id ? "" : id;
-			api$5.setChip(next).then(load).catch(function() {
+			api$6.setChip(next).then(load).catch(function() {
 				return load();
 			});
 		};
@@ -4585,7 +4587,7 @@ var dshUsageAggregator = (function(exports) {
 			setNote("");
 			setPinned(true);
 			livenessRef.current.setPinned(true);
-			api$5.refresh(id).then(function() {
+			api$6.refresh(id).then(function() {
 				return load();
 			}).catch(function(error) {
 				setNote(failText(error));
@@ -4599,7 +4601,7 @@ var dshUsageAggregator = (function(exports) {
 			setNote("");
 			setPinned(true);
 			livenessRef.current.setPinned(true);
-			api$5.renew(id, true).then(function(result) {
+			api$6.renew(id, true).then(function(result) {
 				if (result !== null && result.provider !== void 0) setState(function(prev) {
 					if (prev === null) return prev;
 					return {
@@ -4627,7 +4629,7 @@ var dshUsageAggregator = (function(exports) {
 			setPinned(true);
 			livenessRef.current.setPinned(true);
 			Promise.all(queryable.map(function(item) {
-				return api$5.refresh(item.id).catch(function() {
+				return api$6.refresh(item.id).catch(function() {
 					return null;
 				});
 			})).then(function() {
@@ -4639,7 +4641,7 @@ var dshUsageAggregator = (function(exports) {
 			className: "duq-quick",
 			ref: containerRef,
 			onMouseEnter: openNow
-		}, h(Styles$6, null), h("button", {
+		}, h(Styles$7, null), h("button", {
 			type: "button",
 			className: "duq-quick-trigger" + (open ? " is-open" : "") + (first === null ? " is-idle" : ""),
 			title: chipProvider === null ? t("quickTitle") : t("quickTitle") + "：" + chipProvider.label + " · " + (first.detail === "" ? chipValue : first.detail),
@@ -4681,11 +4683,11 @@ var dshUsageAggregator = (function(exports) {
 	}
 	// src/client/features/usage/index.js
 	var usage_exports = /* @__PURE__ */ __exportAll({
-		HubView: () => HubView$5,
+		HubView: () => HubView$6,
 		__ui: () => __ui$5,
-		apply: () => apply$6,
-		dictionaries: () => dictionaries$5,
-		meta: () => meta$5
+		apply: () => apply$7,
+		dictionaries: () => dictionaries$6,
+		meta: () => meta$6
 	});
 	/**
 	* 功能元信息。
@@ -4696,16 +4698,16 @@ var dshUsageAggregator = (function(exports) {
 	* 命名空间同时只能被一个包注册 —— 新旧插件并存时本功能探不到自己的字典，
 	* 页签上会显示裸的 key 名。
 	*/
-	var meta$5 = {
+	var meta$6 = {
 		id: "usage",
 		namespace: "usage-query",
 		hubOrder: 20,
 		hubTabKey: "tabUsage"
 	};
 	/** 完整字典。 */
-	var dictionaries$5 = {
-		zh: zh$6,
-		en: en$6
+	var dictionaries$6 = {
+		zh: zh$7,
+		en: en$7
 	};
 	/**
 	* 装配本功能。
@@ -4720,14 +4722,14 @@ var dshUsageAggregator = (function(exports) {
 	* @param {object} ctx 插件上下文。
 	* @param {Function} t 本功能命名空间的 translator。
 	*/
-	function apply$6(ctx, t) {
+	function apply$7(ctx, t) {
 		ctx.slots.inject("conversation.session.header.utilities", function() {
 			return ctx.slots.register({
 				name: "conversation.session.header.utilities",
 				id: PANEL_ID,
 				order: 30,
 				label: t("tab"),
-				locale: NS$6,
+				locale: NS$7,
 				inject: function() {
 					return { t };
 				}
@@ -4746,7 +4748,7 @@ var dshUsageAggregator = (function(exports) {
 	* @param {{t: Function, ctx: object}} props 属性。
 	* @returns {object} React 元素。
 	*/
-	function HubView$5(props) {
+	function HubView$6(props) {
 		return h(PanelShell, {
 			t: props.t,
 			ctx: props.ctx
@@ -4779,16 +4781,16 @@ var dshUsageAggregator = (function(exports) {
 		isInsideUnion,
 		createHoverLiveness,
 		UsageIcon,
-		zh: zh$6,
-		en: en$6
+		zh: zh$7,
+		en: en$7
 	};
 	// src/client/features/expander/index.js
 	var expander_exports = /* @__PURE__ */ __exportAll({
-		HubView: () => HubView$4,
+		HubView: () => HubView$5,
 		__ui: () => __ui$4,
-		apply: () => apply$5,
-		dictionaries: () => dictionaries$4,
-		meta: () => meta$4
+		apply: () => apply$6,
+		dictionaries: () => dictionaries$5,
+		meta: () => meta$5
 	});
 	/**
 	* locale 命名空间。
@@ -4796,10 +4798,10 @@ var dshUsageAggregator = (function(exports) {
 	* ⚠️ 保持 'pluginExpander' 不变：改名会让新旧命名空间并存
 	* （locale 服务按命名空间存字典，旧的不注销就一直占着）。
 	*/
-	var NS$5 = "pluginExpander";
+	var NS$6 = "pluginExpander";
 	/** <style> 元素的 data-* 标记值。 */
-	var STYLE_ID = "dsh-plugin-expander-style";
-	var zh$5 = {
+	var STYLE_ID$1 = "dsh-plugin-expander-style";
+	var zh$6 = {
 		tab: "更新",
 		title: "插件更新",
 		intro: "检测当前 profile 已装插件的新版本：npm 包查注册表，git 包比远端仓库的 HEAD。更新走 DSH 官方插件管理器的「卸载 + 安装」两步，完成后立即生效。",
@@ -4835,7 +4837,7 @@ var dshUsageAggregator = (function(exports) {
 		current: "当前：{name}",
 		updateAllRunning: "正在更新 {count} 个插件…"
 	};
-	var en$5 = {
+	var en$6 = {
 		tab: "Updates",
 		title: "Plugin updates",
 		intro: "Checks the plugins installed in this profile for newer releases: npm packages against the registry, git packages against the remote HEAD. Updates reuse the DSH plugin manager's remove-then-install flow and take effect immediately.",
@@ -4881,9 +4883,9 @@ var dshUsageAggregator = (function(exports) {
 	* hubDefault true —— 本页签是聚合页**默认选中**的那一个：打开设置就先看插件更新
 	* （这页要做的是自动检测），而不是先落在主题上。
 	*/
-	var meta$4 = {
+	var meta$5 = {
 		id: "expander",
-		namespace: NS$5,
+		namespace: NS$6,
 		hubOrder: 30,
 		hubTabKey: "tabExpander",
 		hubDefault: true
@@ -4892,9 +4894,9 @@ var dshUsageAggregator = (function(exports) {
 	* 完整字典。聚合入口拿它注册 locale 命名空间
 	* （src/client/index.js → ctx.locale.register(feature.meta.namespace, feature.dictionaries)）。
 	*/
-	var dictionaries$4 = {
-		zh: zh$5,
-		en: en$5
+	var dictionaries$5 = {
+		zh: zh$6,
+		en: en$6
 	};
 	/**
 	* 兜底翻译：直接用内置字典（zh 是基准；en 缺 key 时也回落到这里）。
@@ -4904,12 +4906,12 @@ var dshUsageAggregator = (function(exports) {
 	* @returns {string} 文案。
 	*/
 	function fallbackTranslate(key, vars) {
-		const text = zh$5[key] !== void 0 ? zh$5[key] : key;
+		const text = zh$6[key] !== void 0 ? zh$6[key] : key;
 		return vars === void 0 ? text : text.replace(/\{(\w+)\}/g, function(match, name) {
 			return vars[name] === void 0 ? match : String(vars[name]);
 		});
 	}
-	var api$4 = {
+	var api$5 = {
 		state: function(refresh) {
 			return callApi("GET", EXPANDER_ENDPOINT + "/state" + (refresh === true ? "?refresh=1" : ""));
 		},
@@ -4917,7 +4919,7 @@ var dshUsageAggregator = (function(exports) {
 			return callApi("POST", EXPANDER_ENDPOINT + "/update", payload);
 		}
 	};
-	var CSS$6 = [
+	var CSS$7 = [
 		".dpe-root{display:flex;flex-direction:column;gap:14px;font-size:13px;line-height:1.6;color:var(--dsw-alias-label-primary);}",
 		".dpe-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;}",
 		".dpe-headtext{flex:1 1 auto;min-width:0;}",
@@ -4969,10 +4971,10 @@ var dshUsageAggregator = (function(exports) {
 	*
 	* @returns {object} React 元素。
 	*/
-	function Styles$5() {
+	function Styles$6() {
 		return h("style", {
-			"data-dsh-plugin-expander": STYLE_ID,
-			dangerouslySetInnerHTML: { __html: CSS$6 }
+			"data-dsh-plugin-expander": STYLE_ID$1,
+			dangerouslySetInnerHTML: { __html: CSS$7 }
 		});
 	}
 	/**
@@ -5088,7 +5090,7 @@ var dshUsageAggregator = (function(exports) {
 		* @returns {Promise<void>} 完成。
 		*/
 		const load = useCallback(function(refresh) {
-			return api$4.state(refresh === true).then(function(next) {
+			return api$5.state(refresh === true).then(function(next) {
 				setState(next);
 				setError("");
 			}).catch(function(failure) {
@@ -5125,7 +5127,7 @@ var dshUsageAggregator = (function(exports) {
 			setPhase("updating");
 			setError("");
 			setMessage("");
-			api$4.update(payload).catch(function(failure) {
+			api$5.update(payload).catch(function(failure) {
 				expectedRef.current = 0;
 				startedAtRef.current = 0;
 				setPhase("idle");
@@ -5191,7 +5193,7 @@ var dshUsageAggregator = (function(exports) {
 				});
 			});
 		}, [load]);
-		return h("div", { className: "dpe-root" }, h(Styles$5, null), h("header", { className: "dpe-head" }, h("div", { className: "dpe-headtext" }, h("h2", { className: "dpe-title" }, t("title")), h("p", { className: "dpe-sub" }, t("intro"))), h("div", { className: "dpe-head-actions" }, h("button", {
+		return h("div", { className: "dpe-root" }, h(Styles$6, null), h("header", { className: "dpe-head" }, h("div", { className: "dpe-headtext" }, h("h2", { className: "dpe-title" }, t("title")), h("p", { className: "dpe-sub" }, t("intro"))), h("div", { className: "dpe-head-actions" }, h("button", {
 			type: "button",
 			className: "dpe-btn is-quiet",
 			disabled: busy === true,
@@ -5251,8 +5253,8 @@ var dshUsageAggregator = (function(exports) {
 	* @param {object} ctx 插件上下文。
 	* @param {Function} t 本功能命名空间的 translator（聚合入口传进来）。
 	*/
-	function apply$5(ctx, t) {
-		const translator = typeof t === "function" ? t : makeTranslator$1(ctx.locale, NS$5, zh$5);
+	function apply$6(ctx, t) {
+		const translator = typeof t === "function" ? t : makeTranslator$1(ctx.locale, NS$6, zh$6);
 		ctx.slots.inject("plugins.tab", function() {
 			return ctx.slots.register({
 				name: "plugins.tab",
@@ -5261,7 +5263,7 @@ var dshUsageAggregator = (function(exports) {
 				label: function() {
 					return translator("tab");
 				},
-				locale: NS$5,
+				locale: NS$6,
 				inject: function() {
 					return { t: translator };
 				}
@@ -5280,9 +5282,9 @@ var dshUsageAggregator = (function(exports) {
 	* @param {{t: Function, ctx: object}} props 属性。
 	* @returns {object} React 元素。
 	*/
-	function HubView$4(props) {
+	function HubView$5(props) {
 		const t = typeof props.t === "function" ? props.t : fallbackTranslate;
-		return h(React.Fragment, null, h(Styles$5, null), h(UpdatesTab, { t }));
+		return h(React.Fragment, null, h(Styles$6, null), h(UpdatesTab, { t }));
 	}
 	/**
 	* 离线渲染自检用（scripts/render-check.mjs）：把组件暴露出来，好在没有浏览器的
@@ -5292,16 +5294,16 @@ var dshUsageAggregator = (function(exports) {
 	var __ui$4 = {
 		UpdatesTab,
 		PackageRow,
-		Styles: Styles$5,
+		Styles: Styles$6,
 		statusText,
 		kindText,
 		fallbackTranslate,
-		zh: zh$5,
-		en: en$5
+		zh: zh$6,
+		en: en$6
 	};
 	// src/client/shared/dock-style.js
 	/** 样式表正文。 */
-	var CSS$5 = [
+	var CSS$6 = [
 		".dsh-dock{position:fixed;right:24px;bottom:24px;z-index:2147483000;pointer-events:auto;}",
 		".dsh-dock-rail{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2,var(--dsw-alias-border-l1));background:var(--dsw-alias-bg-layer-1);box-shadow:0 8px 24px rgba(0,0,0,.18);transition:box-shadow .15s ease;}",
 		".dsh-dock.is-dragging .dsh-dock-rail{box-shadow:0 12px 30px rgba(0,0,0,.26);}",
@@ -5323,7 +5325,7 @@ var dshUsageAggregator = (function(exports) {
 	function DockStyles() {
 		return h("style", {
 			"data-dsh-usage-aggregator": "dock",
-			dangerouslySetInnerHTML: { __html: CSS$5 }
+			dangerouslySetInnerHTML: { __html: CSS$6 }
 		});
 	}
 	// src/client/shared/dock.js
@@ -5604,8 +5606,8 @@ var dshUsageAggregator = (function(exports) {
 	}
 	// src/client/features/boost/i18n.js
 	/** locale 命名空间。新功能，没有历史包袱，取一个不会与别的包撞的名字。 */
-	var NS$4 = "pcBoost";
-	var zh$4 = {
+	var NS$5 = "pcBoost";
+	var zh$5 = {
 		entry: "小火箭",
 		entryTitle: "电脑加速与清理",
 		title: "电脑加速与清理",
@@ -5659,7 +5661,7 @@ var dshUsageAggregator = (function(exports) {
 		tab: "加速",
 		hubIntro: "右下角的小火箭是同一份体检结果：这里能看到完整清单与结论。"
 	};
-	var en$4 = {
+	var en$5 = {
 		entry: "Rocket",
 		entryTitle: "Speed up & clean up",
 		title: "Speed up & clean up",
@@ -5728,7 +5730,7 @@ var dshUsageAggregator = (function(exports) {
 	}
 	// src/client/features/boost/view.js
 	/** 与 Host 侧同一套路径（src/client/shared/constants.js）。 */
-	var api$3 = {
+	var api$4 = {
 		scan: (refresh) => callApi("GET", `${BOOST_ENDPOINT}/scan${refresh === true ? "?refresh=1" : ""}`),
 		status: () => callApi("GET", `${BOOST_ENDPOINT}/status`),
 		execute: (items) => callApi("POST", `${BOOST_ENDPOINT}/execute`, { items }),
@@ -5794,7 +5796,7 @@ var dshUsageAggregator = (function(exports) {
 		const [error, setError] = useState("");
 		const start = useCallback(function(refresh) {
 			setError("");
-			return api$3.scan(refresh === true).then(function(next) {
+			return api$4.scan(refresh === true).then(function(next) {
 				setJob(next);
 				return next;
 			}).catch(function(failure) {
@@ -5806,7 +5808,7 @@ var dshUsageAggregator = (function(exports) {
 		useEffect(function() {
 			if (!running) return void 0;
 			const timer = window.setInterval(function() {
-				api$3.status().then(function(next) {
+				api$4.status().then(function(next) {
 					if (next !== null && next !== void 0) setJob(next);
 				}).catch(function() {});
 			}, 1e3);
@@ -5974,7 +5976,7 @@ var dshUsageAggregator = (function(exports) {
 						total: selected.length,
 						label: ""
 					});
-					api$3.execute(selected).then(function() {
+					api$4.execute(selected).then(function() {
 						pollExecute();
 					}).catch(function(failure) {
 						setPhase("idle");
@@ -5989,7 +5991,7 @@ var dshUsageAggregator = (function(exports) {
 				*/
 				function pollExecute() {
 					window.setTimeout(function() {
-						api$3.executeStatus().then(function(state) {
+						api$4.executeStatus().then(function(state) {
 							if (state === null || state === void 0) {
 								setPhase("done");
 								setTone("is-ok");
@@ -6220,7 +6222,7 @@ var dshUsageAggregator = (function(exports) {
 	};
 	// src/client/features/boost/styles.js
 	/** 样式表正文。 */
-	var CSS$4 = [
+	var CSS$5 = [
 		"@keyframes dsh-boost-rise{0%{transform:translateY(0) scale(1);opacity:1;}18%{transform:translateY(4px) scale(.92);opacity:1;}100%{transform:translateY(-220px) scale(.55);opacity:0;}}",
 		".dsh-boost-launch.is-launching{animation:dsh-boost-rise .85s cubic-bezier(.28,.72,.35,1) forwards;pointer-events:none;}",
 		"@keyframes dsh-boost-flame{0%,100%{transform:scaleY(1);opacity:.95;}50%{transform:scaleY(1.45) translateY(1px);opacity:.7;}}",
@@ -6282,10 +6284,10 @@ var dshUsageAggregator = (function(exports) {
 	*
 	* @returns {object} React 元素。
 	*/
-	function Styles$4() {
+	function Styles$5() {
 		return h("style", {
 			"data-dsh-boost": "dsh-boost-style",
-			dangerouslySetInnerHTML: { __html: CSS$4 }
+			dangerouslySetInnerHTML: { __html: CSS$5 }
 		});
 	}
 	// src/client/features/boost/panel.js
@@ -6318,7 +6320,7 @@ var dshUsageAggregator = (function(exports) {
 		}, 0);
 		const analysis = job?.analysis ?? null;
 		const ageLabel = scanAgeLabel(t, job);
-		return h("div", { className: "dsh-boost-hub" }, h(Styles$4, null), h("p", { className: "dsh-boost-sub" }, t("hubIntro")), ageLabel !== "" ? h("p", { className: "dsh-boost-age" }, t("scannedAt", { age: ageLabel })) : null, h("div", { className: "dsh-boost-hub-row" }, h("span", { className: "dsh-boost-msg" }, items.length === 0 ? t("totalUnknown") : t("total", { size: formatBytes(totalBytes) })), h("div", { className: "dsh-boost-foot-actions" }, items.length > 0 ? h("button", {
+		return h("div", { className: "dsh-boost-hub" }, h(Styles$5, null), h("p", { className: "dsh-boost-sub" }, t("hubIntro")), ageLabel !== "" ? h("p", { className: "dsh-boost-age" }, t("scannedAt", { age: ageLabel })) : null, h("div", { className: "dsh-boost-hub-row" }, h("span", { className: "dsh-boost-msg" }, items.length === 0 ? t("totalUnknown") : t("total", { size: formatBytes(totalBytes) })), h("div", { className: "dsh-boost-foot-actions" }, items.length > 0 ? h("button", {
 			type: "button",
 			className: "dsh-boost-btn is-quiet",
 			onClick: function() {
@@ -6481,7 +6483,7 @@ var dshUsageAggregator = (function(exports) {
 		const onClose = useCallback(function() {
 			if (typeof props.onClose === "function") props.onClose();
 		}, [props.onClose]);
-		return h("div", { className: "dsh-dock-entry" }, h(Styles$4, null), open && launching === false ? h(DockPanel, { label: t("title") }, h("div", { className: "dsh-boost-head" }, h("div", null, h("h2", { className: "dsh-boost-title" }, t("title")), h("p", { className: "dsh-boost-sub" }, t("subtitle")), ageLabel !== "" ? h("p", { className: "dsh-boost-age" }, t("scannedAt", { age: ageLabel })) : null), h("button", {
+		return h("div", { className: "dsh-dock-entry" }, h(Styles$5, null), open && launching === false ? h(DockPanel, { label: t("title") }, h("div", { className: "dsh-boost-head" }, h("div", null, h("h2", { className: "dsh-boost-title" }, t("title")), h("p", { className: "dsh-boost-sub" }, t("subtitle")), ageLabel !== "" ? h("p", { className: "dsh-boost-age" }, t("scannedAt", { age: ageLabel })) : null), h("button", {
 			type: "button",
 			className: "dsh-boost-close",
 			"aria-label": t("close"),
@@ -6528,11 +6530,11 @@ var dshUsageAggregator = (function(exports) {
 	}
 	// src/client/features/boost/index.js
 	var boost_exports = /* @__PURE__ */ __exportAll({
-		HubView: () => HubView$3,
+		HubView: () => HubView$4,
 		__ui: () => __ui$3,
-		apply: () => apply$4,
-		dictionaries: () => dictionaries$3,
-		meta: () => meta$3
+		apply: () => apply$5,
+		dictionaries: () => dictionaries$4,
+		meta: () => meta$4
 	});
 	/**
 	* 功能标识。
@@ -6542,18 +6544,18 @@ var dshUsageAggregator = (function(exports) {
 	* hubTabKey 'tabBoost' —— 聚合页里本功能页签的标签键，标签文案在聚合页自己的
 	* 字典里（src/client/hub/i18n.js）。
 	*/
-	var meta$3 = {
+	var meta$4 = {
 		id: "boost",
-		namespace: NS$4,
+		namespace: NS$5,
 		hubOrder: 40,
 		hubTabKey: "tabBoost"
 	};
 	/**
 	* 完整字典。聚合入口拿它注册 locale 命名空间。
 	*/
-	var dictionaries$3 = {
-		zh: zh$4,
-		en: en$4
+	var dictionaries$4 = {
+		zh: zh$5,
+		en: en$5
 	};
 	/**
 	* 装配本功能。
@@ -6561,8 +6563,8 @@ var dshUsageAggregator = (function(exports) {
 	* @param {object} ctx 插件上下文。
 	* @param {(key: string, vars?: object) => string} t 本功能命名空间的 translator。
 	*/
-	function apply$4(ctx, t) {
-		const translator = typeof t === "function" ? t : (key) => zh$4[key] !== void 0 ? zh$4[key] : key;
+	function apply$5(ctx, t) {
+		const translator = typeof t === "function" ? t : (key) => zh$5[key] !== void 0 ? zh$5[key] : key;
 		registerDockEntry({
 			id: "axzo-boost",
 			order: 30,
@@ -6591,7 +6593,7 @@ var dshUsageAggregator = (function(exports) {
 	* @param {{t: Function}} props 属性。
 	* @returns {object} React 元素。
 	*/
-	var HubView$3 = (props) => h(BoostPanel, props);
+	var HubView$4 = (props) => h(BoostPanel, props);
 	/**
 	* 离线渲染自检用（scripts/ui-check-boost.mjs）：把组件暴露出来，好在没有浏览器的
 	* 环境里用 react-dom/server 真渲染一遍，抓「组件一渲染就崩」这类只在页面上
@@ -6603,14 +6605,14 @@ var dshUsageAggregator = (function(exports) {
 		DiagnosisBlock,
 		ItemList,
 		useHandoff,
-		zh: zh$4,
-		en: en$4
+		zh: zh$5,
+		en: en$5
 	};
 	// src/client/features/autocomplete/i18n.js
 	/** locale 命名空间。 */
-	var NS$3 = "pcAutocomplete";
+	var NS$4 = "pcAutocomplete";
 	/** 中文（基准字典）。 */
-	var zh$3 = {
+	var zh$4 = {
 		tab: "AI 补全",
 		title: "AI 自动补全",
 		intro: "在会话输入框里自动补全：打字停顿后由模型给出候选，按 Tab 采纳第一条，下拉列表里可以换其他候选。",
@@ -6655,7 +6657,7 @@ var dshUsageAggregator = (function(exports) {
 		ghostLabel: "补全"
 	};
 	/** 英文。 */
-	var en$3 = {
+	var en$4 = {
 		tab: "AI Complete",
 		title: "AI autocomplete",
 		intro: "Autocomplete in the conversation composer: the model proposes candidates after you pause typing, Tab accepts the first one, and the dropdown offers the others.",
@@ -6700,7 +6702,7 @@ var dshUsageAggregator = (function(exports) {
 		ghostLabel: "complete"
 	};
 	// src/client/features/autocomplete/api.js
-	var api$2 = {
+	var api$3 = {
 		/** 读设置。 */
 		settings: function() {
 			return callApi("GET", AUTOCOMPLETE_ENDPOINT + "/settings");
@@ -7004,7 +7006,7 @@ var dshUsageAggregator = (function(exports) {
 		const phase = input !== null && input !== void 0 && typeof input.phase === "string" ? input.phase : "plain";
 		useEffect(function() {
 			let alive = true;
-			api$2.settings().then(function(result) {
+			api$3.settings().then(function(result) {
 				if (!alive) return;
 				const loaded = result !== null && typeof result === "object" && result.settings !== null && typeof result.settings === "object" ? result.settings : null;
 				setState$1(sessionId, { settings: loaded });
@@ -7036,7 +7038,7 @@ var dshUsageAggregator = (function(exports) {
 				seqRef.current = seq;
 				setState$1(sessionId, { status: "thinking" });
 				const context = contextFromChat(chat, settings.contextMessages);
-				api$2.suggest({
+				api$3.suggest({
 					sessionId,
 					draft,
 					context,
@@ -7073,7 +7075,7 @@ var dshUsageAggregator = (function(exports) {
 		return state;
 	}
 	// src/client/features/autocomplete/styles.js
-	var CSS$3 = [
+	var CSS$4 = [
 		".dsh-ac-root{position:absolute;left:0;right:0;top:0;height:0;}",
 		".dsh-ac-ghost{position:absolute;white-space:pre;pointer-events:none;color:var(--dsw-alias-label-tertiary);z-index:1;}",
 		".dsh-ac-wrap{position:relative;width:100%;max-width:var(--dsh-composer-card-max-width);margin:0 auto;}",
@@ -7121,10 +7123,10 @@ var dshUsageAggregator = (function(exports) {
 	*
 	* @returns {object} React 元素。
 	*/
-	function Styles$3() {
+	function Styles$4() {
 		return h("style", {
 			"data-dsh-usage-aggregator": "autocomplete",
-			dangerouslySetInnerHTML: { __html: CSS$3 }
+			dangerouslySetInnerHTML: { __html: CSS$4 }
 		});
 	}
 	// src/client/features/autocomplete/dock.js
@@ -7165,7 +7167,7 @@ var dshUsageAggregator = (function(exports) {
 				status: "idle"
 			});
 		};
-		return h("div", { className: "dsh-ac-wrap" }, h(Styles$3, null), open ? h("div", {
+		return h("div", { className: "dsh-ac-wrap" }, h(Styles$4, null), open ? h("div", {
 			className: "dsh-ac-menu",
 			role: "listbox",
 			"aria-label": t("dropdownTitle")
@@ -7396,7 +7398,7 @@ var dshUsageAggregator = (function(exports) {
 		return h("div", {
 			className: "dsh-ac-root",
 			ref: rootRef
-		}, h(Styles$3, null), ghost !== null ? h("span", {
+		}, h(Styles$4, null), ghost !== null ? h("span", {
 			className: "dsh-ac-ghost",
 			"aria-hidden": "true",
 			style: {
@@ -7493,14 +7495,14 @@ var dshUsageAggregator = (function(exports) {
 		const [busy, setBusy] = useState(false);
 		useEffect(function() {
 			let alive = true;
-			api$2.settings().then(function(result) {
+			api$3.settings().then(function(result) {
 				if (!alive) return;
 				setSettings(result !== null && typeof result === "object" && result.settings !== null ? result.settings : null);
 			}).catch(function(failure) {
 				if (!alive) return;
 				setError(t("loadFailed", { error: String(failure.message || failure) }));
 			});
-			api$2.models().then(function(result) {
+			api$3.models().then(function(result) {
 				if (!alive) return;
 				setModels(result !== null && typeof result === "object" ? result : null);
 			}).catch(function() {});
@@ -7508,7 +7510,7 @@ var dshUsageAggregator = (function(exports) {
 				alive = false;
 			};
 		}, [t]);
-		if (settings === null) return h("div", { className: "dsh-ac-page" }, h(Styles$3, null), error !== "" ? h("p", { className: "dsh-ac-msg is-error" }, error) : h("p", { className: "dsh-ac-msg" }, "…"));
+		if (settings === null) return h("div", { className: "dsh-ac-page" }, h(Styles$4, null), error !== "" ? h("p", { className: "dsh-ac-msg is-error" }, error) : h("p", { className: "dsh-ac-msg" }, "…"));
 		/**
 		* 改一项设置。
 		*
@@ -7532,7 +7534,7 @@ var dshUsageAggregator = (function(exports) {
 			setBusy(true);
 			setMessage("");
 			setError("");
-			api$2.saveSettings({
+			api$3.saveSettings({
 				enabled: settings.enabled,
 				maxSuggestions: settings.maxSuggestions,
 				minChars: settings.minChars,
@@ -7564,7 +7566,7 @@ var dshUsageAggregator = (function(exports) {
 				items: [option]
 			});
 		}
-		return h("div", { className: "dsh-ac-page" }, h(Styles$3, null), h("p", { className: "dsh-ac-intro" }, t("intro")), h("div", { className: "dsh-ac-card" }, h("h3", { className: "dsh-ac-card-title" }, t("sectionSuggest")), ToggleField$2({
+		return h("div", { className: "dsh-ac-page" }, h(Styles$4, null), h("p", { className: "dsh-ac-intro" }, t("intro")), h("div", { className: "dsh-ac-card" }, h("h3", { className: "dsh-ac-card-title" }, t("sectionSuggest")), ToggleField$2({
 			label: t("enabled"),
 			hint: t("enabledHint"),
 			checked: settings.enabled === true,
@@ -7671,11 +7673,11 @@ var dshUsageAggregator = (function(exports) {
 	}
 	// src/client/features/autocomplete/index.js
 	var autocomplete_exports = /* @__PURE__ */ __exportAll({
-		HubView: () => HubView$2,
+		HubView: () => HubView$3,
 		__ui: () => __ui$2,
-		apply: () => apply$3,
-		dictionaries: () => dictionaries$2,
-		meta: () => meta$2
+		apply: () => apply$4,
+		dictionaries: () => dictionaries$3,
+		meta: () => meta$3
 	});
 	/**
 	* 功能元信息。
@@ -7684,16 +7686,16 @@ var dshUsageAggregator = (function(exports) {
 	* hubOrder 50 —— 聚合页里排第五（主题 10 / 用量 20 / 插件更新 30 / 加速 40）。
 	* hubTabKey 'tabAutocomplete' —— 页签标签在聚合页自己的字典里。
 	*/
-	var meta$2 = {
+	var meta$3 = {
 		id: "autocomplete",
-		namespace: NS$3,
+		namespace: NS$4,
 		hubOrder: 50,
 		hubTabKey: "tabAutocomplete"
 	};
 	/** 完整字典。聚合入口拿它注册 locale 命名空间。 */
-	var dictionaries$2 = {
-		zh: zh$3,
-		en: en$3
+	var dictionaries$3 = {
+		zh: zh$4,
+		en: en$4
 	};
 	/**
 	* 装配本功能。
@@ -7701,14 +7703,14 @@ var dshUsageAggregator = (function(exports) {
 	* @param {object} ctx 插件上下文。
 	* @param {Function} t 本功能命名空间的 translator。
 	*/
-	function apply$3(ctx, t) {
-		const translator = typeof t === "function" ? t : (key) => zh$3[key] !== void 0 ? zh$3[key] : key;
+	function apply$4(ctx, t) {
+		const translator = typeof t === "function" ? t : (key) => zh$4[key] !== void 0 ? zh$4[key] : key;
 		ctx.slots.inject("conversation.input.dock", function() {
 			return ctx.slots.register({
 				name: "conversation.input.dock",
 				id: "axzo-autocomplete-bar",
 				order: 20,
-				locale: NS$3
+				locale: NS$4
 			}, function(slotProps) {
 				const props = slotProps !== void 0 && slotProps !== null ? slotProps : {};
 				return h(AutocompleteDock, {
@@ -7724,7 +7726,7 @@ var dshUsageAggregator = (function(exports) {
 				name: "conversation.input.overlay",
 				id: "axzo-autocomplete",
 				order: 20,
-				locale: NS$3
+				locale: NS$4
 			}, function(slotProps) {
 				const props = slotProps !== void 0 && slotProps !== null ? slotProps : {};
 				return h(AutocompleteOverlay, {
@@ -7743,7 +7745,7 @@ var dshUsageAggregator = (function(exports) {
 	* @param {{t: Function}} props 属性。
 	* @returns {object} React 元素。
 	*/
-	var HubView$2 = (props) => h(AutocompletePanel, props);
+	var HubView$3 = (props) => h(AutocompletePanel, props);
 	/**
 	* 离线渲染自检用（scripts/ui-check-autocomplete.mjs）：把组件暴露出来，好在没有
 	* 浏览器的环境里用 react-dom/server 真渲染一遍，抓「组件一渲染就崩」这类只在
@@ -7754,13 +7756,13 @@ var dshUsageAggregator = (function(exports) {
 		AutocompleteOverlay,
 		AutocompletePanel,
 		modelOptions,
-		zh: zh$3,
-		en: en$3
+		zh: zh$4,
+		en: en$4
 	};
 	// src/client/features/dingtalk/i18n.js
 	/** locale 命名空间。 */
-	var NS$2 = "pcDingtalk";
-	var zh$2 = {
+	var NS$3 = "pcDingtalk";
+	var zh$3 = {
 		heading: "发钉钉消息",
 		to: "收件人",
 		why: "为什么发给他",
@@ -7868,7 +7870,7 @@ var dshUsageAggregator = (function(exports) {
 		saveFailed: "保存失败：{error}",
 		loadFailed: "读取设置失败：{error}"
 	};
-	var en$2 = {
+	var en$3 = {
 		heading: "Send a DingTalk message",
 		to: "Recipient",
 		why: "Why this person",
@@ -7977,7 +7979,7 @@ var dshUsageAggregator = (function(exports) {
 		loadFailed: "Could not load the settings: {error}"
 	};
 	// src/client/features/dingtalk/api.js
-	var api$1 = {
+	var api$2 = {
 		/** 读设置与状态。 */
 		status: function() {
 			return callApi("GET", DINGTALK_ENDPOINT + "/settings");
@@ -8049,7 +8051,7 @@ var dshUsageAggregator = (function(exports) {
 		}));
 	}
 	// src/client/features/dingtalk/styles.js
-	var CSS$2 = [
+	var CSS$3 = [
 		".dsh-dt-root{display:flex;flex-direction:column;}",
 		".dsh-dt-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 20px;background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.5;}",
 		".dsh-dt-badge{flex:0 0 auto;padding:1px 8px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:11px;}",
@@ -8134,15 +8136,15 @@ var dshUsageAggregator = (function(exports) {
 	*
 	* @returns {object} React 元素。
 	*/
-	function Styles$2() {
+	function Styles$3() {
 		return h("style", {
 			"data-dsh-usage-aggregator": "dingtalk",
-			dangerouslySetInnerHTML: { __html: CSS$2 }
+			dangerouslySetInnerHTML: { __html: CSS$3 }
 		});
 	}
 	// src/client/features/dingtalk/badge.js
 	/** 入口多久查一次待处理清单（毫秒）。 */
-	var POLL_MS = 2e4;
+	var POLL_MS$1 = 2e4;
 	/**
 	* 没有 useSessions 时的占位（保持 Hook 调用顺序稳定）。
 	*
@@ -8235,7 +8237,7 @@ var dshUsageAggregator = (function(exports) {
 		useEffect(function() {
 			let alive = true;
 			const tick = function() {
-				api$1.pending().then(function(result) {
+				api$2.pending().then(function(result) {
 					if (!alive || result === null || typeof result !== "object") return;
 					const list = Array.isArray(result.items) ? result.items : [];
 					setItems(list);
@@ -8249,7 +8251,7 @@ var dshUsageAggregator = (function(exports) {
 				}).catch(function() {});
 			};
 			tick();
-			const timer = window.setInterval(tick, POLL_MS);
+			const timer = window.setInterval(tick, POLL_MS$1);
 			return function() {
 				alive = false;
 				window.clearInterval(timer);
@@ -8303,7 +8305,7 @@ var dshUsageAggregator = (function(exports) {
 			seenRef.current.add(item.id);
 			setChoice("");
 			setBusy(false);
-			api$1.ignore(item.id).catch(function() {});
+			api$2.ignore(item.id).catch(function() {});
 		}, []);
 		/**
 		* 点【处理】。
@@ -8338,7 +8340,7 @@ var dshUsageAggregator = (function(exports) {
 		*/
 		const ignore = useCallback(function(item) {
 			setBusy(true);
-			api$1.ignore(item.id).then(function() {
+			api$2.ignore(item.id).then(function() {
 				done(item);
 			}).catch(function(failure) {
 				setBusy(false);
@@ -8395,7 +8397,7 @@ var dshUsageAggregator = (function(exports) {
 			setBlinking(false);
 			if (typeof props.onToggle === "function") props.onToggle();
 		}, [props.onToggle]);
-		return h("div", { className: "dsh-dock-entry" }, h(Styles$2, null), open ? h(DockPanel, { label: t("panelTitle", { count: String(count) }) }, h("div", { className: "dsh-dt-badge-head" }, h("span", { className: "dsh-dt-badge-title" }, t("panelTitle", { count: String(count) })), h("button", {
+		return h("div", { className: "dsh-dock-entry" }, h(Styles$3, null), open ? h(DockPanel, { label: t("panelTitle", { count: String(count) }) }, h("div", { className: "dsh-dt-badge-head" }, h("span", { className: "dsh-dt-badge-title" }, t("panelTitle", { count: String(count) })), h("button", {
 			type: "button",
 			className: "dsh-dt-badge-close",
 			"aria-label": t("close"),
@@ -8605,7 +8607,7 @@ var dshUsageAggregator = (function(exports) {
 				setPending("");
 			}
 		};
-		return h("div", { className: "dsh-dt-root" }, h(Styles$2, null), h("header", { className: "dsh-dt-head" }, h("span", null, t("heading")), h("span", { className: "dsh-dt-badge " + state.badge.tone }, state.badge.text)), h("div", { className: "dsh-dt-body" }, props.summary, h("dl", { className: "dsh-dt-meta" }, h("dt", null, t("to")), h("dd", null, details.recipient === "" ? "—" : details.recipient, details.recipientId === "" ? null : h("span", { className: "dsh-dt-idhint" }, "（" + idHint(details.recipientId) + "）"), h("span", { className: "dsh-dt-tag" }, details.channel === "group" ? t("channelGroup") : t("channelDm"))), h("dt", null, t("why")), h("dd", null, details.reason === "" ? "—" : details.reason)), h("p", { className: "dsh-dt-section-label" }, t("content")), h("div", { className: "dsh-dt-content" }, h(props.Folded, {
+		return h("div", { className: "dsh-dt-root" }, h(Styles$3, null), h("header", { className: "dsh-dt-head" }, h("span", null, t("heading")), h("span", { className: "dsh-dt-badge " + state.badge.tone }, state.badge.text)), h("div", { className: "dsh-dt-body" }, props.summary, h("dl", { className: "dsh-dt-meta" }, h("dt", null, t("to")), h("dd", null, details.recipient === "" ? "—" : details.recipient, details.recipientId === "" ? null : h("span", { className: "dsh-dt-idhint" }, "（" + idHint(details.recipientId) + "）"), h("span", { className: "dsh-dt-tag" }, details.channel === "group" ? t("channelGroup") : t("channelDm"))), h("dt", null, t("why")), h("dd", null, details.reason === "" ? "—" : details.reason)), h("p", { className: "dsh-dt-section-label" }, t("content")), h("div", { className: "dsh-dt-content" }, h(props.Folded, {
 			text: details.body,
 			expandLabel: t("expand"),
 			collapseLabel: t("collapse")
@@ -8736,7 +8738,7 @@ var dshUsageAggregator = (function(exports) {
 		* 重新读一次 Host 的状态。
 		*/
 		const refresh = () => {
-			api$1.status().then((result) => {
+			api$2.status().then((result) => {
 				setStatus(result !== null && typeof result === "object" ? result : null);
 				if (result !== null && typeof result === "object" && result.settings !== null) setSettings(result.settings);
 			}).catch((failure) => {
@@ -8745,7 +8747,7 @@ var dshUsageAggregator = (function(exports) {
 		};
 		useEffect(function() {
 			let alive = true;
-			api$1.status().then((result) => {
+			api$2.status().then((result) => {
 				if (!alive) return;
 				setStatus(result !== null && typeof result === "object" ? result : null);
 				if (result !== null && typeof result === "object" && result.settings !== null) setSettings(result.settings);
@@ -8760,7 +8762,7 @@ var dshUsageAggregator = (function(exports) {
 		useEffect(function() {
 			if (installRunning !== true) return void 0;
 			const timer = window.setInterval(function() {
-				api$1.status().then((result) => {
+				api$2.status().then((result) => {
 					if (result === null || typeof result !== "object") return;
 					setStatus(result);
 					if (result.settings !== null) setSettings(result.settings);
@@ -8774,7 +8776,7 @@ var dshUsageAggregator = (function(exports) {
 		useEffect(function() {
 			if (authActive !== true) return void 0;
 			const timer = window.setInterval(function() {
-				api$1.status().then((result) => {
+				api$2.status().then((result) => {
 					if (result === null || typeof result !== "object") return;
 					setStatus(result);
 					if (result.settings !== null) setSettings(result.settings);
@@ -8784,7 +8786,7 @@ var dshUsageAggregator = (function(exports) {
 				window.clearInterval(timer);
 			};
 		}, [authActive]);
-		if (settings === null) return h("div", { className: "dsh-dt-page" }, h(Styles$2, null), error !== "" ? h("p", { className: "dsh-dt-msg is-error" }, error) : h("p", { className: "dsh-dt-msg" }, "…"));
+		if (settings === null) return h("div", { className: "dsh-dt-page" }, h(Styles$3, null), error !== "" ? h("p", { className: "dsh-dt-msg is-error" }, error) : h("p", { className: "dsh-dt-msg" }, "…"));
 		/**
 		* 改一项设置。
 		*
@@ -8806,7 +8808,7 @@ var dshUsageAggregator = (function(exports) {
 			setBusy(true);
 			setMessage("");
 			setError("");
-			api$1.saveSettings({
+			api$2.saveSettings({
 				enabled: settings.enabled === true,
 				pollIntervalSeconds: settings.pollIntervalSeconds
 			}).then((result) => {
@@ -8826,7 +8828,7 @@ var dshUsageAggregator = (function(exports) {
 			setPolling(true);
 			setMessage("");
 			setError("");
-			api$1.poll().then((result) => {
+			api$2.poll().then((result) => {
 				setPolling(false);
 				if (result !== null && typeof result === "object" && result.ok === false) {
 					setError(t("pollFailed", { error: String(result.error || "") }));
@@ -8851,7 +8853,7 @@ var dshUsageAggregator = (function(exports) {
 			setInstalling(true);
 			setMessage("");
 			setError("");
-			api$1.install().then((result) => {
+			api$2.install().then((result) => {
 				if (result !== null && typeof result === "object" && result.ok === false) {
 					setInstalling(false);
 					setError(t("installFailed", { error: String(result.error || "") }));
@@ -8872,7 +8874,7 @@ var dshUsageAggregator = (function(exports) {
 		const authLogin = () => {
 			setAuthStarting(true);
 			setAuthStartError("");
-			api$1.authLogin().then((result) => {
+			api$2.authLogin().then((result) => {
 				setAuthStarting(false);
 				if (result !== null && typeof result === "object" && result.auth !== null && result.auth !== void 0) setStatus((current) => current === null ? current : {
 					...current,
@@ -8910,7 +8912,7 @@ var dshUsageAggregator = (function(exports) {
 		const installers = Array.isArray(availability.installers) ? availability.installers : [];
 		const at = status?.lastPollAt ?? 0;
 		const methodLabel = installJob.method === "" ? "" : t("method" + installJob.method.charAt(0).toUpperCase() + installJob.method.slice(1));
-		return h("div", { className: "dsh-dt-page" }, h(Styles$2, null), h("p", { className: "dsh-dt-intro" }, t("intro")), h("div", { className: "dsh-dt-card-box" }, h("h3", { className: "dsh-dt-card-title" }, t("sectionSwitch")), ToggleField$1({
+		return h("div", { className: "dsh-dt-page" }, h(Styles$3, null), h("p", { className: "dsh-dt-intro" }, t("intro")), h("div", { className: "dsh-dt-card-box" }, h("h3", { className: "dsh-dt-card-title" }, t("sectionSwitch")), ToggleField$1({
 			label: t("enabled"),
 			hint: t("enabledHint"),
 			checked: settings.enabled === true,
@@ -8963,11 +8965,11 @@ var dshUsageAggregator = (function(exports) {
 	// src/client/features/dingtalk/index.js
 	var dingtalk_exports = /* @__PURE__ */ __exportAll({
 		CARD_ACTION: () => CARD_ACTION,
-		HubView: () => HubView$1,
+		HubView: () => HubView$2,
 		__ui: () => __ui$1,
-		apply: () => apply$2,
-		dictionaries: () => dictionaries$1,
-		meta: () => meta$1
+		apply: () => apply$3,
+		dictionaries: () => dictionaries$2,
+		meta: () => meta$2
 	});
 	/** 卡片动作名（与 Host 侧 card.js 里的 ACTION 一致）。 */
 	var CARD_ACTION = "dingtalk.send";
@@ -8985,16 +8987,16 @@ var dshUsageAggregator = (function(exports) {
 	* hubTabKey 'tabDingtalk' —— 聚合页里本功能页签的标签键，标签文案在聚合页自己的
 	* 字典里（src/client/hub/i18n.js）。
 	*/
-	var meta$1 = {
+	var meta$2 = {
 		id: "dingtalk",
-		namespace: NS$2,
+		namespace: NS$3,
 		hubOrder: 60,
 		hubTabKey: "tabDingtalk"
 	};
 	/** 完整字典。 */
-	var dictionaries$1 = {
-		zh: zh$2,
-		en: en$2
+	var dictionaries$2 = {
+		zh: zh$3,
+		en: en$3
 	};
 	/**
 	* 装配本功能。
@@ -9002,8 +9004,8 @@ var dshUsageAggregator = (function(exports) {
 	* @param {object} ctx 插件上下文。
 	* @param {Function} t 本功能命名空间的 translator。
 	*/
-	function apply$2(ctx, t) {
-		const translator = typeof t === "function" ? t : (key) => zh$2[key] !== void 0 ? zh$2[key] : key;
+	function apply$3(ctx, t) {
+		const translator = typeof t === "function" ? t : (key) => zh$3[key] !== void 0 ? zh$3[key] : key;
 		registerDockEntry({
 			id: "axzo-dingtalk-badge",
 			order: 31,
@@ -9028,7 +9030,7 @@ var dshUsageAggregator = (function(exports) {
 		ctx.inject(["actionCards"], (scope) => {
 			ctx.effect(() => scope.actionCards.register({
 				action: CARD_ACTION,
-				locale: NS$2,
+				locale: NS$3,
 				Body: DingtalkCardBody
 			}), "dsh-usage-aggregator: dingtalk card body");
 		});
@@ -9039,7 +9041,7 @@ var dshUsageAggregator = (function(exports) {
 	* @param {{t: Function, ctx: object}} props 属性。
 	* @returns {object} React 元素。
 	*/
-	function HubView$1(props) {
+	function HubView$2(props) {
 		return h(DingtalkPanel, { t: props.t });
 	}
 	/**
@@ -9049,17 +9051,17 @@ var dshUsageAggregator = (function(exports) {
 		DingtalkCardBody,
 		DingtalkPanel,
 		DingtalkEntry,
-		Styles: Styles$2,
+		Styles: Styles$3,
 		readDetails,
 		idHint,
-		zh: zh$2,
-		en: en$2
+		zh: zh$3,
+		en: en$3
 	};
 	// src/client/features/effort/i18n.js
 	/** locale 命名空间。 */
-	var NS$1 = "pcEffort";
+	var NS$2 = "pcEffort";
 	/** 中文（基准字典）。 */
-	var zh$1 = {
+	var zh$2 = {
 		tab: "推理档位",
 		badgeLabel: "推理档位",
 		badgeTitle: "推理档位：{name}",
@@ -9091,7 +9093,7 @@ var dshUsageAggregator = (function(exports) {
 		variableHint: "complete 型人格会丢弃所有非 complete 的提示词段落 —— 那类人格请在人格文本里写 {{effort_notice}}，这段话才会出现。"
 	};
 	/** 英文。 */
-	var en$1 = {
+	var en$2 = {
 		tab: "Effort",
 		badgeLabel: "Reasoning effort",
 		badgeTitle: "Reasoning effort: {name}",
@@ -9364,7 +9366,7 @@ var dshUsageAggregator = (function(exports) {
 		};
 	}
 	// src/client/features/effort/api.js
-	var api = {
+	var api$1 = {
 		/** 读设置。 */
 		settings: function() {
 			return callApi("GET", EFFORT_ENDPOINT + "/settings");
@@ -9499,7 +9501,7 @@ var dshUsageAggregator = (function(exports) {
 	async function refreshState(sessionId) {
 		if (typeof sessionId !== "string" || sessionId === "") return;
 		try {
-			const payload = await api.state(sessionId);
+			const payload = await api$1.state(sessionId);
 			if (payload !== null && payload !== void 0 && payload.ok === true) setState(sessionId, {
 				settings: payload.settings ?? null,
 				deep: {
@@ -9529,7 +9531,7 @@ var dshUsageAggregator = (function(exports) {
 			error: ""
 		});
 		try {
-			const payload = await api.setDeepMode(sessionId, enabled, enabled === true ? effort : null);
+			const payload = await api$1.setDeepMode(sessionId, enabled, enabled === true ? effort : null);
 			const next = payload !== null && payload !== void 0 ? payload.state : null;
 			setState(sessionId, {
 				busy: false,
@@ -9571,10 +9573,10 @@ var dshUsageAggregator = (function(exports) {
 			enabled: false,
 			effort: null
 		} });
-		api.setDeepMode(sessionId, false, null).catch(() => {});
+		api$1.setDeepMode(sessionId, false, null).catch(() => {});
 	}
 	// src/client/features/effort/styles.js
-	var CSS$1 = [
+	var CSS$2 = [
 		".dsh-ef-badge{display:inline-flex;align-items:center;gap:4px;flex:none;box-sizing:border-box;height:24px;padding:0 8px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;line-height:1;cursor:pointer;white-space:nowrap;}",
 		".dsh-ef-badge:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}",
 		".dsh-ef-badge.is-on{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary);}",
@@ -9625,8 +9627,8 @@ var dshUsageAggregator = (function(exports) {
 	*
 	* @returns {object} React 元素。
 	*/
-	function Styles$1() {
-		return h("style", { dangerouslySetInnerHTML: { __html: CSS$1.join("\n") } });
+	function Styles$2() {
+		return h("style", { dangerouslySetInnerHTML: { __html: CSS$2.join("\n") } });
 	}
 	// src/client/features/effort/badge.js
 	/**
@@ -9677,7 +9679,7 @@ var dshUsageAggregator = (function(exports) {
 			onClick: function() {
 				setState(sessionId, { open: !state.open });
 			}
-		}, deepOn ? h("span", { className: "dsh-ef-badge-dot" }) : null, h("span", null, name), h(Styles$1, null));
+		}, deepOn ? h("span", { className: "dsh-ef-badge-dot" }) : null, h("span", null, name), h(Styles$2, null));
 	}
 	// src/client/features/effort/panel.js
 	/**
@@ -9792,7 +9794,7 @@ var dshUsageAggregator = (function(exports) {
 			className: "dsh-ef-switch" + (deepOn ? " is-on" : ""),
 			disabled: !atTop || disabled,
 			onClick: toggleDeep
-		}, h("span", { className: "dsh-ef-knob" })), h("div", { className: "dsh-ef-deep-text" }, h("span", { className: "dsh-ef-deep-name" }, t("panelDeep") + " · " + (deepOn ? t("panelOn") : t("panelOff"))), h("span", { className: "dsh-ef-deep-hint" }, deepHint))), state.error !== "" ? h("div", { className: "dsh-ef-error" }, state.error) : null), h(Styles$1, null));
+		}, h("span", { className: "dsh-ef-knob" })), h("div", { className: "dsh-ef-deep-text" }, h("span", { className: "dsh-ef-deep-name" }, t("panelDeep") + " · " + (deepOn ? t("panelOn") : t("panelOff"))), h("span", { className: "dsh-ef-deep-hint" }, deepHint))), state.error !== "" ? h("div", { className: "dsh-ef-error" }, state.error) : null), h(Styles$2, null));
 	}
 	// src/client/features/effort/prefs.js
 	/** 当前设置状态。 */
@@ -9855,7 +9857,7 @@ var dshUsageAggregator = (function(exports) {
 			error: ""
 		});
 		try {
-			const payload = await api.settings();
+			const payload = await api$1.settings();
 			setPrefs({
 				busy: false,
 				settings: payload !== null && payload !== void 0 ? payload.settings : null
@@ -9880,7 +9882,7 @@ var dshUsageAggregator = (function(exports) {
 			status: ""
 		});
 		try {
-			const payload = await api.saveSettings(patch);
+			const payload = await api$1.saveSettings(patch);
 			if (payload !== null && payload !== void 0 && payload.ok === true) {
 				setPrefs({
 					busy: false,
@@ -9939,9 +9941,9 @@ var dshUsageAggregator = (function(exports) {
 			loadPrefs();
 		}, []);
 		const settings = prefs.settings;
-		if (settings === null) return h("div", { className: "dsh-ef-page" }, h(Styles$1, null), h("p", null, prefs.error !== "" ? prefs.error : t("panelLoading")));
+		if (settings === null) return h("div", { className: "dsh-ef-page" }, h(Styles$2, null), h("p", null, prefs.error !== "" ? prefs.error : t("panelLoading")));
 		const shown = notice !== null ? notice : typeof settings.notice === "string" ? settings.notice : "";
-		return h("div", { className: "dsh-ef-page" }, h(Styles$1, null), h("h3", null, t("title")), h("p", null, t("intro")), h(ToggleField, {
+		return h("div", { className: "dsh-ef-page" }, h(Styles$2, null), h("h3", null, t("title")), h("p", null, t("intro")), h(ToggleField, {
 			label: t("enabled"),
 			hint: t("enabledHint"),
 			checked: settings.enabled === true,
@@ -9969,11 +9971,11 @@ var dshUsageAggregator = (function(exports) {
 	}
 	// src/client/features/effort/index.js
 	var effort_exports = /* @__PURE__ */ __exportAll({
-		HubView: () => HubView,
+		HubView: () => HubView$1,
 		__ui: () => __ui,
-		apply: () => apply$1,
-		dictionaries: () => dictionaries,
-		meta: () => meta
+		apply: () => apply$2,
+		dictionaries: () => dictionaries$1,
+		meta: () => meta$1
 	});
 	/**
 	* 功能元信息。
@@ -9983,16 +9985,16 @@ var dshUsageAggregator = (function(exports) {
 	* AI 补全 50 / 钉钉 60）。
 	* hubTabKey 'tabEffort' —— 页签标签在聚合页自己的字典里。
 	*/
-	var meta = {
+	var meta$1 = {
 		id: "effort",
-		namespace: NS$1,
+		namespace: NS$2,
 		hubOrder: 70,
 		hubTabKey: "tabEffort"
 	};
 	/** 完整字典。聚合入口拿它注册 locale 命名空间。 */
-	var dictionaries = {
-		zh: zh$1,
-		en: en$1
+	var dictionaries$1 = {
+		zh: zh$2,
+		en: en$2
 	};
 	/**
 	* 装配本功能。
@@ -10000,8 +10002,8 @@ var dshUsageAggregator = (function(exports) {
 	* @param {object} ctx 插件上下文。
 	* @param {Function} t 本功能命名空间的 translator。
 	*/
-	function apply$1(ctx, t) {
-		const translator = typeof t === "function" ? t : (key) => zh$1[key] !== void 0 ? zh$1[key] : key;
+	function apply$2(ctx, t) {
+		const translator = typeof t === "function" ? t : (key) => zh$2[key] !== void 0 ? zh$2[key] : key;
 		ctx.inject([
 			"sessions",
 			"modelDirectories",
@@ -10048,7 +10050,7 @@ var dshUsageAggregator = (function(exports) {
 	* @param {{t: Function}} props 属性。
 	* @returns {object} React 元素。
 	*/
-	var HubView = (props) => h(EffortSettings, props);
+	var HubView$1 = (props) => h(EffortSettings, props);
 	/**
 	* 离线渲染自检用（scripts/ui-check-effort.mjs）：把组件暴露出来，好在没有
 	* 浏览器的环境里用 react-dom/server 真渲染一遍，抓「组件一渲染就崩」这类只在
@@ -10058,9 +10060,831 @@ var dshUsageAggregator = (function(exports) {
 		EffortBadge,
 		EffortPanel,
 		EffortSettings,
+		zh: zh$2,
+		en: en$2
+	};
+	// src/client/features/sync/i18n.js
+	/** locale 命名空间。 */
+	var NS$1 = "pcSync";
+	var zh$1 = {
+		title: "同步",
+		intro: "把本机的 Bot 团队配置与历史同步到远端 git 仓库，或把远端内容拉回本机。导出会跳过全部凭证，并在提交前扫一遍历史正文；还原只写历史，团队配置按设计只导出不还原。",
+		repo: "仓库",
+		repoPath: "工作副本",
+		branchLabel: "分支",
+		headLabel: "最近提交",
+		divergence: "领先 {ahead} / 落后 {behind}",
+		changes: "未提交改动 {count} 项",
+		noChanges: "工作副本干净",
+		notCloned: "还没克隆",
+		lastRun: "上次同步：{at}",
+		neverRun: "还没有同步过",
+		syncState: "状态",
+		formTitle: "仓库设置",
+		repoUrlLabel: "远端仓库地址",
+		repoUrlHint: "例如 git@github.com:you/ds-bot-history.git；留空则无法首次克隆",
+		branchInput: "分支",
+		localPathLabel: "工作副本路径",
+		localPathHint: "留空则用插件数据目录下的 sync/repo",
+		machineLabel: "机器标识",
+		machineHint: "写进提交信息，留空用主机名",
+		save: "保存设置",
+		saved: "设置已保存",
+		historyTitle: "同步范围",
+		historyHint: "只导出勾选的类别；无论怎么勾，凭证（secrets.json / .credentials.yaml / MCP 连接器）永远不会进仓库。",
+		historySessions: "会话历史",
+		historyLedger: "群聊账本",
+		historyMemory: "Bot 记忆",
+		historyAttachments: "附件",
+		historyPromptLibrary: "提示词库",
+		historyProfileConfig: "插件配置（只导出）",
+		pathTitle: "路径映射",
+		pathHint: "会话头里记的是源机器的工作目录。跨系统还原（mac ↔ Windows）必须配好映射，否则会话会按原路径写入，DSH 找不到它。",
+		pathFrom: "源路径",
+		pathTo: "本机路径",
+		pathAdd: "加一条",
+		pathRemove: "删除",
+		pathEmpty: "还没有映射。点「自动分析」，插件会读仓库里会话记录的工作目录推出映射；同一台机器上同步通常不需要配。",
+		pathAnalyze: "自动分析",
+		pathAnalyzing: "正在分析…",
+		pathApply: "应用分析结果",
+		pathProposal: "分析结果",
+		pathProposalHint: "规则从仓库里会话记录的工作目录推出：只换「用户根」（家目录 / 盘符 / 用户名），后面的项目结构保持不变，所以一条规则覆盖几十个会话。",
+		pathRuleEffect: "影响 {count} 个会话",
+		pathConfidenceExists: "目标路径已存在",
+		pathConfidenceDerived: "按用户根推导",
+		pathLocal: "{count} 个会话的工作目录本机已存在，不需要映射",
+		pathUnmatched: "{count} 个会话推断不出本机路径，会按原路径写入",
+		pathNoNeed: "本机路径已经对得上，不需要映射。",
+		pathNeedRepo: "还没有工作副本：先同步一次（会克隆仓库），再分析路径。",
+		pathAnalyzeFailed: "分析失败：{error}",
+		pathApplied: "映射已保存",
+		pathManual: "手工补充（自动分析覆盖不到时）",
+		run: "一键同步",
+		running: "正在同步…",
+		runHint: "拉取远端 → 导出本机 → 有变更就提交推送 → 还原历史到本机",
+		stageRepo: "准备仓库",
+		stagePull: "拉取远端",
+		stageExport: "导出本机",
+		stagePush: "提交并推送",
+		stageApply: "还原到本机",
+		stageDone: "完成",
+		stageFailed: "失败",
+		doneOk: "同步完成。",
+		doneFail: "同步失败：{error}",
+		needRestart: "还原的历史要重启 DSH 之后才会出现在会话列表里。",
+		configHint: "团队配置（state.json）只导出不还原：Host 运行期间它是内存副本，写下去会被覆盖。要拉另一台机器的配置，等 DSH 停止后执行一次 apply。",
+		notEnabled: "同步已关闭：先在下面打开总开关。",
+		enabledLabel: "启用同步",
+		loadFailed: "读取同步状态失败：{error}",
+		saveFailed: "保存失败：{error}",
+		startFailed: "启动同步失败：{error}",
+		busyElsewhere: "已经有一次同步在进行中。",
+		empty: "没有可显示的内容。"
+	};
+	var en$1 = {
+		title: "Sync",
+		intro: "Sync this machine's Bot team config and history to a remote git repository, or pull the remote copy back. Exports skip every credential and scan history text before committing; restores write history only — team config is export-only by design.",
+		repo: "Repository",
+		repoPath: "Working copy",
+		branchLabel: "Branch",
+		headLabel: "Last commit",
+		divergence: "{ahead} ahead / {behind} behind",
+		changes: "{count} uncommitted change(s)",
+		noChanges: "Working copy clean",
+		notCloned: "Not cloned yet",
+		lastRun: "Last sync: {at}",
+		neverRun: "Never synced",
+		syncState: "Status",
+		formTitle: "Repository settings",
+		repoUrlLabel: "Remote URL",
+		repoUrlHint: "e.g. git@github.com:you/ds-bot-history.git; required for the first clone",
+		branchInput: "Branch",
+		localPathLabel: "Working copy path",
+		localPathHint: "Leave empty to use sync/repo inside the plugin data directory",
+		machineLabel: "Machine label",
+		machineHint: "Written into the commit message; empty uses the hostname",
+		save: "Save settings",
+		saved: "Settings saved",
+		historyTitle: "What to sync",
+		historyHint: "Only checked categories are exported. Credentials (secrets.json / .credentials.yaml / MCP connectors) never enter the repository regardless of these switches.",
+		historySessions: "Session history",
+		historyLedger: "Group ledger",
+		historyMemory: "Bot memory",
+		historyAttachments: "Attachments",
+		historyPromptLibrary: "Prompt library",
+		historyProfileConfig: "Plugin config (export only)",
+		pathTitle: "Path mapping",
+		pathHint: "Session headers record the source machine's working directory. Cross-OS restores (mac ↔ Windows) need this mapping; without it sessions keep the source path and DSH will not find them.",
+		pathFrom: "Source path",
+		pathTo: "Local path",
+		pathAdd: "Add row",
+		pathRemove: "Remove",
+		pathEmpty: "No mapping yet. Hit \"Analyze\" to derive it from the working directories recorded in the repository; same-machine syncs usually need none.",
+		pathAnalyze: "Analyze",
+		pathAnalyzing: "Analyzing…",
+		pathApply: "Apply result",
+		pathProposal: "Analysis result",
+		pathProposalHint: "Rules are derived from the working directories recorded in the repository: only the user root (home directory / drive / username) is swapped, so one rule covers dozens of sessions.",
+		pathRuleEffect: "{count} session(s)",
+		pathConfidenceExists: "target path exists",
+		pathConfidenceDerived: "derived from user root",
+		pathLocal: "{count} session(s) already point at existing local paths",
+		pathUnmatched: "{count} session(s) cannot be mapped and keep their original path",
+		pathNoNeed: "Local paths already line up; no mapping needed.",
+		pathNeedRepo: "No working copy yet: sync once (it clones the repo) then analyze.",
+		pathAnalyzeFailed: "Analysis failed: {error}",
+		pathApplied: "Mapping saved",
+		pathManual: "Manual override (when analysis cannot cover a case)",
+		run: "Sync now",
+		running: "Syncing…",
+		runHint: "Pull remote → export local → commit and push if changed → restore history locally",
+		stageRepo: "Prepare repository",
+		stagePull: "Pull remote",
+		stageExport: "Export local",
+		stagePush: "Commit and push",
+		stageApply: "Restore locally",
+		stageDone: "Done",
+		stageFailed: "Failed",
+		doneOk: "Sync finished.",
+		doneFail: "Sync failed: {error}",
+		needRestart: "Restored history appears in the session list after a DSH restart.",
+		configHint: "Team config (state.json) is exported but never restored: while the host runs it is an in-memory copy and would be overwritten. To pull another machine's config, run apply once after DSH stops.",
+		notEnabled: "Sync is off: enable it below first.",
+		enabledLabel: "Enable sync",
+		loadFailed: "Failed to read sync status: {error}",
+		saveFailed: "Save failed: {error}",
+		startFailed: "Failed to start sync: {error}",
+		busyElsewhere: "Another sync is already running.",
+		empty: "Nothing to show."
+	};
+	// src/client/features/sync/styles.js
+	/** <style> 元素的 data-* 标记值。 */
+	var STYLE_ID = "dsh-usage-aggregator-sync-style";
+	var CSS$1 = [
+		".dps-root{display:flex;flex-direction:column;gap:14px;font-size:13px;line-height:1.6;color:var(--dsw-alias-label-primary);}",
+		".dps-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;}",
+		".dps-headtext{flex:1 1 auto;min-width:0;}",
+		".dps-title{margin:0;font-size:16px;font-weight:600;}",
+		".dps-sub{margin:4px 0 0;font-size:12px;color:var(--dsw-alias-label-secondary);max-width:78ch;}",
+		".dps-head-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;}",
+		".dps-card{background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;}",
+		".dps-card-title{margin:0;font-size:13px;font-weight:600;}",
+		".dps-card-hint{margin:0;font-size:11px;color:var(--dsw-alias-label-secondary);}",
+		".dps-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 14px;}",
+		".dps-field{display:flex;flex-direction:column;gap:3px;min-width:0;}",
+		".dps-label{font-size:11px;color:var(--dsw-alias-label-secondary);}",
+		".dps-input{width:100%;box-sizing:border-box;padding:5px 8px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;}",
+		".dps-input:disabled{opacity:.6;}",
+		".dps-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;}",
+		".dps-kv{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--dsw-alias-label-secondary);}",
+		".dps-kv b{color:var(--dsw-alias-label-primary);font-weight:600;}",
+		".dps-kv code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;overflow-wrap:anywhere;}",
+		".dps-checks{display:flex;flex-wrap:wrap;gap:6px 18px;}",
+		".dps-check{display:inline-flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;}",
+		".dps-check input{accent-color:var(--dsw-alias-brand-primary);}",
+		".dps-rows{display:flex;flex-direction:column;gap:8px;}",
+		".dps-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}",
+		".dps-row .dps-input{flex:1 1 180px;}",
+		".dps-btn{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap;}",
+		".dps-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);}",
+		".dps-btn.is-primary{background:var(--dsw-alias-button-primary-fill);border-color:transparent;color:var(--dsw-alias-label-primary-foreground);}",
+		".dps-btn.is-primary:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover);}",
+		".dps-btn.is-quiet{border-color:transparent;color:var(--dsw-alias-label-secondary);}",
+		".dps-btn:disabled{opacity:.5;cursor:not-allowed;}",
+		".dps-stages{display:flex;flex-direction:column;gap:4px;font-size:12px;}",
+		".dps-stage{display:flex;align-items:flex-start;gap:8px;}",
+		".dps-stage-mark{flex:0 0 auto;font-weight:600;}",
+		".dps-stage.is-ok .dps-stage-mark{color:var(--dsw-alias-state-success-primary);}",
+		".dps-stage.is-fail .dps-stage-mark{color:var(--dsw-alias-state-error-primary);}",
+		".dps-stage.is-idle .dps-stage-mark{color:var(--dsw-alias-label-secondary);}",
+		".dps-stage-text{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;}",
+		".dps-stage-name{font-weight:600;}",
+		".dps-stage-detail{color:var(--dsw-alias-label-secondary);}",
+		".dps-banner{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:10px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);font-size:12px;}",
+		".dps-banner.is-error{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,var(--dsw-alias-bg-layer-1));border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 35%,transparent);}",
+		".dps-banner.is-ok{background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 10%,var(--dsw-alias-bg-layer-1));border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 32%,transparent);}",
+		".dps-banner.is-warn{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 10%,var(--dsw-alias-bg-layer-1));border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 35%,transparent);}",
+		".dps-banner-text{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;}"
+	].join("\n");
+	/**
+	* 样式组件。
+	*
+	* @returns {object} React 元素。
+	*/
+	function Styles$1() {
+		return h("style", {
+			"data-dsh-usage-aggregator": STYLE_ID,
+			dangerouslySetInnerHTML: { __html: CSS$1 }
+		});
+	}
+	// src/client/features/sync/panel.js
+	/** 历史范围的勾选项顺序（与 Host 侧 DEFAULT_HISTORY 的键一一对应）。 */
+	var HISTORY_KEYS = [
+		"sessions",
+		"ledger",
+		"memory",
+		"attachments",
+		"promptLibrary",
+		"profileConfig"
+	];
+	/** 阶段 → 文案键。 */
+	var STAGE_LABEL = {
+		repo: "stageRepo",
+		pull: "stagePull",
+		export: "stageExport",
+		push: "stagePush",
+		apply: "stageApply",
+		done: "stageDone"
+	};
+	/** 轮询间隔（毫秒）。 */
+	var POLL_MS = 1500;
+	var api = {
+		status: () => callApi("GET", `${SYNC_ENDPOINT}/status`),
+		settings: () => callApi("GET", `${SYNC_ENDPOINT}/settings`),
+		save: (patch) => callApi("POST", `${SYNC_ENDPOINT}/settings/save`, patch),
+		run: (action) => callApi("POST", `${SYNC_ENDPOINT}/run`, { action }),
+		analyzePaths: () => callApi("POST", `${SYNC_ENDPOINT}/paths/analyze`, {}),
+		applyPaths: (pathMap) => callApi("POST", `${SYNC_ENDPOINT}/paths/apply`, { pathMap })
+	};
+	/**
+	* 把设置里的这几项抄成可编辑的草稿。
+	*
+	* @param {object} settings Host 给的设置。
+	* @returns {object} 草稿。
+	*/
+	function draftOf(settings) {
+		const source = settings !== null && typeof settings === "object" ? settings : {};
+		const history = source.history !== null && typeof source.history === "object" ? source.history : {};
+		const draft = {
+			enabled: source.enabled !== false,
+			repo: typeof source.repo === "string" ? source.repo : "",
+			localPath: typeof source.localPath === "string" ? source.localPath : "",
+			branch: typeof source.branch === "string" ? source.branch : "main",
+			machine: typeof source.machine === "string" ? source.machine : "",
+			history: {},
+			pathMap: []
+		};
+		for (const key of HISTORY_KEYS) draft.history[key] = history[key] !== false;
+		if (Array.isArray(source.pathMap)) for (const rule of source.pathMap) {
+			if (rule === null || typeof rule !== "object") continue;
+			draft.pathMap.push({
+				from: typeof rule.from === "string" ? rule.from : "",
+				to: typeof rule.to === "string" ? rule.to : ""
+			});
+		}
+		return draft;
+	}
+	/**
+	* 同步页签。
+	*
+	* @param {{t: Function, ctx: object}} props 属性。
+	* @returns {object} React 元素。
+	*/
+	function SyncPanel(props) {
+		const t = props.t;
+		const [status, setStatus] = useState(props.initialState ?? null);
+		const [draft, setDraft] = useState(function() {
+			if (props.initialState === void 0 || props.initialState === null) return draftOf(null);
+			return draftOf(props.initialState.settings);
+		});
+		const [error, setError] = useState("");
+		const [notice, setNotice] = useState("");
+		const [busy, setBusy] = useState(false);
+		const touchedRef = useRef(false);
+		const load = useCallback(function() {
+			return api.status().then(function(next) {
+				setStatus(next);
+				setError("");
+				if (!touchedRef.current && next !== null && next !== void 0 && next.settings !== void 0) setDraft(draftOf(next.settings));
+				return next;
+			}).catch(function(failure) {
+				setError(t("loadFailed", { error: String(failure.message || failure) }));
+				return null;
+			});
+		}, [t]);
+		useEffect(function() {
+			load();
+		}, [load]);
+		const running = status !== null && status !== void 0 && status.job !== null && status.job !== void 0 && status.job.running === true;
+		useEffect(function() {
+			if (running !== true) return void 0;
+			const timer = window.setInterval(function() {
+				load();
+			}, POLL_MS);
+			return function() {
+				window.clearInterval(timer);
+			};
+		}, [running, load]);
+		/**
+		* 改一项顶层字段。
+		*
+		* @param {string} key 字段名。
+		* @param {unknown} value 值。
+		* @returns {void}
+		*/
+		function setField(key, value) {
+			touchedRef.current = true;
+			setDraft(function(current) {
+				if (current === null) return current;
+				return {
+					...current,
+					[key]: value
+				};
+			});
+		}
+		/**
+		* 开关一类历史范围。
+		*
+		* @param {string} key 范围键。
+		* @param {boolean} value 是否勾选。
+		* @returns {void}
+		*/
+		function setHistory(key, value) {
+			touchedRef.current = true;
+			setDraft(function(current) {
+				if (current === null) return current;
+				return {
+					...current,
+					history: {
+						...current.history,
+						[key]: value
+					}
+				};
+			});
+		}
+		/**
+		* 改一条路径映射。
+		*
+		* @param {number} index 行号。
+		* @param {'from'|'to'} side 哪一侧。
+		* @param {string} value 值。
+		* @returns {void}
+		*/
+		function setRule(index, side, value) {
+			touchedRef.current = true;
+			setDraft(function(current) {
+				if (current === null) return current;
+				const next = current.pathMap.slice();
+				next[index] = {
+					...next[index],
+					[side]: value
+				};
+				return {
+					...current,
+					pathMap: next
+				};
+			});
+		}
+		/**
+		* 加一条空映射。
+		*
+		* @returns {void}
+		*/
+		function addRule() {
+			touchedRef.current = true;
+			setDraft(function(current) {
+				if (current === null) return current;
+				return {
+					...current,
+					pathMap: [...current.pathMap, {
+						from: "",
+						to: ""
+					}]
+				};
+			});
+		}
+		/**
+		* 删一条映射。
+		*
+		* @param {number} index 行号。
+		* @returns {void}
+		*/
+		function removeRule(index) {
+			touchedRef.current = true;
+			setDraft(function(current) {
+				if (current === null) return current;
+				return {
+					...current,
+					pathMap: current.pathMap.filter(function(_item, at) {
+						return at !== index;
+					})
+				};
+			});
+		}
+		/**
+		* 保存草稿。
+		*
+		* @returns {Promise<boolean>} 是否成功。
+		*/
+		function save() {
+			if (draft === null || busy) return Promise.resolve(false);
+			setBusy(true);
+			const patch = {
+				enabled: draft.enabled,
+				repo: draft.repo.trim(),
+				localPath: draft.localPath.trim(),
+				branch: draft.branch.trim() === "" ? "main" : draft.branch.trim(),
+				machine: draft.machine.trim(),
+				history: draft.history,
+				pathMap: draft.pathMap.filter(function(rule) {
+					return rule.from.trim() !== "" && rule.to.trim() !== "";
+				})
+			};
+			return api.save(patch).then(function() {
+				setBusy(false);
+				touchedRef.current = false;
+				setNotice(t("saved"));
+				setError("");
+				return load().then(function() {
+					return true;
+				});
+			}).catch(function(failure) {
+				setBusy(false);
+				setError(t("saveFailed", { error: String(failure.message || failure) }));
+				return false;
+			});
+		}
+		/**
+		* 起一次同步。
+		*
+		* @param {string} action 动作。
+		* @returns {void}
+		*/
+		function start(action) {
+			if (busy || running) return;
+			setNotice("");
+			setError("");
+			setBusy(true);
+			save().then(function(saved) {
+				if (saved !== true) return null;
+				return api.run(action).then(function() {
+					setBusy(false);
+					return load();
+				});
+			}).catch(function(failure) {
+				setBusy(false);
+				setError(t("startFailed", { error: String(failure.message || failure) }));
+			});
+		}
+		const current = draft;
+		const job = status !== null && status !== void 0 ? status.job : null;
+		const disabled = busy || running || current === null || current.enabled !== true;
+		return h("div", { className: "dps-root" }, h(Styles$1, null), h("div", { className: "dps-head" }, h("div", { className: "dps-headtext" }, h("h3", { className: "dps-title" }, t("title")), h("p", { className: "dps-sub" }, t("intro"))), h("div", { className: "dps-head-actions" }, h("button", {
+			type: "button",
+			className: "dps-btn is-primary",
+			disabled,
+			title: t("runHint"),
+			onClick: function() {
+				start("run");
+			}
+		}, running ? t("running") : t("run")), h("button", {
+			type: "button",
+			className: "dps-btn",
+			disabled: busy || current === null,
+			onClick: function() {
+				save();
+			}
+		}, t("save")))), error === "" ? null : h("div", { className: "dps-banner is-error" }, h("span", { className: "dps-banner-text" }, error)), notice === "" ? null : h("div", { className: "dps-banner is-ok" }, h("span", { className: "dps-banner-text" }, notice)), current !== null && current.enabled !== true ? h("div", { className: "dps-banner is-warn" }, h("span", { className: "dps-banner-text" }, t("notEnabled"))) : null, h(StatusCard, {
+			t,
+			status
+		}), h(StageList, {
+			t,
+			job
+		}), h(SettingsCard, {
+			t,
+			draft: current,
+			setField,
+			disabled: busy
+		}), h(HistoryCard, {
+			t,
+			draft: current,
+			setHistory
+		}), h(PathCard, {
+			t,
+			draft: current,
+			setRule,
+			addRule,
+			removeRule,
+			onApplied: function() {
+				touchedRef.current = false;
+				setNotice(t("pathApplied"));
+				load();
+			}
+		}), h("p", { className: "dps-card-hint" }, t("configHint")));
+	}
+	/**
+	* 状态卡：仓库在哪、跟远端差多少、上次同步什么时候。
+	*
+	* @param {{t: Function, status: object|null}} props 属性。
+	* @returns {object|null} React 元素。
+	*/
+	function StatusCard(props) {
+		const t = props.t;
+		const status = props.status;
+		if (status === null || status === void 0) return null;
+		const settings = status.settings ?? {};
+		const rows = [];
+		rows.push(h("span", { key: "repo" }, t("repo") + " ", h("code", null, settings.repo === "" ? t("notCloned") : settings.repo)));
+		rows.push(h("span", { key: "path" }, t("repoPath") + " ", h("code", null, status.repoPath ?? "")));
+		if (status.exists === true) {
+			rows.push(h("span", { key: "branch" }, t("branchLabel") + " ", h("b", null, status.branch === "" ? "—" : status.branch)));
+			rows.push(h("span", { key: "div" }, t("divergence", {
+				ahead: status.ahead ?? 0,
+				behind: status.behind ?? 0
+			})));
+			rows.push(h("span", { key: "changes" }, (status.changeCount ?? 0) > 0 ? t("changes", { count: status.changeCount }) : t("noChanges")));
+			if (status.head !== void 0 && status.head !== null && status.head.sha !== "") rows.push(h("span", { key: "head" }, t("headLabel") + " ", h("code", null, status.head.sha + " " + status.head.subject)));
+		} else rows.push(h("span", { key: "missing" }, t("notCloned")));
+		const last = status.lastRun;
+		rows.push(h("span", { key: "last" }, last !== null && last !== void 0 && typeof last.at === "string" ? t("lastRun", { at: last.at }) : t("neverRun")));
+		return h("div", { className: "dps-card" }, h("h4", { className: "dps-card-title" }, t("syncState")), h("div", { className: "dps-kv" }, rows));
+	}
+	/**
+	* 阶段列表：这次同步走到了哪一步。
+	*
+	* @param {{t: Function, job: object|null}} props 属性。
+	* @returns {object|null} React 元素。
+	*/
+	function StageList(props) {
+		const t = props.t;
+		const job = props.job;
+		if (job === null || job === void 0) return null;
+		const stages = Array.isArray(job.stages) ? job.stages : [];
+		if (stages.length === 0 && job.running !== true) return null;
+		const rows = stages.map(function(item, index) {
+			const label = STAGE_LABEL[item.stage] !== void 0 ? t(STAGE_LABEL[item.stage]) : item.stage;
+			return h("div", {
+				key: item.stage + ":" + index,
+				className: "dps-stage " + (item.ok === true ? "is-ok" : "is-fail")
+			}, h("span", { className: "dps-stage-mark" }, item.ok === true ? "✓" : "✗"), h("span", { className: "dps-stage-text" }, h("span", { className: "dps-stage-name" }, label), item.detail === "" || item.detail === void 0 ? null : h("span", { className: "dps-stage-detail" }, " · " + item.detail)));
+		});
+		if (job.running === true) {
+			const label = STAGE_LABEL[job.stage] !== void 0 ? t(STAGE_LABEL[job.stage]) : job.stage;
+			rows.push(h("div", {
+				key: "current",
+				className: "dps-stage is-idle"
+			}, h("span", { className: "dps-stage-mark" }, "…"), h("span", { className: "dps-stage-text" }, h("span", { className: "dps-stage-name" }, t("running")), h("span", { className: "dps-stage-detail" }, " · " + label))));
+		}
+		return h("div", { className: "dps-card" }, h("div", { className: "dps-stages" }, rows), job.error === void 0 || job.error === "" ? null : h("div", { className: "dps-banner is-error" }, h("span", { className: "dps-banner-text" }, t("doneFail", { error: job.error }))), job.running === true ? null : h("p", { className: "dps-card-hint" }, t("needRestart")));
+	}
+	/**
+	* 设置卡：仓库地址、分支、控制点、机器标识、总开关。
+	*
+	* @param {object} props 属性。
+	* @returns {object|null} React 元素。
+	*/
+	function SettingsCard(props) {
+		const t = props.t;
+		const draft = props.draft;
+		if (draft === null) return null;
+		const setField = props.setField;
+		const disabled = props.disabled === true;
+		/**
+		* 一个输入项。
+		*
+		* @param {string} key 字段。
+		* @param {string} labelKey 标签文案键。
+		* @param {string} hintKey 提示文案键。
+		* @returns {object} React 元素。
+		*/
+		function field(key, labelKey, hintKey) {
+			const hint = hintKey === null ? "" : t(hintKey);
+			return h("label", {
+				key,
+				className: "dps-field"
+			}, h("span", { className: "dps-label" }, t(labelKey)), h("input", {
+				type: "text",
+				className: "dps-input",
+				value: draft[key],
+				disabled,
+				spellCheck: false,
+				onChange: function(event) {
+					setField(key, event.target.value);
+				}
+			}), hint === "" ? null : h("span", { className: "dps-label" }, hint));
+		}
+		return h("div", { className: "dps-card" }, h("h4", { className: "dps-card-title" }, t("formTitle")), h("div", { className: "dps-grid" }, field("repo", "repoUrlLabel", "repoUrlHint"), field("branch", "branchInput", null), field("localPath", "localPathLabel", "localPathHint"), field("machine", "machineLabel", "machineHint")), h("label", { className: "dps-check" }, h("input", {
+			type: "checkbox",
+			checked: draft.enabled === true,
+			disabled,
+			onChange: function(event) {
+				setField("enabled", event.target.checked);
+			}
+		}), t("enabledLabel")));
+	}
+	/**
+	* 范围卡：勾选要同步哪几类。
+	*
+	* @param {object} props 属性。
+	* @returns {object|null} React 元素。
+	*/
+	function HistoryCard(props) {
+		const t = props.t;
+		const draft = props.draft;
+		if (draft === null) return null;
+		const labelOf = {
+			sessions: "historySessions",
+			ledger: "historyLedger",
+			memory: "historyMemory",
+			attachments: "historyAttachments",
+			promptLibrary: "historyPromptLibrary",
+			profileConfig: "historyProfileConfig"
+		};
+		const items = HISTORY_KEYS.map(function(key) {
+			return h("label", {
+				key,
+				className: "dps-check"
+			}, h("input", {
+				type: "checkbox",
+				checked: draft.history[key] === true,
+				onChange: function(event) {
+					props.setHistory(key, event.target.checked);
+				}
+			}), t(labelOf[key]));
+		});
+		return h("div", { className: "dps-card" }, h("h4", { className: "dps-card-title" }, t("historyTitle")), h("div", { className: "dps-checks" }, items), h("p", { className: "dps-card-hint" }, t("historyHint")));
+	}
+	/**
+	* 映射卡：自动分析 + 手工补充。
+	*
+	* 为什么默认是「自动分析」而不是一排空输入框：映射不是用户该知道的细节，它是
+	* 可以从仓库里的会话头**算出来**的（见 host 侧 analyze.js）。人在面板上手填
+	* `/Users/x/Desktop/work → C:/Users/y/Desktop/work` 既慢又容易错一个字符，
+	* 错了的表现是「会话都在，但打开就报找不到工作目录」——很难事后定位。
+	*/
+	function PathCard(props) {
+		const t = props.t;
+		const draft = props.draft;
+		const [analysis, setAnalysis] = useState(null);
+		const [analyzing, setAnalyzing] = useState(false);
+		const [error, setError] = useState("");
+		if (draft === null) return null;
+		/**
+		* 跑一次分析（只读，不动设置）。
+		*
+		* @returns {void}
+		*/
+		function analyze() {
+			if (analyzing === true) return;
+			setAnalyzing(true);
+			setError("");
+			api.analyzePaths().then(function(result) {
+				setAnalyzing(false);
+				setAnalysis(result);
+			}).catch(function(failure) {
+				setAnalyzing(false);
+				setError(t("pathAnalyzeFailed", { error: String(failure.message || failure) }));
+			});
+		}
+		/**
+		* 把分析结果写进设置。
+		*
+		* @returns {void}
+		*/
+		function apply() {
+			if (analysis === null || analyzing === true) return;
+			setAnalyzing(true);
+			api.applyPaths(Array.isArray(analysis.merged) ? analysis.merged : []).then(function() {
+				setAnalyzing(false);
+				setAnalysis(null);
+				if (typeof props.onApplied === "function") props.onApplied();
+			}).catch(function(failure) {
+				setAnalyzing(false);
+				setError(t("pathAnalyzeFailed", { error: String(failure.message || failure) }));
+			});
+		}
+		const rows = draft.pathMap.map(function(rule, index) {
+			return h("div", {
+				key: "rule:" + index,
+				className: "dps-row"
+			}, h("input", {
+				type: "text",
+				className: "dps-input dps-mono",
+				value: rule.from,
+				spellCheck: false,
+				placeholder: t("pathFrom"),
+				onChange: function(event) {
+					props.setRule(index, "from", event.target.value);
+				}
+			}), h("span", { className: "dps-label" }, "→"), h("input", {
+				type: "text",
+				className: "dps-input dps-mono",
+				value: rule.to,
+				spellCheck: false,
+				placeholder: t("pathTo"),
+				onChange: function(event) {
+					props.setRule(index, "to", event.target.value);
+				}
+			}), h("button", {
+				type: "button",
+				className: "dps-btn is-quiet",
+				onClick: function() {
+					props.removeRule(index);
+				}
+			}, t("pathRemove")));
+		});
+		return h("div", { className: "dps-card" }, h("div", { className: "dps-head" }, h("div", { className: "dps-headtext" }, h("h4", { className: "dps-card-title" }, t("pathTitle")), h("p", { className: "dps-card-hint" }, t("pathHint"))), h("div", { className: "dps-head-actions" }, h("button", {
+			type: "button",
+			className: "dps-btn" + (analysis === null ? " is-primary" : ""),
+			disabled: analyzing === true,
+			onClick: analyze
+		}, analyzing === true ? t("pathAnalyzing") : t("pathAnalyze")), analysis === null ? null : h("button", {
+			type: "button",
+			className: "dps-btn is-primary",
+			disabled: analyzing === true || Array.isArray(analysis.merged) && analysis.merged.length === 0,
+			onClick: apply
+		}, t("pathApply")))), error === "" ? null : h("div", { className: "dps-banner is-error" }, h("span", { className: "dps-banner-text" }, error)), analysis === null ? null : h(ProposalBlock, {
+			t,
+			analysis
+		}), h("p", { className: "dps-card-hint" }, t("pathManual")), rows.length === 0 ? h("p", { className: "dps-card-hint" }, t("pathEmpty")) : h("div", { className: "dps-rows" }, rows), h("div", { className: "dps-row" }, h("button", {
+			type: "button",
+			className: "dps-btn",
+			onClick: function() {
+				props.addRule();
+			}
+		}, t("pathAdd"))));
+	}
+	/**
+	* 分析结果预览：每条规则影响多少会话、推断依据是什么、哪些没推出来。
+	*
+	* @param {{t: Function, analysis: object}} props 属性。
+	* @returns {object} React 元素。
+	*/
+	function ProposalBlock(props) {
+		const t = props.t;
+		const analysis = props.analysis;
+		const rules = Array.isArray(analysis.rules) ? analysis.rules : [];
+		const unmatched = Array.isArray(analysis.unmatched) ? analysis.unmatched : [];
+		const local = Array.isArray(analysis.local) ? analysis.local : [];
+		const body = [];
+		if (rules.length === 0 && unmatched.length === 0) body.push(h("p", {
+			key: "none",
+			className: "dps-card-hint"
+		}, t("pathNoNeed")));
+		for (const rule of rules) body.push(h("div", {
+			key: "r:" + rule.from,
+			className: "dps-row"
+		}, h("code", { className: "dps-mono" }, rule.from), h("span", { className: "dps-label" }, "→"), h("code", { className: "dps-mono" }, rule.to), h("span", { className: "dps-label" }, t("pathRuleEffect", { count: Array.isArray(rule.affected) ? rule.affected.length : 0 }) + " · " + (rule.confidence === "exists" ? t("pathConfidenceExists") : t("pathConfidenceDerived")))));
+		if (local.length > 0) body.push(h("p", {
+			key: "local",
+			className: "dps-card-hint"
+		}, t("pathLocal", { count: local.length })));
+		if (unmatched.length > 0) {
+			body.push(h("p", {
+				key: "unmatched",
+				className: "dps-card-hint"
+			}, t("pathUnmatched", { count: unmatched.length })));
+			for (const item of unmatched.slice(0, 5)) body.push(h("code", {
+				key: "u:" + item,
+				className: "dps-mono"
+			}, item));
+		}
+		return h("div", { className: "dps-card" }, h("h4", { className: "dps-card-title" }, t("pathProposal")), h("p", { className: "dps-card-hint" }, t("pathProposalHint")), body);
+	}
+	// src/client/features/sync/index.js
+	var sync_exports = /* @__PURE__ */ __exportAll({
+		HubView: () => HubView,
+		apply: () => apply$1,
+		dictionaries: () => dictionaries,
+		meta: () => meta
+	});
+	/**
+	* 功能元信息。
+	*
+	* namespace 'pcSync' —— 新功能，取一个不会与别的包撞的名字。
+	* hubOrder 80 —— 聚合页里排第八（主题 10 / 用量 20 / 插件更新 30 / 加速 40 /
+	* AI 补全 50 / 钉钉 60 / 推理档位 70）。
+	* hubTabKey 'tabSync' —— 页签标签在聚合页自己的字典里（src/client/hub/i18n.js）。
+	*/
+	var meta = {
+		id: "sync",
+		namespace: NS$1,
+		hubOrder: 80,
+		hubTabKey: "tabSync"
+	};
+	/** 完整字典。聚合入口拿它注册 locale 命名空间。 */
+	var dictionaries = {
 		zh: zh$1,
 		en: en$1
 	};
+	/**
+	* 装配本功能。
+	*
+	* 不注册槽位：本功能只有一个页签视图（见 HubView），没有常驻页面的入口。
+	*
+	* @param {object} ctx 插件上下文。
+	* @param {Function} t 本功能命名空间的 translator。
+	* @returns {void}
+	*/
+	function apply$1(ctx, t) {}
+	/**
+	* 聚合设置页里本功能的视图。
+	*
+	* @param {{t: Function, ctx: object}} props 属性。
+	* @returns {object} React 元素。
+	*/
+	var HubView = (props) => h(SyncPanel, props);
 	// src/client/features/index.js
 	/** 全部客户端功能。顺序不影响渲染，页签顺序由 meta.hubOrder 决定。 */
 	var features = [
@@ -10070,7 +10894,8 @@ var dshUsageAggregator = (function(exports) {
 		boost_exports,
 		autocomplete_exports,
 		dingtalk_exports,
-		effort_exports
+		effort_exports,
+		sync_exports
 	];
 	// src/client/hub/i18n.js
 	/** 聚合页的 locale 命名空间。 */
@@ -10084,7 +10909,8 @@ var dshUsageAggregator = (function(exports) {
 		tabAutocomplete: "AI 补全",
 		tabDingtalk: "钉钉",
 		tabEffort: "推理档位",
-		hint: "七块能力在同一个插件里。左侧切换，下方是当前功能的设置。",
+		tabSync: "同步",
+		hint: "八块能力在同一个插件里。左侧切换，下方是当前功能的设置。",
 		empty: "没有可用的功能。",
 		buildAt: "客户端构建于 {at}"
 	};
@@ -10097,7 +10923,8 @@ var dshUsageAggregator = (function(exports) {
 		tabAutocomplete: "AI Complete",
 		tabDingtalk: "DingTalk",
 		tabEffort: "Effort",
-		hint: "Seven capabilities in one plugin. Switch below to configure each one.",
+		tabSync: "Sync",
+		hint: "Eight capabilities in one plugin. Switch below to configure each one.",
 		empty: "No capability available.",
 		buildAt: "Client built at {at}"
 	};
@@ -10234,7 +11061,7 @@ var dshUsageAggregator = (function(exports) {
 	* 由 vite 的 define 注入。页面上显示它，是为了回答「我改了代码，怎么没生效」——
 	* 看到旧时间戳就知道进程里的还是旧产物。
 	*/
-	var BUILD_AT = "2026-12-07 10:09:13";
+	var BUILD_AT = "2026-12-07 17:22:56";
 	/**
 	* 声明要等的服务。
 	*

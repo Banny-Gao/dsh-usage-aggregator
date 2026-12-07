@@ -34,6 +34,7 @@ import * as boost from './boost/index.js';
 import * as autocomplete from './autocomplete/index.js';
 import * as dingtalk from './dingtalk/index.js';
 import * as effort from './effort/index.js';
+import * as sync from './sync/index.js';
 
 /** 全部客户端功能。顺序不影响渲染，页签顺序由 meta.hubOrder 决定。 */
-export const features = [theme, usage, expander, boost, autocomplete, dingtalk, effort];
+export const features = [theme, usage, expander, boost, autocomplete, dingtalk, effort, sync];

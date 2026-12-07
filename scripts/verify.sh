@@ -128,6 +128,25 @@ check_file "src/host/features/effort/prompt.js"
 check_file "src/host/features/effort/server.js"
 check_file "src/host/features/effort/tool.js"
 check_file "src/host/features/effort/ops.js"
+check_file "src/host/features/sync/index.js"
+check_file "src/host/features/sync/ops.js"
+check_file "src/host/features/sync/analyze.js"
+check_file "src/host/features/sync/git.js"
+check_file "src/host/features/sync/snapshot.js"
+check_file "src/host/features/sync/restore.js"
+check_file "src/host/features/sync/manifest.js"
+check_file "src/host/features/sync/redact.js"
+check_file "src/host/features/sync/scan.js"
+check_file "src/host/features/sync/session-file.js"
+check_file "src/host/features/sync/paths.js"
+check_file "src/host/features/sync/settings.js"
+check_file "src/host/features/sync/store.js"
+check_file "src/host/features/sync/tool.js"
+check_file "src/host/features/sync/server.js"
+check_file "src/client/features/sync/index.js"
+check_file "src/client/features/sync/panel.js"
+check_file "src/client/features/sync/i18n.js"
+check_file "src/client/features/sync/styles.js"
 check_file "src/client/features/effort/index.js"
 check_file "src/client/features/effort/decide.js"
 check_file "src/client/features/effort/directory.js"
@@ -411,6 +430,7 @@ const specs = [
   ['autocomplete', path.join(dir, 'src/client/features/autocomplete/i18n.js'), 'pcAutocomplete'],
   ['dingtalk', path.join(dir, 'src/client/features/dingtalk/i18n.js'), 'pcDingtalk'],
   ['effort', path.join(dir, 'src/client/features/effort/i18n.js'), 'pcEffort'],
+  ['sync', path.join(dir, 'src/client/features/sync/i18n.js'), 'pcSync'],
 ]
 const found = []
 for (const [name, file, want] of specs) {
@@ -426,7 +446,7 @@ check('各命名空间互不相同', new Set(found).size === found.length, found
 //   · 功能的字典里**不再有** hubTab —— 同一个命名空间同时只能被一个包注册，
 //     标签放在功能自己的命名空间下时，新旧插件并存会探不到，页签上显示裸的 key。
 const hubDict = read(path.join(dir, 'src/client/hub/i18n.js'))
-for (const key of ['tab', 'tabTheme', 'tabUsage', 'tabExpander', 'tabBoost', 'tabAutocomplete', 'tabDingtalk', 'tabEffort']) {
+for (const key of ['tab', 'tabTheme', 'tabUsage', 'tabExpander', 'tabBoost', 'tabAutocomplete', 'tabDingtalk', 'tabEffort', 'tabSync']) {
   check('聚合页字典有 ' + key, new RegExp(key + "\\s*:\\s*['\"][^'\"]+['\"]").test(hubDict))
 }
 const tabSpecs = [
@@ -437,6 +457,7 @@ const tabSpecs = [
   ['autocomplete', path.join(dir, 'src/client/features/autocomplete/index.js'), path.join(dir, 'src/client/features/autocomplete/i18n.js'), 'tabAutocomplete'],
   ['dingtalk', path.join(dir, 'src/client/features/dingtalk/index.js'), path.join(dir, 'src/client/features/dingtalk/i18n.js'), 'tabDingtalk'],
   ['effort', path.join(dir, 'src/client/features/effort/index.js'), path.join(dir, 'src/client/features/effort/i18n.js'), 'tabEffort'],
+  ['sync', path.join(dir, 'src/client/features/sync/index.js'), path.join(dir, 'src/client/features/sync/i18n.js'), 'tabSync'],
 ]
 for (const [name, metaFile, dictFile, want] of tabSpecs) {
   const metaSrc = read(metaFile)
@@ -492,6 +513,8 @@ const expanderTool = fs.readFileSync(path.join(dir, 'src/host/features/expander/
 check('插件更新的工具名仍是 plugin_update', /name:\s*'plugin_update'/.test(expanderTool))
 const boostTool = fs.readFileSync(path.join(dir, 'src/host/features/boost/tool.js'), 'utf8')
 check('加速清理的工具名是 system_boost', /name:\s*'system_boost'/.test(boostTool))
+const syncTool = fs.readFileSync(path.join(dir, 'src/host/features/sync/tool.js'), 'utf8')
+check('同步的工具名是 dsbot_sync', /name:\s*'dsbot_sync'/.test(syncTool))
 const dingtalkTool = fs.readFileSync(path.join(dir, 'src/host/features/dingtalk/tool.js'), 'utf8')
 check('钉钉读消息的工具名是 dingtalk_read', /name:\s*'dingtalk_read'/.test(dingtalkTool))
 check('钉钉找人的工具名是 dingtalk_find', /name:\s*'dingtalk_find'/.test(dingtalkTool))
@@ -666,6 +689,29 @@ if node "$PLUGIN_DIR/scripts/ui-check-effort.mjs" >"$SYNTAX_TMP/ui-effort.log" 2
 else
   bad "scripts/ui-check-effort.mjs 未通过（跑 node scripts/ui-check-effort.mjs 看详情）"
   tail -20 "$SYNTAX_TMP/ui-effort.log" | sed 's/^/    /'
+fi
+
+echo ""
+echo "→ DS Bot 同步（脱敏 / 扫凭证 / 路径映射 / 会话 cwd）"
+if node "$PLUGIN_DIR/scripts/sync-check.mjs" >"$SYNTAX_TMP/sync.log" 2>&1; then
+  ok "$(tail -1 "$SYNTAX_TMP/sync.log")"
+else
+  bad "scripts/sync-check.mjs 未通过（跑 node scripts/sync-check.mjs 看详情）"
+  tail -20 "$SYNTAX_TMP/sync.log" | sed 's/^/    /'
+fi
+
+if node "$PLUGIN_DIR/scripts/ui-check-sync.mjs" >"$SYNTAX_TMP/ui-sync.log" 2>&1; then
+  ok "$(tail -1 "$SYNTAX_TMP/ui-sync.log")"
+else
+  bad "scripts/ui-check-sync.mjs 未通过（跑 node scripts/ui-check-sync.mjs 看详情）"
+  tail -20 "$SYNTAX_TMP/ui-sync.log" | sed 's/^/    /'
+fi
+
+if node "$PLUGIN_DIR/scripts/sync-smoke.mjs" >"$SYNTAX_TMP/sync-smoke.log" 2>&1; then
+  ok "$(tail -1 "$SYNTAX_TMP/sync-smoke.log")"
+else
+  bad "scripts/sync-smoke.mjs 未通过（跑 node scripts/sync-smoke.mjs 看详情）"
+  tail -20 "$SYNTAX_TMP/sync-smoke.log" | sed 's/^/    /'
 fi
 
 echo ""

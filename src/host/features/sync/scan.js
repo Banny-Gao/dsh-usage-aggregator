@@ -1,0 +1,84 @@
+// src/host/features/sync/scan.js
+//
+// 提交前的密钥扫描。
+//
+// 为什么要有
+// ----------
+// 快照会把整个 ~/.dsh 的历史搬进 git。历史是**用户自己聊出来的**：粘贴过 cURL、
+// 贴过 API Key、贴过私钥，全都在里面。一旦推上去就是既成事实 —— 私有仓库也是
+// 远端，删历史要改写过所有提交。
+//
+// 所以提交前扫一遍，命中就**中止整次同步**（不提交、不推送），把命中位置交回
+// 面板。宁可这次没同步，也不要悄悄把凭证推出去。
+//
+// 只做形状匹配（长度 / 前缀），不做熵值判定：后者的误报会把正常文本当凭证，
+// 让用户在「忽略」和「不同步」之间反复选择，最后一定会被忽略掉。
+
+/**
+ * 已知凭证形状。
+ *
+ * 每条都是「前缀 + 足够长的随机段」：短到能匹配正常文本的规则一律不加。
+ */
+export const PATTERNS = Object.freeze([
+  { label: 'GitHub PAT', re: /ghp_[A-Za-z0-9]{36}/ },
+  { label: 'GitHub fine-grained PAT', re: /github_pat_[A-Za-z0-9_]{22,}/ },
+  { label: 'sk- 风格 API Key', re: /\bsk-[A-Za-z0-9_-]{20,}/ },
+  { label: 'AWS Access Key', re: /\bAKIA[0-9A-Z]{16}\b/ },
+  // 私钥：标记 + **后面真的跟着 base64 密钥体**。
+  //
+  // 为什么不只匹配标记：这个正则的源码本身会出现在会话日志里（写代码的对话、
+  // 贴出来的示例、README 里的占位写法），只匹配标记等于把自己的源码判成凭证。
+  // 实测踩过：导出时把正在开发的这个会话判成「含私钥」，整次同步中止。
+  // 真 PEM 的第一行之后必然是 base64 内容，所以加一段长度下限即可区分。
+  { label: '私钥', re: /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----\s*[A-Za-z0-9+/=]{40,}/ },
+  { label: 'Slack token', re: /\bxox[baprs]-[A-Za-z0-9-]{10,}/ },
+]);
+
+/**
+ * 结构化凭证字段（JSON 里的长字符串值）。
+ *
+ * 值与脱敏互为兜底：state.json 已经脱敏过，剩下的命中基本来自历史正文。
+ */
+const FIELD_PATTERN = /"(token|accessToken|apiKey|api_key|password|secret)"\s*:\s*"([^"]{16,})"/g;
+
+/** 需要扫描的文本后缀。压缩过的会话另行解压后扫描。 */
+const TEXT_EXT = /\.(json|jsonl|yml|yaml|md|txt|mjs|js|cjs|csv)$/i;
+
+/** 单次扫描最多返回多少条命中（防止一份巨大的日志把结果撑爆）。 */
+const MAX_HITS = 40;
+
+/**
+ * 该文件是否值得扫描。
+ *
+ * @param {string} rel 相对路径。
+ * @returns {boolean} 是否文本。
+ */
+export function isTextFile(rel) {
+  return TEXT_EXT.test(rel);
+}
+
+/**
+ * 扫一段文本。
+ *
+ * @param {string} text 文本。
+ * @param {string} rel 相对路径（写进结果，便于定位）。
+ * @param {Array<object>} hits 命中累积。
+ * @returns {void}
+ */
+export function scanText(text, rel, hits) {
+  if (hits.length >= MAX_HITS) return;
+  for (const pattern of PATTERNS) {
+    const match = text.match(pattern.re);
+    if (match !== null) {
+      // 只报位置和种类，不回报任何片段：命中内容本身就是凭证。
+      hits.push({ file: rel, label: pattern.label });
+      if (hits.length >= MAX_HITS) return;
+    }
+  }
+  FIELD_PATTERN.lastIndex = 0;
+  let field;
+  while ((field = FIELD_PATTERN.exec(text)) !== null) {
+    hits.push({ file: rel, label: `字段 ${field[1]}（${field[2].length} 字符）` });
+    if (hits.length >= MAX_HITS) return;
+  }
+}

@@ -143,3 +143,39 @@
           # 注入到系统提示词末尾的那段话。
           notice: >-
             当前处于最高推理档位，token 预算不受限。不要吝惜计算：完整展开中间推理，穷举你考虑过的方案再否决它们，不要为省事而给出未经验证的答案。
+
+        # ── DS Bot 同步 ────────────────────────────────────────────────────
+        # 把本机的 Bot 团队配置与历史同步到远端 git 仓库，或把远端内容拉回本机。
+        # 这里只是**默认值**：用户在聚合设置页「同步」页签里改过的值会覆盖它们，
+        # 存在 $DSH_HOME/dsh-usage-aggregator/sync.json（0600）。
+        #
+        # 一键同步的顺序：拉取远端 → 导出本机快照 → 有变更就提交推送 → 还原历史到本机。
+        # 三条边界（写死，不可配）：
+        #   · 凭证永不进仓库：secrets.json / .credentials.yaml / phone.json /
+        #     MCP 连接器都在排除清单里，state.json 里的 IM token 出仓库前清空；
+        #   · 提交前扫一遍历史正文（含解压后的会话日志），命中疑似 Key 就整次中止；
+        #   · 还原只写历史（会话 / 账本 / 记忆 / 附件 / 提示词库）。团队配置
+        #     state.json 只导出不还原 —— Host 运行期间它是内存副本，写下去会被覆盖。
+        sync:
+          # 总开关。关着时工具与面板按钮都拒绝执行。
+          enabled: true
+          # 远端仓库地址。留空 = 没配置，首次同步无法克隆。
+          repo: ''
+          # 本机工作副本路径。留空 = $DSH_HOME/dsh-usage-aggregator/sync/repo。
+          localPath: ''
+          # 分支与远端名。
+          branch: main
+          remote: origin
+          # 同步哪几类。profileConfig 只导出不还原。
+          history:
+            sessions: true
+            ledger: true
+            memory: true
+            attachments: true
+            promptLibrary: true
+            profileConfig: true
+          # 源机器路径 → 本机路径。跨系统还原会话必须配（按最长前缀匹配）。
+          # 例：
+          #   - from: /Users/gaozhipeng/Desktop/work
+          #     to: C:/Users/gaozhipeng/Desktop/work
+          pathMap: []

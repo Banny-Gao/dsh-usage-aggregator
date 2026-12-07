@@ -215,7 +215,9 @@ export function createOps(deps) {
     if (!staged.ok) return { ok: false, stage: 'push', error: staged.error };
 
     const machine = settings.machine !== '' ? settings.machine : hostName();
-    const message = `sync: ${machine} · ${new Date(now()).toISOString().slice(0, 19).replace('T', ' ')}`;
+    // 提交信息是给人看的：用**本机时间**并带上偏移。用 toISOString 会写成 UTC，
+    // 和旁边 git 自己记的 +0800 作者时间对不上 —— 一眼看去像差了 8 小时。
+    const message = `sync: ${machine} · ${localStamp(now())}`;
     const committed = await git.commit(repoPath, message);
     if (!committed.ok) return { ok: false, stage: 'push', error: committed.error };
 
@@ -247,7 +249,7 @@ export function createOps(deps) {
     });
     const parts = [`还原 ${result.written} 个文件（其中会话 ${result.sessions} 个）`];
     if (result.unmatched.length > 0) {
-      parts.push(`${result.unmatched.length} 个会话的工作目录未命中路径映射，已按原路径写入`);
+      parts.push(`${result.unmatched.length} 个工作目录本机不存在且没命中映射，已按原路径写入（需要时补一条映射）`);
     }
     if (result.pending.length > 0) {
       parts.push(`${result.pending.length} 个配置类文件按设计只导出不还原`);
@@ -469,6 +471,26 @@ export function createOps(deps) {
     start: start,
     job: snapshotJob,
   };
+}
+
+/**
+ * 本机时间戳（带 UTC 偏移），给人看的提交信息用。
+ *
+ * 为什么不用 toISOString：那是 UTC，会和 git 记的本地作者时间差一个时区，
+ * 读日志时像时钟坏了。这里显式把偏移写出来，跨时区两台机器 commit 也读得懂。
+ *
+ * @param {number} ms 毫秒时刻。
+ * @returns {string} 例如 2026-12-07 17:50:37 +08:00。
+ */
+export function localStamp(ms) {
+  const date = new Date(ms);
+  const pad = (value) => String(value).padStart(2, '0');
+  const minutes = -date.getTimezoneOffset();
+  const sign = minutes >= 0 ? '+' : '-';
+  const abs = Math.abs(minutes);
+  const zone = `${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} `
+    + `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())} ${zone}`;
 }
 
 /**

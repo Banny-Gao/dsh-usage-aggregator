@@ -9,7 +9,7 @@
 // 会话要过一道 cwd 改写：仓库里的目录名是**源机器**的 cwd 编码出来的，
 // 直接拷过来 Host 会找不到（详见 session-file.js）。
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isExcluded, isRestorable } from './manifest.js';
 import { mapPath } from './paths.js';
@@ -112,7 +112,12 @@ function restoreSession(options) {
   const cwd = readSessionCwd(buf, options.rel);
   if (cwd === null) return 'unparsable';
 
-  const nextCwd = mapPath(cwd, options.pathMap, options.platform, options.unmatched);
+  // 「未命中映射」不等于「有问题」：同一台机器上同步时映射表本来就是空的，
+  // 而源路径就是本机路径 —— 那是恒等映射，完全正常。
+  // 只有**没命中映射、并且原路径在本机不存在**才算真的落不了地，需要用户补规则。
+  const probe = new Set();
+  const nextCwd = mapPath(cwd, options.pathMap, options.platform, probe);
+  if (probe.size > 0 && !existsSync(nextCwd)) options.unmatched.add(cwd);
   const patched = patchSessionCwd(buf, options.rel, nextCwd);
   const payload = patched === null ? buf : patched;
 

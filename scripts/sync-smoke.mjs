@@ -95,6 +95,16 @@ async function waitJob(ops, timeoutMs = 60000) {
 }
 
 const root = await mkdtemp(join(tmpdir(), 'dua-sync-smoke-'));
+
+/**
+ * 假会话记录的源 cwd：**故意选一个本机不存在的路径**。
+ *
+ * 为什么不用 ~/Desktop/work 这种真实路径：那样「本机已存在」这条分支会因为
+ * 跑在谁的机器上而结果不同，测试就不确定了。选一个必然不存在的路径，才能
+ * 稳定地验证「未命中映射 + 原路径不存在 → 报 unmatched」以及「有映射 → 换目录」。
+ */
+const SOURCE_CWD = '/opt/dua-smoke/Desktop/work';
+const SOURCE_SLUG = projectSlug(SOURCE_CWD);
 const dshHome = join(root, 'dsh');
 const repoDir = join(root, 'work');
 const bareDir = join(root, 'bare.git');
@@ -127,7 +137,7 @@ try {
   /* ── 造环境 ── */
   console.log('→ 准备临时环境');
   await mkdir(join(dshHome, 'bot', 'ledger'), { recursive: true });
-  await mkdir(join(dshHome, 'sessions', '--Users-gaozhipeng-Desktop-work--', 'session-fake'), { recursive: true });
+  await mkdir(join(dshHome, 'sessions', SOURCE_SLUG, 'session-fake'), { recursive: true });
   await mkdir(join(dshHome, 'attachments'), { recursive: true });
   await mkdir(join(dshHome, 'prompt-library'), { recursive: true });
   await mkdir(join(dshHome, 'storages'), { recursive: true });
@@ -142,8 +152,8 @@ try {
   await writeFile(join(dshHome, 'bot', 'secrets.json'), '{"version":1,"secrets":{}}');
   await writeFile(join(dshHome, 'bot', 'ledger', 'g1.jsonl'), '{"who":"User","text":"hi"}\n');
   await writeFile(
-    join(dshHome, 'sessions', '--Users-gaozhipeng-Desktop-work--', 'session-fake', 'session.v4.jsonl.zstd'),
-    sessionFile('/Users/gaozhipeng/Desktop/work'),
+    join(dshHome, 'sessions', SOURCE_SLUG, 'session-fake', 'session.v4.jsonl.zstd'),
+    sessionFile(SOURCE_CWD),
   );
   await writeFile(join(dshHome, 'attachments', 'a.txt'), 'attachment');
   await writeFile(join(dshHome, 'prompt-library', 'p.json'), '{"prompts":[]}');
@@ -177,24 +187,25 @@ try {
   check('state.json 的 IM token 被清空', snapshotState.im.connections.im_1.secrets.token === '');
   check('state.json 的用量计数保留', snapshotState.bots.a.tokens === 5);
   check('secrets.json 没进仓库', !existsSync(join(repoDir, 'home', 'bot', 'secrets.json')));
-  check('会话进了仓库', existsSync(join(
-    repoDir, 'home', 'sessions', '--Users-gaozhipeng-Desktop-work--', 'session-fake', 'session.v4.jsonl.zstd',
-  )));
+  check('会话进了仓库', existsSync(join(repoDir, 'home', 'sessions', SOURCE_SLUG, 'session-fake', 'session.v4.jsonl.zstd')));
   check('.gitattributes 由插件补上', existsSync(join(repoDir, '.gitattributes')));
 
   const commit = git(repoDir, ['log', '-1', '--pretty=%s']);
   check('提交信息带机器标识', commit.includes('smoke-machine'), commit);
+  check('提交信息的时间带时区偏移', /[+-]\d{2}:\d{2}/.test(commit), commit);
   check('远端拿到了这次提交', git(bareDir, ['rev-list', '--count', 'main']) !== '1');
 
-  const applied = await readFile(
-    join(dshHome, 'sessions', projectSlug('/Users/gaozhipeng/Desktop/work'), 'session-fake', 'session.v4.jsonl.zstd'),
-  );
+  const applied = await readFile(join(dshHome, 'sessions', SOURCE_SLUG, 'session-fake', 'session.v4.jsonl.zstd'));
   check('还原回了本机会话目录', applied.length > 0);
+  // job.result 是**最后一个阶段的返回值**里的 result 字段（见 ops.js runJob），
+  // 对 apply 而言就是 restoreSnapshot 的汇总，unmatched 在它下面一层。
+  const identityUnmatched = job.result?.unmatched ?? [];
+  check('恒等映射 + 原路径本机不存在 → 明确报出', identityUnmatched.includes(SOURCE_CWD), JSON.stringify(identityUnmatched));
 
   /* ── 跨系统还原：路径映射 ── */
   console.log('→ 跨系统还原（Windows 路径映射）');
   const remap = opsWith({
-    pathMap: [{ from: '/Users/gaozhipeng/Desktop', to: 'C:/Users/bob/Desktop' }],
+    pathMap: [{ from: '/opt/dua-smoke/Desktop', to: 'C:/Users/bob/Desktop' }],
   });
   const applyJob = await (async () => {
     await remap.start('apply');
@@ -203,6 +214,8 @@ try {
   check('只还原不报错', applyJob.error === '' || applyJob.error === undefined, applyJob.error);
   const winDir = join(dshHome, 'sessions', projectSlug('C:/Users/bob/Desktop/work'), 'session-fake', 'session.v4.jsonl.zstd');
   check('会话按映射后的 cwd 重建目录', existsSync(winDir), join('sessions', projectSlug('C:/Users/bob/Desktop/work')));
+  const remapStage = (applyJob.stages ?? []).filter((item) => item.stage === 'apply')[0];
+  check('有映射时不再报未命中', !String(remapStage?.detail ?? '').includes('工作目录本机不存在'), remapStage?.detail);
 
   /* ── 命中凭证：整次中止且不留痕 ── */
   console.log('→ 命中凭证时中止');

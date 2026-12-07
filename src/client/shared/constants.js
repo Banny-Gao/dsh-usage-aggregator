@@ -6,12 +6,13 @@
 // 客户端 bundle 在浏览器里独立加载，读不到 Host 的 config，所以这个前缀只能
 // 两边各写一份 —— 但**只写这一处**：改前缀只改这个文件 + patch 一处。
 //
-// 四段路由：
+// 五段路由：
 //   /dsh-usage-aggregator/usage/*      —— 用量查询
 //   /dsh-usage-aggregator/expander/*   —— 插件更新
 //   /dsh-usage-aggregator/boost/*      —— 电脑加速与清理
 //   /dsh-usage-aggregator/autocomplete/* —— AI 自动补全
 //   /dsh-usage-aggregator/dingtalk/*     —— 钉钉沙发
+//   /dsh-usage-aggregator/effort/*       —— 推理档位
 // 主题功能没有 Host 路由（它的可调项走 localStorage）。
 
 /** 所有插件路由的公共前缀。 */
@@ -31,3 +32,6 @@ export const AUTOCOMPLETE_ENDPOINT = ENDPOINT_BASE + '/autocomplete';
 
 /** 钉钉沙发的路由前缀。 */
 export const DINGTALK_ENDPOINT = ENDPOINT_BASE + '/dingtalk';
+
+/** 推理档位的路由前缀。 */
+export const EFFORT_ENDPOINT = ENDPOINT_BASE + '/effort';

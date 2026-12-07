@@ -105,6 +105,15 @@ try {
               return typeof dispose === 'function' ? dispose : () => {};
             },
           };
+        } else if (name === 'systemPrompt') {
+          // 提示词注册表：真实服务上有 section / variable / getSectionOrder 三个
+          // 方法。桩给全 —— 少一个，功能里的调用就会在这里炸，而真实环境里
+          // 不会（那就成了「自检里红、线上绿」的假警报）。
+          scope.systemPrompt = {
+            section: () => () => {},
+            variable: () => () => {},
+            getSectionOrder: () => 10200,
+          };
         } else {
           scope[name] = {};
         }

@@ -70,7 +70,7 @@ const EXPECTED_AXZO_COUNT = 17;
  * 聚合页自己还有一个命名空间（src/client/hub/i18n.js 的 NS），它放设置入口的
  * 标签，不需要 hubTab —— 见 HUB_NAMESPACE。
  */
-const EXPECTED_NAMESPACES = ['settings.axzoTheme', 'usage-query', 'pluginExpander', 'pcBoost', 'pcAutocomplete', 'pcDingtalk'];
+const EXPECTED_NAMESPACES = ['settings.axzoTheme', 'usage-query', 'pluginExpander', 'pcBoost', 'pcAutocomplete', 'pcDingtalk', 'pcEffort'];
 
 /** 聚合页自己的命名空间（设置入口的标签在这里）。 */
 const HUB_NAMESPACE = 'dsh-usage-aggregator';
@@ -86,8 +86,10 @@ const EXPECTED_SLOTS = {
   // 悬浮栏：整条栏由聚合层渲染（id `axzo-dock`），栏里装着各功能的入口。
   'shell.overlay': { id: 'axzo-dock' },
   // AI 自动补全：输入框上方的提示条 + 输入框卡片里的下拉列表与行内灰字。
-  'conversation.input.dock': { id: 'axzo-autocomplete-bar' },
+  'conversation.input.dock': { ids: ['axzo-autocomplete-bar', 'axzo-effort-panel'] },
   'conversation.input.overlay': { id: 'axzo-autocomplete' },
+  // 推理档位：输入框右侧的档位徽标。
+  'conversation.input.right': { id: 'axzo-effort-badge' },
 };
 
 /** 期望在 shell.overlay 上注册的项：id 列表。 */
@@ -392,7 +394,12 @@ for (const [name, expected] of Object.entries(EXPECTED_SLOTS)) {
     bad(`settings.section 注册了 ${found.length} 次 —— 一个插件只能有一个设置入口`);
     continue;
   }
-  if (expected.id !== undefined) {
+  if (expected.ids !== undefined) {
+    const ids = found.map((spec) => spec.id);
+    const missing = expected.ids.filter((id) => !ids.includes(id));
+    if (missing.length === 0) ok(`${name} 的 id 里有 ${expected.ids.join(', ')}`);
+    else bad(`${name} 的 id 是 [${ids.join(', ')}]，缺 ${missing.join(', ')}`);
+  } else if (expected.id !== undefined) {
     const ids = found.map((spec) => spec.id);
     if (ids.includes(expected.id)) ok(`${name} 的 id 是 '${expected.id}'`);
     else bad(`${name} 的 id 是 [${ids.join(', ')}]，必须是 '${expected.id}'`);
@@ -530,7 +537,7 @@ const hubDict = dictionaries.get(HUB_NAMESPACE);
 if (hubDict === undefined) {
   bad(`聚合页的命名空间 '${HUB_NAMESPACE}' 没注册 —— 设置入口与页签标签没有出处`);
 } else {
-  for (const key of ['tab', 'tabTheme', 'tabUsage', 'tabExpander', 'tabBoost', 'tabAutocomplete', 'tabDingtalk']) {
+  for (const key of ['tab', 'tabTheme', 'tabUsage', 'tabExpander', 'tabBoost', 'tabAutocomplete', 'tabDingtalk', 'tabEffort']) {
     const zhText = hubDict.zh ? hubDict.zh[key] : undefined;
     const enText = hubDict.en ? hubDict.en[key] : undefined;
     if (typeof zhText !== 'string' || zhText === '') bad(`聚合页 zh 字典缺 '${key}'`);

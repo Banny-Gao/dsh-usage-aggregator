@@ -62,7 +62,7 @@ const EXPECTED_NAME = 'dsh-usage-aggregator';
 const EXPECTED_INJECT = ['tools'];
 
 /** 期望注册出来的 Agent 工具名。改名会打断已有会话里的工具调用。 */
-const EXPECTED_TOOLS = ['usage_query', 'plugin_update', 'dingtalk_read', 'dingtalk_find'];
+const EXPECTED_TOOLS = ['usage_query', 'plugin_update', 'dingtalk_read', 'dingtalk_find', 'effort_control'];
 
 /**
  * 一份覆盖全部功能的 config。
@@ -94,6 +94,11 @@ const FULL_CONFIG = {
   dingtalk: {
     enabled: true,
     pollIntervalSeconds: 180,
+  },
+  // 推理档位：注入文案给一个非默认值，这样自检能看出「config 真的读到了」。
+  effort: {
+    enabled: true,
+    notice: '自检用的注入文案',
   },
 };
 
@@ -179,6 +184,21 @@ function candidatePackageDirs(pkg) {
       for (const sub of readdirSync(first)) {
         roots.push(join(first, sub, 'node_modules'));
       }
+    }
+  }
+  // npm 的 npx 缓存：`npm exec @deepseek-ai/dsh web` 装的那份就在这儿
+  // （~/.npm/_npx/<哈希>/node_modules/@deepseek-ai/*）。
+  //
+  // 为什么必须扫它：这台机器上的 DSH 就是这么起的，而「提供方查找」只认
+  // pnpm 的 dlx 缓存 —— 扫不到就报「inject 里的 tools 找不到提供方」，
+  // 而那是个**假警报**：服务确实存在（插件在真实 cordis 里装载成功，
+  // 工具也都注册上了）。npm 的缓存目录是一层（<哈希>/node_modules）。
+  const npxRoot = join(home, '.npm', '_npx');
+  if (existsSync(npxRoot)) {
+    for (const entry of readdirSync(npxRoot)) {
+      const first = join(npxRoot, entry);
+      if (!existsSync(first)) continue;
+      roots.push(join(first, 'node_modules'));
     }
   }
 

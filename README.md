@@ -2,7 +2,7 @@
 
 ## 定位
 
-一个 DSH 插件，装下多件能力（当前六项）：
+一个 DSH 插件，装下多件能力（当前七项）：
 
 | 能力 | 做什么 |
 |---|---|
@@ -12,8 +12,9 @@
 | **电脑加速与清理** | 右下角悬浮栏里的一枚「小火箭」（栏整体可拖动）：体检这台机器为什么慢，列出**本机实际装了**的包管理器缓存、DSH 自己的冗余数据、占内存/占 CPU 的进程与浏览器里非活跃的窗口，让你勾选，交给 Agent 执行。体检在**后台自动做**（机器空闲时每天两次），点开即见结果；执行完自动重扫，清掉的条目从清单里消失 |
 | **AI 自动补全** | 在**会话输入框**里自动补全：打字停顿后由本地模型结合对话上下文给出候选，按 **Tab** 采纳第一条，提示条上的「更多」展开下拉列表换一条。行内还有一段灰字，标出将要补上的内容 |
 | **钉钉沙发** | 在会话里**发**钉钉消息、**收**钉钉消息。发：模型提议一次外发 → 用户在卡片上点【发送】/【改一下】/【不用了】—— 模型不能自己发。收：后台拉 @我 与未读会话，插件先粗筛（需求号 / 分支 / 协议名），项目内的消息唤醒模型给三段结论（说了什么 / 和项目的关系 / 建议做什么）；**明确 @我 的**与**命中项目判据的**新消息进「待处理清单」，右下角悬浮栏里的钉钉入口（气泡图标）闪烁提醒，点开逐条【处理】/【忽略】 |
+| **推理档位** | 输入框右侧多一枚**档位徽标**：一眼看见当前模型跑在哪一推理档，点开可以换档（模型提供的档位，含「模型默认档」）。最高档上还能打开**深度模式** —— 开着的时候，每次请求的系统提示词末尾会追加一段话，提醒模型别自我节省、把推理完整展开。档位一变，深度模式自动失效 |
 
-**插件管理器里占一行，设置面板里占一个入口**（`Aggregator`，内含六个页签）。
+**插件管理器里占一行，设置面板里占一个入口**（`Aggregator`，内含七个页签）。
 这是本包存在的理由：此前三个插件各占一行、各占一个设置入口。
 
 此外本包还**携带一个 Agent 预设**：`硬指标`（预设 id `hard-metrics`）——
@@ -29,14 +30,14 @@ PTC 基座 +《硬指标手册》全文作为人格约束，并把手册的「�
 
 ```
 src/client/          客户端半边
-  index.js           装配层：注册 6 个 locale 命名空间 → 建 6 个 translator → 依次 apply
-  hub/               聚合设置页：一个 settings.section + 六个页签
+  index.js           装配层：注册 7 个 locale 命名空间 → 建 7 个 translator → 依次 apply
+  hub/               聚合设置页：一个 settings.section + 七个页签
   shared/            i18n / api / constants · dock（悬浮栏：几个常驻入口收在一条可拖拽的窄栏里）
-  features/          theme · usage · expander · boost · autocomplete · dingtalk（互不 import）
+  features/          theme · usage · expander · boost · autocomplete · dingtalk · effort（互不 import）
 src/host/            Host 半边
   index.js           装配层：遍历功能，交给各功能的 apply
   shared/            http（统一的路由与安全网关）· context（配置与端点）· llm（收模型正文）
-  features/          theme（空座位）· usage · expander · boost · autocomplete · dingtalk
+  features/          theme（空座位）· usage · expander · boost · autocomplete · dingtalk · effort
 client/client.js     构建产物（DSH 加载它）
 skills/              随包附带的 Agent 技能（dingtalk-sofa：模型什么时候该提议外发）
 presets/             本包携带的 Agent 预设（预设补丁 + 守卫模块）
@@ -62,6 +63,7 @@ docs/adr/            架构决策记录
 | `system_boost` | `scan`（体检，只读）· `execute`（清理勾选的缓存） |
 | `dingtalk_read` | 拉 @我 / 未读会话的消息（只读；拉回来不自动处理） |
 | `dingtalk_find` | 按姓名解析钉钉收件人，返回候选（姓名 + 唯一标识片段） |
+| `effort_control` | `status`（报当前档位与深度模式状态，只读）· `set`（切档位）· `deep_mode`（开/关深度模式） |
 
 **Agent 预设**（本包携带，基座取自官方 PTC 预设）：
 
@@ -69,7 +71,7 @@ docs/adr/            架构决策记录
 |---|---|
 | `hard-metrics`（显示名「硬指标」） | PTC 基座（与官方 `preset-ptc` 差四处：人格约束换成《硬指标手册》全文、多一个守卫行、多 `name`/`description`、`order` 为 5）；追加 `hard-metrics-guard`，把「永不自动提交或推送」落到工具执行层 —— 提交 / 推送必须有用户**当轮**的显式授权，每个动作各只够用一次；提交命令没做成（退出码非零）时这次授权不算用掉，重试不用再问用户；复合指令（如「提交，然后继续 X」）里的「提交」同样算当轮授权；`git checkout --` / `git reset --hard` / `git clean -f` 一律拒绝；重命令（类型检查 / 静态检查 / 全量测试 / 端到端测试 / 构建）子代理一律不跑，主代理每跑一次都要用户当轮同意；项目自己的包脚本按脚本链内容判定 |
 
-**HTTP 路由**（27 条，全部在 `/dsh-usage-aggregator/` 之下）：
+**HTTP 路由**（32 条，全部在 `/dsh-usage-aggregator/` 之下）：
 
 | 前缀 | 条数 | 用途 |
 |---|---|---|
@@ -77,7 +79,8 @@ docs/adr/            架构决策记录
 | `/expander` | 2 | `state`（已装清单与更新状态）· `update`（执行更新） |
 | `/boost` | 4 | `scan`（开始体检）· `status`（轮询体检进度）· `execute`（起清理任务）· `execute-status`（轮询清理进度） |
 | `/autocomplete` | 4 | `settings`（读设置）· `settings/save`（存设置）· `models`（可选模型）· `suggest`（要候选） |
-| `/dingtalk` | 6 | `settings`（读设置与状态）· `settings/save`（存设置）· `poll`（手动拉一次）· `install`（装 dws）· `pending`（读待处理清单）· `ignore`（把一条从清单里去掉） |
+| `/dingtalk` | 7 | `settings`（读设置与状态）· `settings/save`（存设置）· `poll`（手动拉一次）· `install`（装 dws）· `auth/login`（扫码登录）· `pending`（读待处理清单）· `ignore`（把一条从清单里去掉） |
+| `/effort` | 4 | `settings`（读设置）· `settings/save`（存设置）· `state`（读本会话的深度模式）· `state/save`（开/关本会话的深度模式） |
 
 **配置**：写在 profile 的 `cordis.patch.yml` 里，**只对 Host 半边生效**。
 
@@ -190,6 +193,27 @@ Agent 会先说明要做什么再动手；会话不可用时面板直接执行�
 > （不必去终端敲 `dws auth login`），登录态由 dws 管，插件不碰凭据。
 > 卡片由 DSH 自带的 `actionCards` 框架渲染，profile 里需要「个性化推荐」那个 bundle。
 
+**推理档位**（默认开着，在设置页的「推理档位」页签里可以关）：
+
+- 输入框右侧多一枚**徽标**，显示当前模型跑在哪一推理档（官方只在模型菜单打开时才露档位）；
+- 点开徽标 → 面板里是这个模型**实际提供**的档位（从弱到强，含模型自己给的「模型默认档」），点一下就切；
+- 面板底部是**深度模式**开关 —— 只有在**最高档**时才可开（没到顶就开没有意义：模型能想的就那么多）；
+- 深度模式开着的时候，每次请求的**系统提示词末尾**会追加一段可配置的话，提醒模型别自我节省、把推理完整展开；
+- **档位一变，深度模式自动失效**：它记的是「开启时那一档」，切走了就不再注入（切回来也不会偷偷变开）；
+- 档位切换走的是**会话自己的选择通道**（官方模型菜单与本插件的徽标共用同一份状态），两边永远一致；
+- 也可以在对话里说：
+
+```
+我现在跑在哪一档？把它切到最高档
+```
+
+- Agent 工具 `effort_control` 有三个动作：`status`（只读地报当前档位与深度模式状态）·
+  `set`（切档位）· `deep_mode`（开/关深度模式）。切档位会影响消耗与速度，只在你明确要求时才做。
+
+> 深度模式的提示词**只在这个模式下出现**，平时一个字都不占（关闭时提示词里没有这一段）。
+> 如果你用的是 complete 型人格（它会丢弃所有非 complete 的提示词段落），
+> 在人格文本里写 `{{effort_notice}}` 就能让它照样生效。
+
 ## 关系
 
 - **DSH**：作为普通插件装进 profile。客户端半边是浏览器里的 IIFE 产物，Host 半边是 Node 里的 cordis 插件；两者都靠 `cordis.patch.yml` 的一行 insert 接入。
@@ -197,7 +221,9 @@ Agent 会先说明要做什么再动手；会话不可用时面板直接执行�
 - **预设依赖谁提供**：预设里引用的 30 个 `@deepseek-ai/*` 官方包**由宿主 DSH 的安装作用域提供**（DSH 自带的那些包），本包不声明它们 —— npm 上同名的官方包版本远低于本机 DSH 实际安装的版本，装进来只会版本错配。本包自己只多一个 `js-yaml` 开发依赖（补丁 YAML 的解析校验用，与装载器同款方言）。
 - **取代** `dsh-axzo-theme` / `dsh-usage-query` / `dsh-plugin-expander` 三个插件。功能、数据路径、locale 命名空间、工具名、槽位 id 全部原样保留 —— 已接入的接口与主题设置接着用。
 - **依赖 DSH 官方能力**：已装清单走官方 `pluginManager.listBundles()`，安装动作走官方 `removeBundle` + `installBundle`（继承 profile 写锁、失败回滚、HMR 重载、构建脚本审批）。本包不自己碰 pnpm。
-- **数据落本机**：用量凭证在 `$DSH_HOME/dsh-usage-query/store.json`（0600），**永不发往浏览器**；主题偏好在 `localStorage` 的 `dsh-axzo-theme:*`；补全的设置在 `$DSH_HOME/dsh-usage-aggregator/autocomplete.json`（0600）；钉钉沙发的开关在 `$DSH_HOME/dsh-usage-aggregator/dingtalk.json`（0600）。
+- **数据落本机**：用量凭证在 `$DSH_HOME/dsh-usage-query/store.json`（0600），**永不发往浏览器**；主题偏好在 `localStorage` 的 `dsh-axzo-theme:*`；补全的设置在 `$DSH_HOME/dsh-usage-aggregator/autocomplete.json`（0600）；钉钉沙发的开关在 `$DSH_HOME/dsh-usage-aggregator/dingtalk.json`（0600）；推理档位的设置与每个会话的深度模式开关在 `$DSH_HOME/dsh-usage-aggregator/effort.json`（0600）。
+- **推理档位不碰官方的档位选择器**：官方模型菜单里已经有「推理等级」那一行与它的子面板，本功能**不替换、不猴补丁**（官方文档明令不许读别人的 DOM 来定位），只在**输入框右侧**另开一个落点：平时能看见当前在哪一档，以及最高档时的深度模式。档位本身走**模型目录**（官方模型选择器与本功能共用的同一份状态），切了哪一档两边一定一致。
+- **深度模式记的是「开启时那一档」**：档位一变这一对就不成立，深度模式自动失效 —— 所以不必配置「哪个 id 算最高档」（每个模型提供的档位不一样：有的只到 high，有的到 max，写死会把模型明明支持的档位判成不支持）。最高档由**客户端**从模型元数据里取，Host 只守「还是不是那一档」。
 - **钉钉消息不落盘**：只包官方 `dws` CLI（登录态、多账号 profile、消歧规则都在它那里），插件不重写 API 客户端、不碰凭据；拉回来的消息正文只在内存里过一遍（给模型分析用），**不写盘**，看过的只留 messageId 集合，待处理清单里只留一句摘要（处理或忽略后即消失），未读只留计数。
 - **安全边界**：路由默认只接受回环地址 + 同源，POST 要求 `application/json`。`plugin_update` 的 update 动作、`system_boost` 的 execute 动作都要求 danger-full-access。
 - **补全只碰输入框，不碰别人的东西**：候选由本 profile 已配置的模型分析（对话上下文 + 输入框里的字），不落盘、不外传；写回草稿走官方 `inputActions`，官方 placeholder 与编辑器 DOM 一律不改（行内灰字是**画在自己那一层**的叠加）。模型不可用时安静退成「没有建议」，绝不弹错误打断打字。

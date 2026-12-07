@@ -120,6 +120,25 @@ check_file "src/client/features/dingtalk/panel.js"
 check_file "src/client/features/dingtalk/api.js"
 check_file "src/client/features/dingtalk/i18n.js"
 check_file "src/client/features/dingtalk/styles.js"
+check_file "src/host/features/effort/index.js"
+check_file "src/host/features/effort/decide.js"
+check_file "src/host/features/effort/settings.js"
+check_file "src/host/features/effort/state.js"
+check_file "src/host/features/effort/prompt.js"
+check_file "src/host/features/effort/server.js"
+check_file "src/host/features/effort/tool.js"
+check_file "src/host/features/effort/ops.js"
+check_file "src/client/features/effort/index.js"
+check_file "src/client/features/effort/decide.js"
+check_file "src/client/features/effort/directory.js"
+check_file "src/client/features/effort/api.js"
+check_file "src/client/features/effort/store.js"
+check_file "src/client/features/effort/prefs.js"
+check_file "src/client/features/effort/badge.js"
+check_file "src/client/features/effort/panel.js"
+check_file "src/client/features/effort/settings.js"
+check_file "src/client/features/effort/i18n.js"
+check_file "src/client/features/effort/styles.js"
 check_file "skills/dingtalk-sofa/SKILL.md"
 check_file "scripts/check-host.mjs"
 check_file "scripts/check-client.mjs"
@@ -391,6 +410,7 @@ const specs = [
   ['boost', path.join(dir, 'src/client/features/boost/i18n.js'), 'pcBoost'],
   ['autocomplete', path.join(dir, 'src/client/features/autocomplete/i18n.js'), 'pcAutocomplete'],
   ['dingtalk', path.join(dir, 'src/client/features/dingtalk/i18n.js'), 'pcDingtalk'],
+  ['effort', path.join(dir, 'src/client/features/effort/i18n.js'), 'pcEffort'],
 ]
 const found = []
 for (const [name, file, want] of specs) {
@@ -406,7 +426,7 @@ check('各命名空间互不相同', new Set(found).size === found.length, found
 //   · 功能的字典里**不再有** hubTab —— 同一个命名空间同时只能被一个包注册，
 //     标签放在功能自己的命名空间下时，新旧插件并存会探不到，页签上显示裸的 key。
 const hubDict = read(path.join(dir, 'src/client/hub/i18n.js'))
-for (const key of ['tab', 'tabTheme', 'tabUsage', 'tabExpander', 'tabBoost', 'tabAutocomplete', 'tabDingtalk']) {
+for (const key of ['tab', 'tabTheme', 'tabUsage', 'tabExpander', 'tabBoost', 'tabAutocomplete', 'tabDingtalk', 'tabEffort']) {
   check('聚合页字典有 ' + key, new RegExp(key + "\\s*:\\s*['\"][^'\"]+['\"]").test(hubDict))
 }
 const tabSpecs = [
@@ -416,6 +436,7 @@ const tabSpecs = [
   ['boost', path.join(dir, 'src/client/features/boost/index.js'), path.join(dir, 'src/client/features/boost/i18n.js'), 'tabBoost'],
   ['autocomplete', path.join(dir, 'src/client/features/autocomplete/index.js'), path.join(dir, 'src/client/features/autocomplete/i18n.js'), 'tabAutocomplete'],
   ['dingtalk', path.join(dir, 'src/client/features/dingtalk/index.js'), path.join(dir, 'src/client/features/dingtalk/i18n.js'), 'tabDingtalk'],
+  ['effort', path.join(dir, 'src/client/features/effort/index.js'), path.join(dir, 'src/client/features/effort/i18n.js'), 'tabEffort'],
 ]
 for (const [name, metaFile, dictFile, want] of tabSpecs) {
   const metaSrc = read(metaFile)
@@ -627,6 +648,24 @@ if node "$PLUGIN_DIR/scripts/ui-check-dingtalk.mjs" >"$SYNTAX_TMP/ui-dingtalk.lo
 else
   bad "scripts/ui-check-dingtalk.mjs 未通过（跑 node scripts/ui-check-dingtalk.mjs 看详情）"
   tail -20 "$SYNTAX_TMP/ui-dingtalk.log" | sed 's/^/    /'
+fi
+
+echo ""
+echo "→ 推理档位（纯判定 / 状态 / 设置 / 路由 / 客户端判定）"
+if node "$PLUGIN_DIR/scripts/effort-check.mjs" >"$SYNTAX_TMP/effort.log" 2>&1; then
+  ok "$(tail -1 "$SYNTAX_TMP/effort.log")"
+else
+  bad "scripts/effort-check.mjs 未通过（跑 node scripts/effort-check.mjs 看详情）"
+  tail -20 "$SYNTAX_TMP/effort.log" | sed 's/^/    /'
+fi
+
+echo ""
+echo "→ 推理档位（离线渲染：徽标 / 面板 / 设置页）"
+if node "$PLUGIN_DIR/scripts/ui-check-effort.mjs" >"$SYNTAX_TMP/ui-effort.log" 2>&1; then
+  ok "$(tail -1 "$SYNTAX_TMP/ui-effort.log")"
+else
+  bad "scripts/ui-check-effort.mjs 未通过（跑 node scripts/ui-check-effort.mjs 看详情）"
+  tail -20 "$SYNTAX_TMP/ui-effort.log" | sed 's/^/    /'
 fi
 
 echo ""

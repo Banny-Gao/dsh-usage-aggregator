@@ -232,7 +232,9 @@ dsh-usage-aggregator/
 │   │       ├── usage/           # ← 原 dsh-usage-query/src
 │   │       ├── expander/        # ← 原 dsh-plugin-expander/client
 │   │       ├── boost/           # 电脑加速与清理：小火箭浮层 + 设置页视图
-│   │       └── autocomplete/    # AI 自动补全：输入框提示条 + 下拉 + 行内灰字
+│   │       ├── autocomplete/    # AI 自动补全：输入框提示条 + 下拉 + 行内灰字
+│   │       ├── dingtalk/        # 钉钉沙发：徽标 + 待处理清单 + 卡片
+│   │       └── effort/          # 推理档位：输入框右侧的档位徽标 + 档位面板
 │   └── host/                    # ── Host 半边（Node）──
 │       ├── index.js             # 入口：name / inject / apply
 │       ├── shared/              # 共享内核：http.js / context.js / llm.js
@@ -241,7 +243,9 @@ dsh-usage-aggregator/
 │           ├── usage/           # ← 原 dsh-usage-query/lib
 │           ├── expander/        # ← 原 dsh-plugin-expander/lib
 │           ├── boost/           # 电脑加速与清理的 Host 半边
-│           └── autocomplete/    # AI 自动补全的 Host 半边：分析 / 设置 / 路由
+│           ├── autocomplete/    # AI 自动补全的 Host 半边：分析 / 设置 / 路由
+│           ├── dingtalk/        # 钉钉沙发的 Host 半边：dws 封装 / 收信 / 路由
+│           └── effort/          # 推理档位的 Host 半边：提示词段 / 状态 / 路由 / 工具
 ├── client/
 │   └── client.js                # 构建产物（唯一对外的客户端文件）
 ├── vite.config.mjs             # 构建链配置（必须在仓库根 —— Vite 只自动发现根配置）
@@ -329,6 +333,8 @@ export function apply(ctx, featureConfig, shared) { … }
 /dsh-usage-aggregator/expander/…       插件更新（2 条）
 /dsh-usage-aggregator/boost/…          电脑加速与清理（4 条）
 /dsh-usage-aggregator/autocomplete/…   AI 自动补全（4 条）
+/dsh-usage-aggregator/dingtalk/…       钉钉沙发（7 条）
+/dsh-usage-aggregator/effort/…         推理档位（4 条）
 ```
 
 **为什么必须分段**：`dsh-host-webserver` 的 `register()` 以 `(kind, path)` 为键，**重复注册直接 throw** → 插件 entry 加载失败 → 整页 `Failed to load plugins`。而且路由匹配**只看 path，不看 HTTP 方法** —— 客户端用 GET/POST 区分读写只是约定。
@@ -385,17 +391,26 @@ config:
     analysis: { provider, model, maxOutputTokens }
     defaults: { enabled, maxSuggestions, minChars, debounceMs, contextMessages,
                 maxInputChars, allowMultiline, inlineHint, placeholderHint }
+  dingtalk:
+    enabled: false
+    pollIntervalSeconds: 180
+  effort:
+    enabled: true
+    notice: >-            # 深度模式追加在系统提示词末尾的那段话
+      当前处于最高推理档位，token 预算不受限。……
 ```
 
 原三个插件的每一个配置项都**原样保留**（只是归了组），默认值也全部不变。
 
-> 配置是**启动期只读**的（`apply(ctx, config)` 的第二个参数），运行时可改的只有落盘 store 里的 `settings`（分析模型、芯片选中项、补全的各项设置）。
+> 配置是**启动期只读**的（`apply(ctx, config)` 的第二个参数），运行时可改的只有落盘 store 里的 `settings`（分析模型、芯片选中项、补全的各项设置、推理档位的开关与注入文案）。
+
+> `effort` 段里**没有**「哪个 id 算最高档」这一项 —— 最高档由客户端从**模型元数据**里取（每个模型提供的档位不一样），Host 只守「还是不是开启时那一档」。
 
 ---
 
 ## 8. i18n
 
-**五个命名空间保持独立**：`settings.axzoTheme` / `usage-query` / `pluginExpander` / `pcBoost` / `pcAutocomplete`，外加聚合页自己的 `dsh-usage-aggregator`。
+**七个命名空间保持独立**：`settings.axzoTheme` / `usage-query` / `pluginExpander` / `pcBoost` / `pcAutocomplete` / `pcDingtalk` / `pcEffort`，外加聚合页自己的 `dsh-usage-aggregator`。
 
 > 绝不能把三份字典合并进同一个命名空间：三者都有 `tab` / `title` / `reset` / `loading` 这类 key，合并即互相覆盖 —— 表现是「一个功能的界面显示另一个功能的文案」。
 
@@ -416,6 +431,8 @@ config:
 | 续期用的 Chrome profile | `$DSH_HOME/dsh-usage-query/profiles/<id>/` | 同上 —— 改名会丢钉钉会话，必须重新扫码 |
 | 插件更新 | 无（60s 内存缓存） | — |
 | 补全的设置（推荐条数 / 分析模型 / 阈值 / 开关） | `$DSH_HOME/dsh-usage-aggregator/autocomplete.json`（0600） | 新功能，没有历史包袱；放在 Host 侧而不是 localStorage —— 换台机器就该重来，而且浏览器本地存的东西没有备份 |
+| 钉钉沙发的开关与轮询间隔 | `$DSH_HOME/dsh-usage-aggregator/dingtalk.json`（0600） | 同上 |
+| 推理档位的设置与每个会话的深度模式开关 | `$DSH_HOME/dsh-usage-aggregator/effort.json`（0600） | 同上；坏文件按「什么都没记」处理 —— 坏文件绝不能把模式打开 |
 
 > 聚合包的名字换了，但**用户数据目录不跟着换**。这是刻意的：数据路径是历史包袱，也是用户的既得资产。
 

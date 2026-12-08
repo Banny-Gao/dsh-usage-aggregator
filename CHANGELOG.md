@@ -7,6 +7,34 @@
 
 ---
 
+## Unreleased · 2026-12-08 · 卡片提示词改为「增量补丁」，并修好它不生效的根因
+
+### 修复
+
+- **提示词注入对会话不生效**（0.12.1 里那段等于白写）：原来走
+  `ctx.inject(['systemPrompt'], scope => scope.systemPrompt.section(...))`，
+  注册出来的段落落在**子作用域层**，普通 Agent / Bot 会话的全局 assemble 看不到它。
+  离线探针当时用根 ctx 调用所以是绿的，装到真机上却不生效 —— 典型的「自检绿、线上红」。
+  现在插件入口的 `inject` 声明 `systemPrompt`，功能里直接用根 `ctx.systemPrompt.section()`，
+  与 `dsh-genui`、`ds-bot` 完全同构。
+  顺带补上了 `check-routes` 的根 `systemPrompt` 桩 —— 它原本只桩在 inject 回调里，
+  正是这个缺口让上面那种写法「在自检里也看不出问题」。
+
+- **`check-host` 的提供方查找写死成 `'tool'`**：服务名与包名一一对应（`tools → dsh-tools`，
+  `systemPrompt → dsh-system-prompt`），改成按服务名推导首词。原先 `systemPrompt`
+  永远报「找不到提供方」，那是假警报。夹具也补了 `systemPrompt` 服务替身。
+
+### 变更
+
+- **提示词正文改成增量补丁**：`dsh-genui` 自己已经在 order 80 注册了完整卡片说明
+  （`sectionName: genui:cards`）。我们不再重复语法，只补 genui 管不到的一格 ——
+  ds-bot 的团队规则（order 640）在推销它自己的 `show_view`，需要一段落在更后面的
+  裁决：「两者都能画时用卡片，`show_view` 只在确认渲染不了卡片时用」。
+- **`cordis.patch.yml` 增加 `genuiPrompt` 段**：`enabled` / `order` / `text` 三项可配，
+  `text` 留空用内置正文，写了就整体替换。之前这三项在功能里读得到、却没有配置入口。
+
+---
+
 ## 0.12.1 · 2026-12-08 · 悬浮栏入口 + 面板滚动 + 卡片提示词注入
 
 ### 新增

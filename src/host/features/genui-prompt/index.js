@@ -20,35 +20,45 @@
  */
 export const id = 'genuiPrompt';
 
-/** 默认的提示词正文。 */
+/** 默认的提示词正文。
+ *
+ * ⚠️ 这里**不重复**卡片语法：dsh-genui 自己已经注册了一段完整说明
+ * （sectionName `genui:cards`，默认 order 80），讲清楚 componentName 怎么填、
+ * 围栏怎么写。再讲一遍只会让模型看到两份措辞不同的同一件事。
+ *
+ * 这段只补 genui 管不到的那一格：**ds-bot 在自己的提示词里推销 show_view**
+ * （bot-team-rules，order 640），而 genui 的说明排在 80 —— 模型先读到卡片、
+ * 紧接着被 ds-bot 说服去用 show_view。所以本段用 order 9000 落在 ds-bot
+ * 所有段之后，专门裁决「这两套撞一起时听谁的」。
+ */
 const DEFAULT_TEXT = [
-  '结构化展示：当你要给用户看**选项、清单、对比、指标或表单**时，用一张 genui 卡片，比纯文本更好读。',
-  '写法是在回复正文里放一个围栏代码块，语言标记为 schemaJson，内容是一段 JSON schema：',
+  '## 卡片优先于 show_view',
   '',
-  '```schemaJson',
-  '{ "componentName": "Page", "children": [',
-  '  { "componentName": "TinyCard", "children": [',
-  '    { "componentName": "h3", "children": "标题" },',
-  '    { "componentName": "Text", "props": { "text": "一句话说明" } }',
-  '  ] }',
-  '] }',
-  '```',
+  '本部署同时装着 genui 卡片（schemaJson 围栏）与 show_view。两者都能画图、表格、选项时，**用 genui 卡片**：',
   '',
-  '规则：',
-  // 判据是「内容有没有结构」，不是「好不好看」——好看本来就是目的，不是罪状。
-  // 早先这句写成「不要为了好看就发卡」，等于把动机定义成不该有，会让模型畏手畏脚。
-  '- 只要内容有结构（多个条目、可对比的数值、需要用户挑选、需要填写），就用卡片。',
-  '- 卡片是默认选择：清晰、好读就是目的本身。纯文本只在内容确实是一两句话的叙述时才用。',
-  '- 需要用户拍板时，卡片里放按钮（TinyButton + methods 里的 JSFunction）；按钮通过',
-  '  callAction(\'continueChat\') 把用户的选择带回来。',
-  '- 一张回复里最多两张卡片；卡片之外的话照常写在正文里。',
-  '- schemaJson 围栏必须独占行（语言标记后面紧跟换行或 JSON 都可以），不要塞进行内代码。',
+  '- 前面那段「卡片」说明是权威写法，按它填 componentName 与 children。',
+  '- show_view 只在你确认当前会话渲染不了卡片时才用；默认假设卡片可用。',
+  '- 需要用户拍板时，卡片里放 TinyButton + methods 里的 JSFunction，',
+  '  通过 callAction(\'continueChat\') 把选择带回来 —— 不要退化成纯文字列选项。',
+  '- 内容有结构（多个条目、可对比的数值、需要挑选、需要填写）就用卡片；',
+  '  纯文本只留给确实是一两句话的叙述。',
 ].join('\n');
 
 /**
  * 装配。
  *
- * @param {object} ctx 插件上下文。
+ * 注册方式与 dsh-genui、ds-bot 保持同构：**用插件根 ctx 直接调**
+ * `ctx.systemPrompt.section(...)`，挂在 `ctx.effect` 上。
+ *
+ * ⚠️ 为什么不是 `ctx.inject(['systemPrompt'], scope => scope.systemPrompt.section(...))`：
+ * 那样注册的段落在**子作用域层**，真实插件加载器里拿到的 ctx 已被包过一层，
+ * 全局 assemble（普通 Agent / Bot 会话）看不到它 —— 离线探针当时用根 ctx 调用，
+ * 所以是绿的，装到真机上却不生效。踩过一次，别再改回去。
+ *
+ * 前置条件：插件入口 `src/host/index.js` 的 inject 必须声明 `systemPrompt`，
+ * 否则这里的 `ctx.systemPrompt` 取不到。
+ *
+ * @param {object} ctx 插件上下文（根）。
  * @param {object} config config.genuiPrompt 那一段。
  */
 export function apply(ctx, config = {}) {
@@ -60,21 +70,16 @@ export function apply(ctx, config = {}) {
     : DEFAULT_TEXT;
   const order = Number.isFinite(settings.order) ? settings.order : 9000;
 
-  // systemPrompt 是可选的：没有它（例如 headless 组合）就安静跳过，
-  // 不能因为一段提示词装不上就让整个插件加载失败。
-  ctx.inject(['systemPrompt'], (scope) => {
-    scope.effect(() => {
-      const dispose = scope.systemPrompt.section({
-        name: 'dsh-usage-aggregator:genui',
-        order: order,
-        text: text,
-        // 这段是给人看的自然语言，里面没有变量引用；关掉插值免得 JSON 里的
-        // 花括号被当成模板语法。
-        interpolate: false,
-      });
-      return () => {
-        if (typeof dispose === 'function') dispose();
-      };
-    }, 'dsh-usage-aggregator: genui prompt section');
-  });
+  ctx.effect(() => {
+    const dispose = ctx.systemPrompt.section({
+      name: 'dsh-usage-aggregator:genui',
+      order: order,
+      text: text,
+      // 自然语言正文，没有变量引用；关掉插值免得正文里的花括号被当模板语法。
+      interpolate: false,
+    });
+    return () => {
+      if (typeof dispose === 'function') dispose();
+    };
+  }, 'dsh-usage-aggregator: genui prompt section');
 }

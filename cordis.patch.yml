@@ -137,6 +137,19 @@
         #   · 「深度模式记的是开启时那一档」——档位一变它就自动失效，所以不必
         #     在这里配「哪个 id 算最高档」：每个模型提供的档位不一样，写死会
         #     把模型明明支持的档位判成不支持。
+        # ── 卡片提示词增量（src/host/features/genui-prompt/）──────────────
+        # 这一段**不重复**卡片语法：dsh-genui 自己已经在 order 80 注册了完整说明
+        # （profile 的 cordis.patch.yml 里 genui.sectionOrder）。
+        # 它只补 genui 管不到的一格：ds-bot 的团队规则（order 640）在推销它自己的
+        # show_view，而 genui 的说明排在更前面 —— 模型容易听后来那段。
+        # 所以本段用 order 9000 落在 ds-bot 所有段之后，裁决「两套撞一起听谁的」。
+        genuiPrompt:
+          enabled: true
+          # 排序位置。要更大/更小就改这里；默认 9000（ds-bot 的 identity 是 10300，
+          # 团队规则是 640，本段夹在中间偏后）。
+          order: 9000
+          # 留空用内置正文；写成一段自己的话就整体替换。
+          text: ''
         effort:
           # 总开关。关掉后徽标与面板都不出现，深度模式也不再注入提示词。
           enabled: true

@@ -19,8 +19,19 @@ import { features } from './features/index.js';
 /** 插件名。必须与 package.json 的 name 一致。 */
 export const name = 'dsh-usage-aggregator';
 
-/** 工具注册需要 tools；其余服务按需解析。 */
-export const inject = ['tools'];
+/**
+ * 工具注册需要 tools；systemPrompt 是卡片提示词注入的落点。
+ *
+ * ⚠️ systemPrompt 必须写在这里，不能走 `ctx.inject(['systemPrompt'], scope => …)`
+ * 改在功能内部按需注入：那样注册的提示词段落进的是**子作用域层**，普通 Agent /
+ * Bot 会话的全局 assemble 看不到它（实测：离线探针用根 ctx 调用是绿的，
+ * 装到真机上却不生效）。dsh-genui 与 ds-bot 都是在入口声明依赖、直接
+ * 用 ctx.systemPrompt.section(...)，这里保持同构。
+ *
+ * 写进来之前确认过它确实存在：@deepseek-ai/dsh-system-prompt 在当前 profile 里
+ * 是活的（dsh-genui 与 ds-bot 都在用），check-host.mjs 也会校验提供方。
+ */
+export const inject = ['tools', 'systemPrompt'];
 
 /**
  * 装配 Host 半边。

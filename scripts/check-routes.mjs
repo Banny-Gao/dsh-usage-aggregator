@@ -124,6 +124,14 @@ try {
     get: () => null,
     on: () => () => {},
     tools: { register: () => () => {} },
+    // 功能直接在**根 ctx** 上用 systemPrompt（与 dsh-genui / ds-bot 同构），
+    // 不是通过 inject 回调拿的 —— 桩必须同时提供这一层，否则
+    // genuiPrompt 一 apply 就 `Cannot read properties of undefined (reading 'section')`。
+    systemPrompt: {
+      section: () => () => {},
+      variable: () => () => {},
+      getSectionOrder: () => 10200,
+    },
   };
 
   for (const feature of features) {

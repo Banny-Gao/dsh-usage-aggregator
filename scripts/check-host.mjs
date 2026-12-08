@@ -59,7 +59,10 @@ const EXPECTED_NAME = 'dsh-usage-aggregator';
  *     「有则更好」，走 ctx.inject([...], cb) 的可选注入 —— 写进硬 inject 会让
  *     entry 永远 pending。
  */
-const EXPECTED_INJECT = ['tools'];
+// systemPrompt 是卡片提示词注入的落点（见 src/host/index.js 的注释）。
+// 它必须出现在这里而不是走功能内部的 ctx.inject —— 那样注册的段落在子作用域层，
+// 全局 assemble 看不到。
+const EXPECTED_INJECT = ['tools', 'systemPrompt'];
 
 /** 期望注册出来的 Agent 工具名。改名会打断已有会话里的工具调用。 */
 const EXPECTED_TOOLS = ['usage_query', 'plugin_update', 'dingtalk_read', 'dingtalk_find', 'effort_control', 'dsbot_sync'];
@@ -277,11 +280,16 @@ function findCordis() {
  */
 function findServiceProvider(service) {
   const needle = new RegExp(`super\\(ctx,\\s*['"\`]${service}['"\`]\\)|provide\\(\\s*['"\`]${service}['"\`]`);
-  // 服务名一般由名字相近的包提供（tools → dsh-tools），先按名字筛一遍，
-  // 省得把本机装过的每个包都读一遍。
+  // 服务名一般由名字相近的包提供，先按名字筛一遍，省得把本机装过的每个包都读一遍。
+  // 服务名与包名的对应关系：驼峰拆词后取首词。
+  //   tools        → dsh-tools          (tool)
+  //   systemPrompt → dsh-system-prompt  (system)
+  // 早先这里写死成 'tool'，于是 systemPrompt 永远找不到提供方 —— 那是假警报
+  // （它由 @deepseek-ai/dsh-system-prompt 提供，dsh-genui 与 ds-bot 都在用）。
+  const stem = service.replace(/([a-z0-9])([A-Z])/g, '$1 $2').split(/[\s_-]+/)[0].toLowerCase();
   for (const dir of candidatePackageDirs(null)) {
     const name = dir.split(/[\\/]/).pop();
-    if (!name.includes('tool')) continue;
+    if (!name.toLowerCase().includes(stem)) continue;
     const libDir = join(dir, 'lib');
     if (!existsSync(libDir)) continue;
     for (const file of readdirSync(libDir)) {
@@ -447,6 +455,18 @@ if (mod !== null) {
   const ctx = new Context();
   const registeredTools = [];
   const toolDisposers = [];
+
+  // 提供一个假的 systemPrompt 服务：只记下注册了哪些段落。
+  // 形状照抄 @deepseek-ai/dsh-system-prompt 的 section()：接收描述、返回 disposer。
+  const promptSections = [];
+  ctx.provide('systemPrompt', {
+    section(section) {
+      promptSections.push(section);
+      return () => {};
+    },
+    getSectionOrder: () => 0,
+    getContextOrder: () => 0,
+  });
 
   // 提供一个假的 tools 服务：只记录注册了什么。
   ctx.provide('tools', {

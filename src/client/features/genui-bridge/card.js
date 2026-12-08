@@ -26,6 +26,19 @@ const RUNTIME_URL = '/dsh-genui/runtime.js';
 /** 载入中的 promise（并发调用共享一次请求）。 */
 let loading = null;
 
+/** 让外层气泡让出表面的类名（样式见 styles.js）。 */
+const FLAT = 'dgb-flat';
+
+/**
+ * 每个被让出表面的气泡上挂着几张卡。
+ *
+ * 一个气泡里可能不止一张卡（一段正文里切出多张），摘类必须等最后一张卸载 ——
+ * 否则先卸的那张会把还挂着的卡的表面还原回去。
+ *
+ * @type {WeakMap<Element, number>}
+ */
+const flatHeld = new WeakMap();
+
 /**
  * 元素是否已定义。
  *
@@ -104,6 +117,26 @@ export function GenuiCard(props) {
     el.isJsonComplete = complete;
     el.customActions = undefined;
   }, [status, content, generating, complete, usable]);
+
+  // 卡片被 ds-bot 的气泡包着时，把气泡的表面让出来（只在**装着卡片的**那个气泡上
+  // 加类，普通消息的气泡不受影响 —— 见 styles.js 的说明）。
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (el === null || typeof el.closest !== 'function') return undefined;
+    const bubble = el.closest('.bt-bubble');
+    if (bubble === null) return undefined;
+    flatHeld.set(bubble, (flatHeld.get(bubble) ?? 0) + 1);
+    bubble.classList.add(FLAT);
+    return () => {
+      const left = (flatHeld.get(bubble) ?? 1) - 1;
+      if (left > 0) {
+        flatHeld.set(bubble, left);
+        return;
+      }
+      flatHeld.delete(bubble);
+      bubble.classList.remove(FLAT);
+    };
+  }, [status, usable]);
 
   if (!usable) {
     return h('div', { className: 'dgb-card-fallback', 'data-dsh-genui-card-skipped': '' },

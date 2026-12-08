@@ -34,26 +34,20 @@ const CSS = [
   '.dgb-card-fallback{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:10px;border:1px dashed var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);font-size:12px;}',
   '.dgb-card-fallback-text{color:var(--dsw-alias-label-secondary);}',
   '.dgb-card-code{margin:0;max-height:240px;overflow:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere;}',
-  // 卡片必须「让位」给外层气泡。
+  // 卡片外面那层气泡「让位」。
   //
   // 实测 DOM 结构（DevTools）：
   //     .bt-msg > .bt-msg-line > .bt-bubble > dsh-genui-card.dgb-card
-  // 也就是说 ds-bot **已经**把我们的内容包进了它自己的气泡里 ——
-  // 底色、12px 圆角、7px 12px 内边距都由 `.bt-bubble` 提供。
+  // 走 markdown 桥接时，ds-bot 已经把卡片包进了它自己的气泡：底色、12px 圆角、
+  // 7px 12px 内边距都由 `.bt-bubble` 提供。卡片自己也要画一套，就叠成双层。
   //
-  // 早先我在子元素上又铺了一套（底色 + 圆角 + 内边距），于是双层叠加：
-  // 白底套白底、内边距 7px 套 7px、圆角套圆角 —— 就是看到的「丑陋背景」。
-  //
-  // 所以这里把 genui 自己的气泡外壳参数全部归零，只让外层 `.bt-bubble` 画：
-  //   --tr-bubble-content-bg / -border-radius / -padding / -border / -box-shadow
-  // 文字颜色与字号仍对齐气泡，保证排版一致。
-  // ds-bot 会把我们的内容包进 `.bt-bubble`（DevTools：.bt-bubble > slot > 我们的容器）。
-  // 那个气泡自带 background 与 padding:7px 12px —— 对「一句话气泡」合适，对卡片就是
-  // 多出来一圈底和内缩。这里只在**气泡里装着卡片**时把它让掉，普通消息不受影响。
-  // 直接落 .bt-bubble（`:has()` 那版实测没匹配上 —— 内容经 <slot> 投影进来，
-  // 选择器套不进去）。按用户要求：气泡这一侧不再画底、不再留内边距，
-  // 让卡片自己成为唯一的表面。ds-bot 的规则在样式表里，我们这条带 important，压得住。
-  '.bt-bubble{background:transparent!important;padding:0!important;border:0!important;box-shadow:none!important;}',
+  // 所以气泡里**装着卡片**时让外层气泡把表面让掉，只由卡片自己画。
+  // 关键约束：`.bt-bubble` 是 ds-bot **所有**消息共用的类（client.js 里每条
+  // assistant 消息都是 .bt-msg > .bt-msg-line > .bt-bubble），所以这条规则必须
+  // 挂在一个只由卡片自己加上的类 `.dgb-flat` 上（由 card.js 在挂载时加到最近的
+  // 气泡、卸载时摘掉）。直接写裸 `.bt-bubble` 会连普通消息的底色与内边距一起
+  // 清零 —— 整个内容区都会跟着变样。
+  '.bt-bubble.dgb-flat{background:transparent!important;padding:0!important;border:0!important;box-shadow:none!important;}',
   '[data-dsh-genui-bridge="cards"]{display:flex;flex-direction:column;gap:8px;background:transparent;}',
   '[data-dsh-genui-bridge="cards"] dsh-genui-card{display:block;margin:0;background:transparent;'
     + '--tr-bubble-content-bg:transparent;'

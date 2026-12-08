@@ -3893,7 +3893,7 @@ var dshUsageAggregator = (function(exports) {
 	* @see src/client/index.js —— 聚合入口用同一套 define，聚合页自己也会显示构建时间。
 	*/
 	var BUILD_AT$1 = (function() {
-		return "2026-12-08 18:29:37";
+		return "2026-12-09 01:06:28";
 	})();
 	/**
 	* 根面板：接口列表 + 详情 + 接入。
@@ -11249,6 +11249,17 @@ var dshUsageAggregator = (function(exports) {
 	var RUNTIME_URL = "/dsh-genui/runtime.js";
 	/** 载入中的 promise（并发调用共享一次请求）。 */
 	var loading = null;
+	/** 让外层气泡让出表面的类名（样式见 styles.js）。 */
+	var FLAT = "dgb-flat";
+	/**
+	* 每个被让出表面的气泡上挂着几张卡。
+	*
+	* 一个气泡里可能不止一张卡（一段正文里切出多张），摘类必须等最后一张卸载 ——
+	* 否则先卸的那张会把还挂着的卡的表面还原回去。
+	*
+	* @type {WeakMap<Element, number>}
+	*/
+	var flatHeld = /* @__PURE__ */ new WeakMap();
 	/**
 	* 元素是否已定义。
 	*
@@ -11326,6 +11337,23 @@ var dshUsageAggregator = (function(exports) {
 			complete,
 			usable
 		]);
+		React.useLayoutEffect(() => {
+			const el = ref.current;
+			if (el === null || typeof el.closest !== "function") return void 0;
+			const bubble = el.closest(".bt-bubble");
+			if (bubble === null) return void 0;
+			flatHeld.set(bubble, (flatHeld.get(bubble) ?? 0) + 1);
+			bubble.classList.add(FLAT);
+			return () => {
+				const left = (flatHeld.get(bubble) ?? 1) - 1;
+				if (left > 0) {
+					flatHeld.set(bubble, left);
+					return;
+				}
+				flatHeld.delete(bubble);
+				bubble.classList.remove(FLAT);
+			};
+		}, [status, usable]);
 		if (!usable) return h("div", {
 			className: "dgb-card-fallback",
 			"data-dsh-genui-card-skipped": ""
@@ -11374,7 +11402,7 @@ var dshUsageAggregator = (function(exports) {
 		".dgb-card-fallback{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:10px;border:1px dashed var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);font-size:12px;}",
 		".dgb-card-fallback-text{color:var(--dsw-alias-label-secondary);}",
 		".dgb-card-code{margin:0;max-height:240px;overflow:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere;}",
-		".bt-bubble{background:transparent!important;padding:0!important;border:0!important;box-shadow:none!important;}",
+		".bt-bubble.dgb-flat{background:transparent!important;padding:0!important;border:0!important;box-shadow:none!important;}",
 		"[data-dsh-genui-bridge=\"cards\"]{display:flex;flex-direction:column;gap:8px;background:transparent;}",
 		"[data-dsh-genui-bridge=\"cards\"] dsh-genui-card{display:block;margin:0;background:transparent;--tr-bubble-content-bg:transparent;--tr-container-bg-default:transparent;--tr-bubble-content-border:0;--tr-bubble-content-border-radius:0;--tr-bubble-content-box-shadow:none;--tr-bubble-content-padding:0;--tr-bubble-content-items-gap:10px;--tr-bubble-text-color:var(--bt-ink, var(--dsw-alias-label-primary));--tr-bubble-text-font-size:var(--bt-content-fs, 14px);--tr-bubble-text-line-height:var(--bt-line-height, calc(var(--bt-content-fs, 14px) + 10px));--tr-bubble-max-width:100%;--tr-bubble-gap:8px;--tr-bubble-list-gap:8px;}",
 		".dgb-plain-fallback{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;}",
@@ -11399,7 +11427,20 @@ var dshUsageAggregator = (function(exports) {
 	/** 各家的优先级。 */
 	var GENUI_PRIORITY = -1;
 	var DSBOT_PRIORITY = -100;
-	var OFFICIAL_PRIORITY = 0;
+	/**
+	* 一条注册「本来会赢」的排序值。
+	*
+	* 官方那条 assistant-step 注册**没写 priority**（client-ui-chat 的 register 里就没这个
+	* 字段），所以在 entries 里 options.priority 是 undefined —— 不能拿 0 去等它，
+	* 那永远匹配不上（踩过：agent 模式整行落到贴原文的兜底，markdown 全变成字面量）。
+	*
+	* @param {object} entry 条目。
+	* @returns {number} 排序值，越小越优先。
+	*/
+	function rankOf(entry) {
+		const priority = entry?.options?.priority;
+		return typeof priority === "number" ? priority : 0;
+	}
 	/** 状态：面板读它。 */
 	var state$1 = {
 		status: "idle",
@@ -11459,6 +11500,39 @@ var dshUsageAggregator = (function(exports) {
 			return entry;
 		}
 		return null;
+	}
+	/**
+	* 我们不注册时这条槽位本来会渲染谁。
+	*
+	* 只排除我们自己的注册，其余按优先级取最小（官方那条没有 priority，按 0 算）。
+	* 这是「不接管就完全保持原样」的保证 —— 没有卡片时原样交给它，一个字都不改。
+	*
+	* @param {Array<object>} entries 条目。
+	* @returns {object|null} 条目或 null。
+	*/
+	function pickWinner(entries) {
+		let best = null;
+		for (const entry of entries) {
+			if (entry === null || entry === void 0) continue;
+			const options = entry.options;
+			if (options === void 0 || options.key !== "assistant-step") continue;
+			if (options.priority === -200) continue;
+			if (entry.component === void 0 || entry.component === null) continue;
+			if (best === null || rankOf(entry) < rankOf(best)) best = entry;
+		}
+		return best;
+	}
+	/**
+	* 一条注册的可读名字（面板与日志用）。
+	*
+	* @param {object} entry 条目。
+	* @returns {string} 名字。
+	*/
+	function describe(entry) {
+		const priority = entry?.options?.priority;
+		if (priority === DSBOT_PRIORITY) return "ds-bot";
+		if (priority === GENUI_PRIORITY) return "genui";
+		return typeof priority === "number" ? `priority ${priority}` : "官方";
 	}
 	/**
 	* 我们那条是否还在槽里。
@@ -11550,21 +11624,21 @@ var dshUsageAggregator = (function(exports) {
 		return function AssistantStepDelegate(props) {
 			const entries = entriesOf(ctx);
 			const genui = pick(entries, GENUI_PRIORITY);
-			const dsbot = pick(entries, DSBOT_PRIORITY) ?? pick(entries, OFFICIAL_PRIORITY);
+			const winner = pickWinner(entries);
 			const node = props === null || props === void 0 ? void 0 : props.node;
 			const wantsCards = nodeHasCards(node);
-			const target = wantsCards ? genui ?? dsbot : dsbot ?? genui;
+			const target = wantsCards ? genui ?? winner : winner;
 			React.useEffect(() => {
 				if (wantsCards) console.info("[dsh-usage-aggregator/genui-bridge] rendered card row → " + (genui !== null ? "genui" : dsbot !== null ? "ds-bot" : "fallback"));
 				state$1.hasGenui = genui !== null;
 				state$1.hasDsbot = pick(entries, DSBOT_PRIORITY) !== null;
 				if (wantsCards) state$1.withCards += 1;
 				if (wantsCards && genui !== null) state$1.delegatedToGenui += 1;
-				state$1.lastDecision = wantsCards ? genui === null ? "cards→(无 genui)" : "cards→genui" : dsbot === null ? "text→(无 ds-bot)" : "text→ds-bot";
+				state$1.lastDecision = wantsCards ? genui === null ? "cards→(无 genui，退回原渲染器)" : "cards→genui" : winner === null ? "text→(无接手方)" : `text→${describe(winner)}`;
 			}, [
 				wantsCards,
 				genui,
-				dsbot,
+				winner,
 				entries
 			]);
 			if (wantsCards && target !== null) {
@@ -12240,7 +12314,7 @@ var dshUsageAggregator = (function(exports) {
 	* 由 vite 的 define 注入。页面上显示它，是为了回答「我改了代码，怎么没生效」——
 	* 看到旧时间戳就知道进程里的还是旧产物。
 	*/
-	var BUILD_AT = "2026-12-08 18:29:37";
+	var BUILD_AT = "2026-12-09 01:06:28";
 	/**
 	* 声明要等的服务。
 	*

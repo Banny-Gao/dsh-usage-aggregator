@@ -34,7 +34,21 @@ export const OUR_PRIORITY = -200;
 /** 各家的优先级。 */
 const GENUI_PRIORITY = -1;
 const DSBOT_PRIORITY = -100;
-const OFFICIAL_PRIORITY = 0;
+
+/**
+ * 一条注册「本来会赢」的排序值。
+ *
+ * 官方那条 assistant-step 注册**没写 priority**（client-ui-chat 的 register 里就没这个
+ * 字段），所以在 entries 里 options.priority 是 undefined —— 不能拿 0 去等它，
+ * 那永远匹配不上（踩过：agent 模式整行落到贴原文的兜底，markdown 全变成字面量）。
+ *
+ * @param {object} entry 条目。
+ * @returns {number} 排序值，越小越优先。
+ */
+function rankOf(entry) {
+  const priority = entry?.options?.priority;
+  return typeof priority === 'number' ? priority : 0;
+}
 
 /** 状态：面板读它。 */
 let state = {
@@ -103,6 +117,41 @@ function pick(entries, priority) {
     return entry;
   }
   return null;
+}
+
+/**
+ * 我们不注册时这条槽位本来会渲染谁。
+ *
+ * 只排除我们自己的注册，其余按优先级取最小（官方那条没有 priority，按 0 算）。
+ * 这是「不接管就完全保持原样」的保证 —— 没有卡片时原样交给它，一个字都不改。
+ *
+ * @param {Array<object>} entries 条目。
+ * @returns {object|null} 条目或 null。
+ */
+function pickWinner(entries) {
+  let best = null;
+  for (const entry of entries) {
+    if (entry === null || entry === undefined) continue;
+    const options = entry.options;
+    if (options === undefined || options.key !== 'assistant-step') continue;
+    if (options.priority === OUR_PRIORITY) continue;
+    if (entry.component === undefined || entry.component === null) continue;
+    if (best === null || rankOf(entry) < rankOf(best)) best = entry;
+  }
+  return best;
+}
+
+/**
+ * 一条注册的可读名字（面板与日志用）。
+ *
+ * @param {object} entry 条目。
+ * @returns {string} 名字。
+ */
+function describe(entry) {
+  const priority = entry?.options?.priority;
+  if (priority === DSBOT_PRIORITY) return 'ds-bot';
+  if (priority === GENUI_PRIORITY) return 'genui';
+  return typeof priority === 'number' ? `priority ${priority}` : '官方';
 }
 
 /**
@@ -189,10 +238,12 @@ function createDelegateComponent(ctx) {
   return function AssistantStepDelegate(props) {
     const entries = entriesOf(ctx);
     const genui = pick(entries, GENUI_PRIORITY);
-    const dsbot = pick(entries, DSBOT_PRIORITY) ?? pick(entries, OFFICIAL_PRIORITY);
+    // 没有我们时这条槽位本来会渲染谁：ds-bot（-100）、genui（-1）或官方（无 priority）。
+    const winner = pickWinner(entries);
     const node = props === null || props === undefined ? undefined : props.node;
     const wantsCards = nodeHasCards(node);
-    const target = wantsCards ? (genui ?? dsbot) : (dsbot ?? genui);
+    // 有卡片才换成 genui 渲染正文；没有卡片就用**本来会赢的那个**，样子分毫不动。
+    const target = wantsCards ? (genui ?? winner) : winner;
 
     React.useEffect(() => {
       if (wantsCards) {
@@ -203,9 +254,9 @@ function createDelegateComponent(ctx) {
       if (wantsCards) state.withCards += 1;
       if (wantsCards && genui !== null) state.delegatedToGenui += 1;
       state.lastDecision = wantsCards
-        ? (genui === null ? 'cards→(无 genui)' : 'cards→genui')
-        : (dsbot === null ? 'text→(无 ds-bot)' : 'text→ds-bot');
-    }, [wantsCards, genui, dsbot, entries]);
+        ? (genui === null ? 'cards→(无 genui，退回原渲染器)' : 'cards→genui')
+        : (winner === null ? 'text→(无接手方)' : `text→${describe(winner)}`);
+    }, [wantsCards, genui, winner, entries]);
 
     // 含卡片：正文交 genui（它擅长 markdown/标签/图片），卡片由我们自己挂。
     if (wantsCards && target !== null) {
@@ -234,7 +285,8 @@ function createDelegateComponent(ctx) {
 
     if (target !== null) return h(target.component, props);
 
-    // 对端都还没注册的极少数情况：宁可贴原文，也不要留一行空白。
+    // 兜底：槽位里一条都取不到（正常情况下不会走到 —— 官方那条总在）。
+    // 宁可贴原文，也不要留一行空白。
     const blocks = props === null || props === undefined ? undefined : props.node?.data?.blocks;
     const text = Array.isArray(blocks)
       ? blocks.filter((block) => block !== null && block !== undefined && block.kind === 'text' && typeof block.text === 'string')

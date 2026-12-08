@@ -153,7 +153,12 @@ function kinds(text) {
   const delegate = readFileSync(join(SRC, 'delegate.js'), 'utf8');
   check('以比 ds-bot 更低的优先级注册（−200）', delegate.includes('OUR_PRIORITY = -200'));
   check('从 slots.entries 里找对端组件（不 import 别人的包）', delegate.includes('ctx.slots.entries'));
-  check('含卡片才交给 genui，否则交给 ds-bot', delegate.includes('wantsCards ? (genui ?? dsbot) : (dsbot ?? genui)'));
+  // 无卡片时不许自己画，也不许降级成纯文本：必须原样交回**本来会赢的那个**渲染器。
+  // （旧断言写死了「交给 ds-bot」，而官方那条注册没有 priority，pick(0) 永远取不到，
+  //   agent 模式于是整行落到 <pre> 兜底 —— 自检绿、线上红，就是这么漏的。）
+  check('含卡片才换成 genui，否则交回本来会赢的渲染器', delegate.includes('wantsCards ? (genui ?? winner) : winner'));
+  check('赢家由 pickWinner 算出（排除自己，官方按 0 排）', delegate.includes('function pickWinner(') && delegate.includes('if (options.priority === OUR_PRIORITY) continue;'));
+  check('不再按写死的 priority 0 找官方注册', !delegate.includes('pick(entries, 0)'));
   check('找不到对端时贴原文兜底，且不抛错', delegate.includes('dgb-plain-fallback'));
   check('缺 entries() 时不接管', delegate.includes("typeof ctx.slots.entries !== 'function'"));
   check('有守卫：注册被摘掉会补回来', delegate.includes('stillRegistered(ctx)') && delegate.includes('ensureRegistered(ctx)'));

@@ -4,16 +4,18 @@
  *
  * 「DS Bot 同步」的纯函数自检：不碰网络、不碰用户真实的 $DSH_HOME。
  *
- * 这里守的是四条最容易悄悄坏掉、且坏了以后**看起来正常**的规则：
+ * 这里守的是五条最容易悄悄坏掉、且坏了以后**看起来正常**的规则：
  *   · 脱敏：state.json 里的 IM token 必须被清空，用量计数（tokens）必须留着；
  *   · 扫凭证：历史正文里的 Key 形状必须被认出来（认不出就等于把 Key 推上去了）；
  *   · 路径映射：最长前缀 + 未命中保留原路径（映射错位会把会话塞进不存在的目录）；
- *   · 会话 cwd：解压 → 改首行 cwd → 重压，必须能原样读回（跨系统还原的唯一手段）。
+ *   · 会话 cwd：解压 → 改首行 cwd → 重压，必须能原样读回（跨系统还原的唯一手段）；
+ *   · 还原的幂等：同一个会话 id 在 sessions/ 下只能留一份，多一份 Host 就报 duplicate。
  *
  * 用法：node scripts/sync-check.mjs
  */
 
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { zstdCompressSync } from 'node:zlib';
@@ -46,9 +48,13 @@ const { redactStateText } = await load('redact.js');
 const { scanText } = await load('scan.js');
 const { isExcluded, isRestorable, includesFor } = await load('manifest.js');
 const { mapPath, normalize, expandHome } = await load('paths.js');
-const { readSessionCwd, patchSessionCwd, projectSlug } = await load('session-file.js');
+const { readSessionCwd, patchSessionCwd, projectSlug, decodeAllFrames, readSessionLog, compareSessionLogs } = await load('session-file.js');
 const { normalizeSettings, DEFAULT_SETTINGS } = await load('settings.js');
 const { derivePathMap, mergePathMap } = await load('analyze.js');
+const { restoreSnapshot } = await load('restore.js');
+const { createSyncTool } = await load('tool.js');
+const { extractTeam, digest, mergeTeam, applyTeamToState } = await load('team.js');
+const { applyPendingTeam, mergeTeamFromRepo } = await load('team-runtime.js');
 
 /* ── 脱敏 ── */
 {
@@ -119,6 +125,18 @@ const { derivePathMap, mergePathMap } = await load('analyze.js');
   const all = includesFor({ sessions: true, ledger: true, memory: true, attachments: true, promptLibrary: true, profileConfig: true }, 'web');
   check('全开时含 profiles 的具体文件', all.includes('profiles/web/cordis.patch.yml'), all.join(','));
   check('全开时含 state.json', all.includes('bot/state.json'));
+  check('learning 是运行时状态，不进导出清单', !all.includes('bot/learning'), all.join(','));
+  check('learning 也不在可还原清单', !isRestorable('bot/learning/state.json'));
+  check('bot/im 是运行时游标，不进导出清单', !all.includes('bot/im'), all.join(','));
+
+  const historyOnly = includesFor({ sessions: true, ledger: true, memory: true, attachments: true, promptLibrary: true, profileConfig: true }, 'web', { restorableOnly: true });
+  check('一键同步的清单不含 state.json', !historyOnly.includes('bot/state.json'), historyOnly.join(','));
+  check('一键同步的清单不含 workspace.json', !historyOnly.includes('storages/workspace.json'), historyOnly.join(','));
+  check('一键同步的清单不含插件清单', !historyOnly.some((item) => item.startsWith('profiles/')), historyOnly.join(','));
+  check('一键同步仍带全部历史类别',
+    ['sessions', 'bot/ledger', 'bot/memory', 'bot/segment-notes', 'attachments', 'prompt-library'].every((item) => historyOnly.includes(item)),
+    historyOnly.join(','));
+
   const minimal = includesFor({ sessions: false, ledger: false, memory: false, attachments: false, promptLibrary: false, profileConfig: false }, 'web');
   check('全关时只剩 state.json 与 workspace.json',
     minimal.length === 2 && minimal.includes('bot/state.json') && minimal.includes('storages/workspace.json'),
@@ -139,7 +157,8 @@ const { derivePathMap, mergePathMap } = await load('analyze.js');
   check('未命中被记下来', unmatched.has('/opt/other'));
   check('前缀边界按整段算', mapPath('/Users/gaozhipeng/DesktopX', rules, 'linux') === '/Users/gaozhipeng/DesktopX');
   check('normalize 统一斜杠', normalize('C:\\Users\\bob\\') === 'C:/Users/bob');
-  check('expandHome 展开 ~', expandHome('~/x', '/home/u') === '/home/u/x');
+  // 期望值用 join 造：实现内部就是 join，写死 '/home/u/x' 在 Windows 上必红。
+  check('expandHome 展开 ~', expandHome('~/x', '/home/u') === join('/home/u', 'x'));
 }
 
 /* ── 会话 cwd ── */
@@ -160,32 +179,100 @@ const { derivePathMap, mergePathMap } = await load('analyze.js');
   check('非 session 首行返回 null', readSessionCwd(Buffer.from('{"type":"message"}', 'utf8'), 'x.jsonl') === null);
   check('坏内容返回 null', readSessionCwd(Buffer.from('not json', 'utf8'), 'x.jsonl') === null);
 
+  // 多帧 zstd：DSH 每追加一批就压一帧。只解第一帧会把后面的内容全丢掉（真机上踩过：
+  // 还原出来的会话只剩一行头，历史全空）。
+  const frameA = zstdCompressSync(Buffer.from(head + '\n', 'utf8'));
+  const frameB = zstdCompressSync(Buffer.from('{"type":"message","seq":1}\n', 'utf8'));
+  const frameC = zstdCompressSync(Buffer.from('{"type":"message","seq":2}\n', 'utf8'));
+  const multi = Buffer.concat([frameA, frameB, frameC]);
+  const decoded = decodeAllFrames(multi).toString('utf8');
+  check('多帧文件能逐帧解出全文', decoded.split('\n').filter((line) => line !== '').length === 3, decoded.length);
+  check('多帧文件首行仍是会话头', JSON.parse(decoded.split('\n')[0]).type === 'session');
+  check('多帧文件读得出 cwd', readSessionCwd(multi, 'session.v4.jsonl.zstd') === '/Users/gaozhipeng/Desktop/work');
+
+  const repatched = patchSessionCwd(multi, 'session.v4.jsonl.zstd', 'C:\\work');
+  check('多帧改写只换首行', repatched !== null);
+  const redecoded = decodeAllFrames(repatched).toString('utf8');
+  check('多帧改写后 cwd 已换', readSessionCwd(repatched, 'session.v4.jsonl.zstd') === 'C:\\work');
+  check('多帧改写不丢后面的帧',
+    redecoded.split('\n').filter((line) => line !== '').length === 3
+      && redecoded.includes('"seq":1') && redecoded.includes('"seq":2'));
+
   check('mac 路径的项目目录名', projectSlug('/Users/gaozhipeng/Desktop/Yu') === '--Users-gaozhipeng-Desktop-Yu--');
   check('Windows 路径的项目目录名', projectSlug('C:\\Users\\bob\\Desktop\\Yu') === '--C-Users-bob-Desktop-Yu--');
   check('空路径兜底 root', projectSlug('') === '--root--');
 }
 
+/* ── 会话日志比较：谁新、谁坏、谁分叉 ── */
+{
+  const header = (cwd) => JSON.stringify({ type: 'session', version: 4, id: 'session-cmp', cwd: cwd });
+  const event = (seq, text) => JSON.stringify({ type: 'message', seq: seq, text: text });
+  const log = (...events) => zstdCompressSync(Buffer.from(`${header('/x')}\n${events.join('\n')}\n`, 'utf8'));
+
+  const two = log(event(0, 'a'), event(1, 'b'));
+  const one = log(event(0, 'a'));
+  const other = log(event(0, 'a'), event(1, 'c'));
+  const tailDifferent = log(event(0, 'z'), event(1, 'b'));
+
+  const parsed = readSessionLog(two, 'session.v4.jsonl.zstd');
+  check('读得出最后 seq', parsed.lastSeq === 1 && parsed.events.length === 2, JSON.stringify(parsed));
+  check('完整日志不判损坏', parsed.damaged === false && parsed.tailPartial === false);
+
+  check('同一份日志判 same', compareSessionLogs(two, 'x.zstd', two, 'x.zstd').kind === 'same');
+  check('本机更长判 local-newer', compareSessionLogs(two, 'x.zstd', one, 'x.zstd').kind === 'local-newer');
+  check('仓库更长判 remote-newer', compareSessionLogs(one, 'x.zstd', two, 'x.zstd').kind === 'remote-newer');
+  check('同 seq 不同内容判 diverged', compareSessionLogs(two, 'x.zstd', other, 'x.zstd').kind === 'diverged');
+  check('同长但第一事件不同判 diverged', compareSessionLogs(two, 'x.zstd', tailDifferent, 'x.zstd').kind === 'diverged');
+
+  // 头里的 cwd 可以不同：同一份历史在两台机器上落在不同项目目录。
+  const sameOtherCwd = zstdCompressSync(Buffer.from(`${header('/y')}\n${event(0, 'a')}\n${event(1, 'b')}\n`, 'utf8'));
+  check('cwd 不同但事件相同仍判 same', compareSessionLogs(two, 'x.zstd', sameOtherCwd, 'x.zstd').kind === 'same');
+
+  // 断层：完整帧之间少了一个 seq。这是真机上被覆盖后留下的形状。
+  const gap = log(event(0, 'a'), event(2, 'b'));
+  const gapParsed = readSessionLog(gap, 'session.v4.jsonl.zstd');
+  check('seq 断层判损坏', gapParsed.damaged === true && gapParsed.reason === 'gap', gapParsed.reason);
+  check('损坏的本机日志判 local-damaged', compareSessionLogs(gap, 'x.zstd', two, 'x.zstd').kind === 'local-damaged');
+
+  // 只有一行头（多帧 bug 的产物）：没有事件，不能当作一份完整会话。
+  const headerOnly = zstdCompressSync(Buffer.from(`${header('/x')}\n`, 'utf8'));
+  check('只有一行头判损坏', readSessionLog(headerOnly, 'session.v4.jsonl.zstd').damaged === true);
+
+  // Host 正在追加：最后一帧只写了一半。前面的完整帧照读，但不能拿它做覆盖判断。
+  const frameA = zstdCompressSync(Buffer.from(`${header('/x')}\n${event(0, 'a')}\n`, 'utf8'));
+  const frameB = zstdCompressSync(Buffer.from(`${event(1, 'b')}\n`, 'utf8'));
+  const full = Buffer.concat([frameA, frameB]);
+  const partial = full.subarray(0, full.length - 2);
+  const busy = readSessionLog(partial, 'session.v4.jsonl.zstd');
+  check('半个尾帧不算损坏', busy.damaged === false && busy.tailPartial === true, JSON.stringify(busy));
+  check('半个尾帧只读完整帧', busy.lastSeq === 0 && busy.events.length === 1, JSON.stringify(busy.events));
+  check('正在追加的日志判 local-busy', compareSessionLogs(partial, 'x.zstd', full, 'x.zstd').kind === 'local-busy');
+}
+
 /* ── 路径映射推导（不手填，从会话头算） ── */
 {
-  const existsSet = new Set(['/Users/me/Desktop/work', '/Users/me/Desktop/Yu', '/Users/me/work']);
+  // 路径一律用 join 拼：derivePathMap 内部也走 join，写死 '/' 字面量在 Windows 上会红。
+  const localHome = join('/Users/me');
+  const localWork = join(localHome, 'Desktop/work');
+  const existsSet = new Set([localWork, join(localHome, 'Desktop/Yu'), join(localHome, 'work')]);
   const exists = (p) => existsSet.has(p);
   const result = derivePathMap({
     sources: [
       'C:/Users/bob/Desktop/work',
       'C:/Users/bob/Desktop/Yu',
       'C:/Users/bob/Desktop/newproj',
-      '/Users/me/Desktop/work',
+      localWork,
       '/opt/nowhere/thing',
       '/mnt/data/work',
     ],
-    localHome: '/Users/me',
+    localHome: localHome,
     exists: exists,
   });
   const byFrom = new Map(result.rules.map((rule) => [rule.from, rule]));
   check('Windows 用户根被映射到家目录', byFrom.has('C:/Users/bob'), result.rules.map((r) => r.from).join(','));
   check('同一条规则合并多个会话', byFrom.get('C:/Users/bob')?.affected.length === 3, byFrom.get('C:/Users/bob')?.affected.length);
   check('目标存在时置信度升级', byFrom.get('C:/Users/bob')?.confidence === 'exists');
-  check('本机已存在的路径不产生规则', result.local.includes('/Users/me/Desktop/work'));
+  check('本机已存在的路径不产生规则', result.local.includes(localWork));
   check('推不出的路径进 unmatched', result.unmatched.includes('/opt/nowhere/thing'));
   check('后缀能对上时退而用后缀规则', byFrom.get('/mnt/data') !== undefined, result.rules.map((r) => r.from).join(','));
 
@@ -220,6 +307,306 @@ const { derivePathMap, mergePathMap } = await load('analyze.js');
   const server = readFileSync(join(SYNC, 'server.js'), 'utf8');
   check('Host 侧 routePrefix 是 sync', /routePrefix = 'sync'/.test(readFileSync(join(SYNC, 'index.js'), 'utf8')));
   check('Host 路由挂了六个入口', ['/status', '/settings', '/settings/save', '/run', '/paths/analyze', '/paths/apply'].every((path) => server.includes(path)));
+}
+
+/* ── 团队定义的三方合并 ── */
+{
+  const state = {
+    bots: {
+      'session-a': { id: 'session-a', name: '甲', instructions: 'A0', segments: 7, failures: 2 },
+      'session-b': { id: 'session-b', name: '乙', instructions: 'B0' },
+    },
+    rooms: {
+      'session-r': { id: 'session-r', name: '群一', members: ['session-a'], log: [{ seq: 1 }], seq: 9, seen: { a: 1 } },
+    },
+    sections: [{ id: 'sec-1', name: '一组' }],
+  };
+  const mine = extractTeam(state);
+  check('只搬 Bot 的定义字段', mine.bots['session-a'].segments === undefined && mine.bots['session-a'].name === '甲');
+  check('只搬群的定义字段', mine.rooms['session-r'].log === undefined && mine.rooms['session-r'].seq === undefined);
+  check('摘要与键序无关', digest({ a: 1, b: 2 }) === digest({ b: 2, a: 1 }));
+  check('内容不同摘要就不同', digest({ a: 1 }) !== digest({ a: 2 }));
+
+  const base = mine;
+  const renamed = { bots: { ...mine.bots, 'session-c': { id: 'session-c', name: '丙' } }, rooms: mine.rooms, sections: mine.sections };
+  const added = mergeTeam({ base, mine, theirs: renamed, mode: 'apply' });
+  check('远端新增的 Bot 被收下', added.team.bots['session-c']?.name === '丙' && added.stats.added === 1);
+
+  const localOnly = mergeTeam({ base, mine: renamed, theirs: mine, mode: 'apply' });
+  check('本机独有的 Bot 保留', localOnly.team.bots['session-c']?.name === '丙' && localOnly.stats.keptLocal === 1);
+
+  const mineEdited = { bots: { ...mine.bots, 'session-a': { ...mine.bots['session-a'], instructions: 'A1' } }, rooms: mine.rooms, sections: mine.sections };
+  const localEdit = mergeTeam({ base, mine: mineEdited, theirs: mine, mode: 'apply' });
+  check('只有本机改过，保留本机', localEdit.team.bots['session-a'].instructions === 'A1');
+
+  const theirsEdited = { bots: { ...mine.bots, 'session-b': { ...mine.bots['session-b'], instructions: 'B1' } }, rooms: mine.rooms, sections: mine.sections };
+  const remoteEdit = mergeTeam({ base, mine, theirs: theirsEdited, mode: 'apply' });
+  check('只有远端改过，取远端', remoteEdit.team.bots['session-b'].instructions === 'B1' && remoteEdit.stats.updated === 1);
+
+  const bothEdited = mergeTeam({
+    base,
+    mine: mineEdited,
+    theirs: { bots: { ...mine.bots, 'session-a': { ...mine.bots['session-a'], instructions: 'A2' } }, rooms: mine.rooms, sections: mine.sections },
+    mode: 'apply',
+  });
+  check('两边都改过：冲突保留本机并报出', bothEdited.team.bots['session-a'].instructions === 'A1' && bothEdited.stats.conflicts.length === 1);
+
+  const deletedMine = { bots: { 'session-b': mine.bots['session-b'] }, rooms: mine.rooms, sections: mine.sections };
+  const keptDeleted = mergeTeam({ base, mine: deletedMine, theirs: mine, mode: 'apply' });
+  check('本机删过的不会被同步回来', keptDeleted.team.bots['session-a'] === undefined && keptDeleted.stats.skippedDeleted === 1);
+  const exportedDeleted = mergeTeam({ base, mine: deletedMine, theirs: mine, mode: 'export' });
+  check('导出时删除不回写仓库', exportedDeleted.team.bots['session-a'] !== undefined && exportedDeleted.stats.keptTheirDeleted === 1);
+
+  const patched = applyTeamToState(state, added.team);
+  check('套回 state 时保留运行时字段', patched.state.bots['session-a'].segments === 7);
+  check('套回 state 时补上远端新增', patched.state.bots['session-c']?.name === '丙');
+  check('套回 state 从不删本机条目', patched.state.bots['session-b'] !== undefined);
+  check('套回 state 保住了群日志', patched.state.rooms['session-r'].log.length === 1);
+}
+
+/* ── 跨机团队里的 workDir 要落成本机真实目录 ── */
+{
+  const root = mkdtempSync(join(tmpdir(), 'dsh-team-workdir-'));
+  const home = join(root, 'dsh');
+  const repoDir = join(root, 'repo');
+  const realDir = join(root, 'real-proj');
+  mkdirSync(realDir, { recursive: true });
+  mkdirSync(join(home, 'bot'), { recursive: true });
+  mkdirSync(join(home, 'dsh-usage-aggregator', 'sync'), { recursive: true });
+  mkdirSync(join(repoDir, 'home', 'bot'), { recursive: true });
+  writeFileSync(join(home, 'bot', 'state.json'), JSON.stringify({
+    bots: { a: { id: 'a', name: '甲', workDir: '/opt/old' } },
+    rooms: { r: { id: 'r', name: '群', workDir: '/opt/old' } },
+    sections: [],
+  }));
+  writeFileSync(join(repoDir, 'home', 'bot', 'team.json'), JSON.stringify({
+    bots: { a: { id: 'a', name: '甲' } }, rooms: {}, sections: [],
+  }));
+  writeFileSync(join(home, 'dsh-usage-aggregator', 'sync', 'team-base.json'), JSON.stringify({
+    bots: { a: { id: 'a', name: '甲' } }, rooms: { r: { id: 'r', name: '群' } }, sections: [],
+  }));
+  const out = mergeTeamFromRepo({
+    home: home,
+    repoDir: repoDir,
+    pathMap: [{ from: '/opt/old', to: realDir }],
+    platform: 'win32',
+  });
+  const after = JSON.parse(readFileSync(join(home, 'bot', 'state.json'), 'utf8'));
+  check('Bot 的 workDir 映射到本机存在的目录', after.bots.a.workDir === realDir, after.bots.a.workDir);
+  check('群的 workDir 同样被修正', after.rooms.r.workDir === realDir, after.rooms.r.workDir);
+  check('回执里报出修正条数', String(out.detail).includes('workDir'), out.detail);
+  rmSync(root, { recursive: true, force: true });
+}
+
+/* ── 暂存的团队合并结果：只有 Host 冷的时候才落盘 ── */
+{
+  const root = mkdtempSync(join(tmpdir(), 'dsh-team-pending-'));
+  const home = join(root, 'dsh');
+  mkdirSync(join(home, 'bot'), { recursive: true });
+  writeFileSync(join(home, 'bot', 'state.json'), JSON.stringify({ bots: { a: { id: 'a', name: '甲' } }, rooms: {}, sections: [] }));
+  const pendingPath = join(home, 'dsh-usage-aggregator', 'sync', 'team-pending.json');
+  mkdirSync(dirname(pendingPath), { recursive: true });
+  writeFileSync(pendingPath, JSON.stringify({ bots: { a: { id: 'a', name: '甲' }, b: { id: 'b', name: '乙' } }, rooms: {}, sections: [] }));
+
+  writeFileSync(join(home, 'bot', 'state.lock'), '{}');
+  const hot = applyPendingTeam(home);
+  check('Host 还热着就不动 state.json', hot.applied === 0 && existsSync(pendingPath));
+
+  const old = new Date(Date.now() - 10 * 60 * 1000);
+  utimesSync(join(home, 'bot', 'state.lock'), old, old);
+  const cold = applyPendingTeam(home);
+  const after = JSON.parse(readFileSync(join(home, 'bot', 'state.json'), 'utf8'));
+  check('Host 冷下来后应用暂存并吃掉文件', cold.applied === 1 && after.bots.b?.name === '乙' && !existsSync(pendingPath));
+  check('应用时保留了本机原有条目', after.bots.a?.name === '甲');
+
+  rmSync(root, { recursive: true, force: true });
+}
+
+/* ── 暂存文件带两份视图：应用用 team，基线用 base（并集） ── */
+{
+  const root = mkdtempSync(join(tmpdir(), 'dsh-team-pending2-'));
+  const home = join(root, 'dsh');
+  mkdirSync(join(home, 'bot'), { recursive: true });
+  writeFileSync(join(home, 'bot', 'state.json'), JSON.stringify({ bots: { a: { id: 'a', name: '甲' } }, rooms: {}, sections: [] }));
+  const pendingPath = join(home, 'dsh-usage-aggregator', 'sync', 'team-pending.json');
+  mkdirSync(dirname(pendingPath), { recursive: true });
+  writeFileSync(pendingPath, JSON.stringify({
+    version: 2,
+    team: { bots: { a: { id: 'a', name: '甲' }, b: { id: 'b', name: '乙' } }, rooms: {}, sections: [] },
+    base: { bots: { a: { id: 'a', name: '甲' }, b: { id: 'b', name: '乙' }, c: { id: 'c', name: '丙' } }, rooms: {}, sections: [] },
+  }));
+  const cold = applyPendingTeam(home);
+  const after = JSON.parse(readFileSync(join(home, 'bot', 'state.json'), 'utf8'));
+  const baseFile = JSON.parse(readFileSync(join(home, 'dsh-usage-aggregator', 'sync', 'team-base.json'), 'utf8'));
+  check('应用只写 team 视图', cold.applied === 1 && after.bots.c === undefined);
+  check('基线记的是并集（不抹掉本机删过的）', Object.keys(baseFile.bots).length === 3, Object.keys(baseFile.bots).join(','));
+  rmSync(root, { recursive: true, force: true });
+}
+
+/* ── 还原：同一个会话 id 只留一份 ── */
+{
+  // 真机踩过：先没配映射跑了一次还原（写进源机器目录），补上映射再跑一次（写进本机
+  // 目录）—— 同一个 id 落了两份，Host 打开会话直接报 duplicate JSONL session id。
+  const root = mkdtempSync(join(tmpdir(), 'dsh-sync-check-'));
+  const dsh = join(root, 'dsh');
+  const repo = join(root, 'repo');
+  const trash = join(root, 'trash');
+
+  const macCwd = '/Users/gaozhipeng/Desktop/Yu';
+  const head = JSON.stringify({ type: 'session', version: 4, id: 'session-1', cwd: macCwd });
+  const payload = zstdCompressSync(Buffer.from(`${head}\n{"type":"message","seq":1}\n`, 'utf8'));
+  const rel = join('sessions', '--Users-gaozhipeng-Desktop-Yu--', 'session-1', 'session.v4.jsonl.zstd');
+  mkdirSync(dirname(join(repo, 'home', rel)), { recursive: true });
+  writeFileSync(join(repo, 'home', rel), payload);
+  mkdirSync(dirname(join(dsh, rel)), { recursive: true });
+  writeFileSync(join(dsh, rel), payload);
+
+  const options = {
+    home: dsh,
+    repoDir: repo,
+    pathMap: [{ from: '/Users/gaozhipeng', to: 'C:/Users/bob' }],
+    platform: 'win32',
+    trash: trash,
+  };
+  const target = join(dsh, 'sessions', '--C-Users-bob-Desktop-Yu--', 'session-1', 'session.v4.jsonl.zstd');
+  const copies = () => readdirSync(join(dsh, 'sessions')).filter((name) => existsSync(join(dsh, 'sessions', name, 'session-1'))).length;
+
+  const first = await restoreSnapshot(options);
+  check('按映射写到本机项目目录', existsSync(target));
+  check('会话头 cwd 已改写', readSessionCwd(readFileSync(target), 'session.v4.jsonl.zstd') === 'C:\\Users\\bob\\Desktop\\Yu');
+  check('旧位置的同 id 副本被搬走', !existsSync(join(dsh, rel)));
+  check('空掉的项目目录一并清掉', !existsSync(join(dsh, 'sessions', '--Users-gaozhipeng-Desktop-Yu--')));
+  check('搬迁计入结果', first.evicted === 1 && first.trash !== '', `${first.evicted}/${first.trash}`);
+  check('Host 视角只剩一份', copies() === 1, copies());
+  const batches = readdirSync(trash);
+  check('trash 里保持项目目录 / 会话 id 的原结构',
+    batches.length === 1 && existsSync(join(trash, batches[0], '--Users-gaozhipeng-Desktop-Yu--', 'session-1', 'session.v4.jsonl.zstd')),
+    batches.join(','));
+
+  const written = readFileSync(target);
+  const again = await restoreSnapshot(options);
+  check('再跑一次不再搬迁', again.evicted === 0 && again.trash === '');
+  check('再跑一次仍只有一份', copies() === 1, copies());
+  check('再跑一次不改内容', readFileSync(target).equals(written));
+
+  rmSync(root, { recursive: true, force: true });
+}
+
+/* ── 还原：会话写入策略（本机较新 / 仓库较新 / 分叉 / 损坏 / 当前 / 正在写） ── */
+{
+  const root = mkdtempSync(join(tmpdir(), 'dsh-sync-policy-'));
+  const dsh = join(root, 'dsh');
+  const repo = join(root, 'repo');
+  const trash = join(root, 'trash');
+  const cwd = 'C:/Users/bob/work';
+  const slug = projectSlug(cwd);
+  const header = (id) => JSON.stringify({ type: 'session', version: 4, id: id, cwd: cwd });
+  const event = (seq, text) => JSON.stringify({ type: 'message', seq: seq, text: text });
+  const log = (id, ...events) => zstdCompressSync(Buffer.from(`${header(id)}\n${events.join('\n')}\n`, 'utf8'));
+  const relOf = (id) => `sessions/${slug}/${id}/session.v4.jsonl.zstd`;
+  const put = (base, rel, buf) => {
+    mkdirSync(dirname(join(base, rel)), { recursive: true });
+    writeFileSync(join(base, rel), buf);
+  };
+  const options = {
+    home: dsh,
+    repoDir: repo,
+    pathMap: [],
+    platform: 'win32',
+    trash: trash,
+  };
+
+  // 本机较新：仓库只到 seq 1，本机有 seq 2 —— 还原不能把本机截回去。
+  const newerId = 'session-local-newer';
+  const newerRel = relOf(newerId);
+  const newerLocal = log(newerId, event(0, 'a'), event(1, 'b'), event(2, 'c'));
+  put(repo, join('home', newerRel), log(newerId, event(0, 'a'), event(1, 'b')));
+  put(dsh, newerRel, newerLocal);
+  const localNewer = await restoreSnapshot(options);
+  check('本机较新的会话不被覆盖', readFileSync(join(dsh, newerRel)).equals(newerLocal));
+  check('回执报出本机较新', localNewer.skippedNewer.includes(newerRel), JSON.stringify(localNewer.skippedNewer));
+
+  // 仓库较新：本机只有 seq 0；还原写仓库的 seq 0-1，并把本机旧文件备份。
+  const remoteId = 'session-remote-newer';
+  const remoteRel = relOf(remoteId);
+  const remoteOld = log(remoteId, event(0, 'a'));
+  const remoteNew = log(remoteId, event(0, 'a'), event(1, 'b'));
+  put(repo, join('home', remoteRel), remoteNew);
+  put(dsh, remoteRel, remoteOld);
+  const remoteNewer = await restoreSnapshot(options);
+  check('仓库较新的会话被还原', readFileSync(join(dsh, remoteRel)).equals(remoteNew));
+  check('覆盖前备份了本机旧文件', remoteNewer.backedUp === 1 && remoteNewer.trash !== '', remoteNewer.trash);
+  check('备份落在 trash/backup/<项目>/<会话>/ 下',
+    existsSync(join(remoteNewer.trash, 'backup', slug, remoteId, 'session.v4.jsonl.zstd')),
+    remoteNewer.trash);
+  check('备份内容是本机旧版本',
+    readFileSync(join(remoteNewer.trash, 'backup', slug, remoteId, 'session.v4.jsonl.zstd')).equals(remoteOld));
+
+  // 分叉：两边都从 seq 0 开始，但 seq 1 的内容不同 —— 谁也不盖谁。
+  const divergeId = 'session-diverge';
+  const divergeRel = relOf(divergeId);
+  const divergeLocal = log(divergeId, event(0, 'a'), event(1, 'local'));
+  put(repo, join('home', divergeRel), log(divergeId, event(0, 'a'), event(1, 'remote')));
+  put(dsh, divergeRel, divergeLocal);
+  const diverged = await restoreSnapshot(options);
+  check('分叉时不覆盖本机', readFileSync(join(dsh, divergeRel)).equals(divergeLocal));
+  check('回执报出分叉', diverged.conflicts.includes(divergeRel), JSON.stringify(diverged.conflicts));
+
+  // 本机日志断层：不覆盖，留给用户决定怎么修。
+  const damagedId = 'session-local-damaged';
+  const damagedRel = relOf(damagedId);
+  const damagedLocal = log(damagedId, event(0, 'a'), event(2, 'c'));
+  put(repo, join('home', damagedRel), log(damagedId, event(0, 'a'), event(1, 'b'), event(2, 'c')));
+  put(dsh, damagedRel, damagedLocal);
+  const damaged = await restoreSnapshot(options);
+  check('本机日志损坏时不覆盖', readFileSync(join(dsh, damagedRel)).equals(damagedLocal));
+  check('回执报出本机日志损坏', damaged.damaged.includes(damagedRel), JSON.stringify(damaged.damaged));
+
+  // 当前正在用的会话：即使仓库更新，也不碰。
+  const currentId = 'session-current';
+  const currentRel = relOf(currentId);
+  const currentLocal = log(currentId, event(0, 'a'));
+  put(repo, join('home', currentRel), log(currentId, event(0, 'a'), event(1, 'b')));
+  put(dsh, currentRel, currentLocal);
+  const current = await restoreSnapshot({ ...options, currentSessionId: currentId });
+  check('当前会话永不覆盖', readFileSync(join(dsh, currentRel)).equals(currentLocal));
+  check('回执报出跳过当前会话', current.skippedCurrent.includes(currentRel), JSON.stringify(current.skippedCurrent));
+
+  // Host 正在追加尾帧：本机只读到完整帧，不能拿它做覆盖判断。
+  const busyId = 'session-busy';
+  const busyRel = relOf(busyId);
+  const busyFrameA = zstdCompressSync(Buffer.from(`${header(busyId)}\n${event(0, 'a')}\n`, 'utf8'));
+  const busyFrameB = zstdCompressSync(Buffer.from(`${event(1, 'b')}\n`, 'utf8'));
+  const busyFull = Buffer.concat([busyFrameA, busyFrameB]);
+  const busyPartial = busyFull.subarray(0, busyFull.length - 2);
+  put(repo, join('home', busyRel), log(busyId, event(0, 'a'), event(1, 'b')));
+  put(dsh, busyRel, busyPartial);
+  const busy = await restoreSnapshot(options);
+  check('正在写入的会话不被覆盖', readFileSync(join(dsh, busyRel)).equals(busyPartial));
+  check('回执报出正在写入', busy.skippedBusy.includes(busyRel), JSON.stringify(busy.skippedBusy));
+
+  rmSync(root, { recursive: true, force: true });
+}
+
+/* ── 工具入口：把当前会话 id 交给同步任务 ── */
+{
+  const captured = [];
+  const fakeOps = {
+    start: async (action, options) => {
+      captured.push({ action: action, options: options });
+      return { ok: true, job: { action: action, stages: [], error: '' } };
+    },
+    job: () => ({ action: 'run', running: false, stages: [], error: '' }),
+  };
+  const tool = createSyncTool({ ops: fakeOps });
+  const result = await tool.execute(
+    { action: 'run' },
+    { agent: { session: { id: 'session-current' } } },
+  );
+  check('工具把当前会话 id 交给 ops.start',
+    captured.length === 1 && captured[0].options?.currentSessionId === 'session-current',
+    JSON.stringify(captured));
+  check('工具返回正常回执', result.ok === true && typeof result.text === 'string', JSON.stringify(result));
 }
 
 if (failed === 0) {

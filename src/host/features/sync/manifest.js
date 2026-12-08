@@ -50,7 +50,11 @@ export const EXCLUDES = Object.freeze([
 const GROUP_INCLUDES = Object.freeze({
   sessions: ['sessions'],
   ledger: ['bot/ledger'],
-  memory: ['bot/memory', 'bot/segment-notes', 'bot/learning'],
+  // 不含 bot/learning/state.json：它在 Host 运行期间被整份读改写（ds-bot 的
+  // src/host/learning.js 里 read→改→临时文件→rename），和 bot/state.json 同一类。
+  // 收进来只会在远端留一份永远还原不回去、还会被内存副本覆盖的副本。
+  // 同理不含 bot/im/*.json：那是 IM 的运行时轮询游标，跨机复制会让对方跳过消息。
+  memory: ['bot/memory', 'bot/segment-notes'],
   attachments: ['attachments'],
   promptLibrary: ['prompt-library'],
   profileConfig: [
@@ -135,13 +139,19 @@ export function isExcluded(rel) {
  *
  * @param {object} history 归一化后的历史范围。
  * @param {string} profile 当前 profile 名（展开 profiles/{profile}）。
+ * @param {{restorableOnly?: boolean}} [options] 选项。
  * @returns {string[]} 相对路径清单（目录或文件）。
  */
-export function includesFor(history, profile) {
+export function includesFor(history, profile, options) {
   const list = [...ALWAYS_INCLUDE];
   for (const key of Object.keys(GROUP_INCLUDES)) {
     if (history[key] !== true) continue;
     for (const item of GROUP_INCLUDES[key]) list.push(item.replaceAll('{profile}', profile));
+  }
+  // 只列可还原的：一键同步推上去的东西，下次必须还能还回来。配置类推上去还原不了，
+  // 只会在远端把另一台机器的版本覆盖掉（见文件头「为什么 bot/state.json 只出不进」）。
+  if (options !== null && options !== undefined && options.restorableOnly === true) {
+    return list.filter((item) => isRestorable(item));
   }
   return list;
 }

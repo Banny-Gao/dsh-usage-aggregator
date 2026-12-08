@@ -14,16 +14,17 @@
  *
  * 覆盖：
  *   1. 首次同步：导出 → 提交 → 推送 → 还原，仓库与文件都对；
- *   2. 脱敏：state.json 里的 IM token 出仓库前清空，用量计数留着；
+ *   2. 脱敏：state.json 里的 IM token 出仓库前清空，用量计数留着（显式导出这条路上验）；
+ *      一键同步只推历史，state.json / workspace.json / 插件清单都不进仓库；
  *   3. 排除：secrets.json 不进仓库；
- *   4. 跨系统还原：会话目录名按映射后的 cwd 重建；
+ *   4. 跨系统还原：会话目录名按映射后的 cwd 重建；改映射再跑时旧位置的同 id 副本搬进 trash；
  *   5. 命中凭证：整次导出中止，**仓库一个字节都没被改**（不留待下次提交的雷）。
  *
  * 不碰网络（远端是一个本地裸仓库），不碰用户真实的 $DSH_HOME。
  */
 
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -183,9 +184,10 @@ try {
   const stages = (job.stages ?? []).map((item) => `${item.stage}:${item.ok ? 'ok' : 'fail'}`);
   check('四个阶段都过', ['pull', 'export', 'push', 'apply'].every((name) => stages.includes(`${name}:ok`)), stages.join(','));
 
-  const snapshotState = JSON.parse(await readFile(join(repoDir, 'home', 'bot', 'state.json'), 'utf8'));
-  check('state.json 的 IM token 被清空', snapshotState.im.connections.im_1.secrets.token === '');
-  check('state.json 的用量计数保留', snapshotState.bots.a.tokens === 5);
+  // 一键同步只推历史：配置类推上去还原不回来，只会在远端覆盖另一台机器那份。
+  check('一键同步没把 state.json 推进仓库', !existsSync(join(repoDir, 'home', 'bot', 'state.json')));
+  check('一键同步没把 workspace.json 推进仓库', !existsSync(join(repoDir, 'home', 'storages', 'workspace.json')));
+  check('一键同步没把插件清单推进仓库', !existsSync(join(repoDir, 'home', 'profiles', 'web', 'cordis.patch.yml')));
   check('secrets.json 没进仓库', !existsSync(join(repoDir, 'home', 'bot', 'secrets.json')));
   check('会话进了仓库', existsSync(join(repoDir, 'home', 'sessions', SOURCE_SLUG, 'session-fake', 'session.v4.jsonl.zstd')));
   check('.gitattributes 由插件补上', existsSync(join(repoDir, '.gitattributes')));
@@ -194,6 +196,17 @@ try {
   check('提交信息带机器标识', commit.includes('smoke-machine'), commit);
   check('提交信息的时间带时区偏移', /[+-]\d{2}:\d{2}/.test(commit), commit);
   check('远端拿到了这次提交', git(bareDir, ['rev-list', '--count', 'main']) !== '1');
+
+  console.log('→ 显式导出：配置类随结果进仓库');
+  const explicit = opsWith({ pathMap: [] });
+  await explicit.start('export');
+  const explicitJob = await waitJob(explicit);
+  check('显式导出成功', explicitJob.error === '' || explicitJob.error === undefined, explicitJob.error);
+  const snapshotState = JSON.parse(await readFile(join(repoDir, 'home', 'bot', 'state.json'), 'utf8'));
+  check('显式导出带上 state.json', snapshotState.bots.a.tokens === 5);
+  check('显式导出时 IM token 仍被清空', snapshotState.im.connections.im_1.secrets.token === '');
+  check('显式导出带上 workspace.json', existsSync(join(repoDir, 'home', 'storages', 'workspace.json')));
+  check('显式导出带上插件清单', existsSync(join(repoDir, 'home', 'profiles', 'web', 'cordis.patch.yml')));
 
   const applied = await readFile(join(dshHome, 'sessions', SOURCE_SLUG, 'session-fake', 'session.v4.jsonl.zstd'));
   check('还原回了本机会话目录', applied.length > 0);
@@ -216,6 +229,72 @@ try {
   check('会话按映射后的 cwd 重建目录', existsSync(winDir), join('sessions', projectSlug('C:/Users/bob/Desktop/work')));
   const remapStage = (applyJob.stages ?? []).filter((item) => item.stage === 'apply')[0];
   check('有映射时不再报未命中', !String(remapStage?.detail ?? '').includes('工作目录本机不存在'), remapStage?.detail);
+
+  // 改映射后再还原，旧位置（源机器目录）那份必须让位：同一个 id 留两份，Host 打开
+  // 会话会直接抛 duplicate JSONL session id。
+  const holders = (await readdir(join(dshHome, 'sessions')))
+    .filter((name) => existsSync(join(dshHome, 'sessions', name, 'session-fake')));
+  check('同一个会话 id 只留一份', holders.length === 1, holders.join(','));
+  check('旧位置的项目目录被清掉', !existsSync(join(dshHome, 'sessions', SOURCE_SLUG)));
+  check('搬迁报在回执里', String(remapStage?.detail ?? '').includes('搬进'), remapStage?.detail);
+  const trashRoot = join(dshHome, 'dsh-usage-aggregator', 'sync', 'trash');
+  const batches = existsSync(trashRoot) ? await readdir(trashRoot) : [];
+  check('搬走的副本落在 trash 里（可回滚）',
+    batches.some((name) => existsSync(join(trashRoot, name, SOURCE_SLUG, 'session-fake', 'session.v4.jsonl.zstd'))),
+    batches.join(','));
+
+  // 还原之后本机有了这份会话的第二份（换了本机项目目录名）；再导出时不能把它也推上去，
+  // 否则远端会出现两套同 id 会话，对方一 apply 就撞 id。
+  const again = opsWith({ pathMap: [] });
+  await again.start('export');
+  const againJob = await waitJob(again);
+  const holdersInRepo = (await readdir(join(repoDir, 'home', 'sessions')))
+    .filter((name) => existsSync(join(repoDir, 'home', 'sessions', name, 'session-fake')));
+  check('同一会话 id 在仓库里只保留一套布局', holdersInRepo.length === 1, holdersInRepo.join(','));
+  const againStage = (againJob.stages ?? []).filter((item) => item.stage === 'export')[0];
+  check('回执里报出了跳过的跨机会话副本', String(againStage?.detail ?? '').includes('来自另一台机器'), againStage?.detail);
+
+  /* ── 团队定义：远端新增的 Bot / 群自动落到本机 ── */
+  console.log('→ 团队定义合并');
+  const repoTeamPath = join(repoDir, 'home', 'bot', 'team.json');
+  check('团队定义进了仓库', existsSync(repoTeamPath));
+  const repoTeam = JSON.parse(await readFile(repoTeamPath, 'utf8'));
+  check('仓库里的团队定义带着本机的 Bot', Object.keys(repoTeam.bots ?? {}).length >= 1, Object.keys(repoTeam.bots ?? {}).join(','));
+  repoTeam.bots['session-from-mac'] = { id: 'session-from-mac', name: '远端新同事', instructions: '从另一端来' };
+  repoTeam.rooms['session-room-remote'] = { id: 'session-room-remote', name: '远端新群', members: ['session-from-mac'] };
+  await writeFile(repoTeamPath, JSON.stringify(repoTeam, null, 1));
+
+  const teamApply = opsWith({ pathMap: [] });
+  await teamApply.start('apply');
+  const teamJob = await waitJob(teamApply);
+  check('应用团队配置不报错', teamJob.error === '' || teamJob.error === undefined, teamJob.error);
+  const stateAfter = JSON.parse(await readFile(join(dshHome, 'bot', 'state.json'), 'utf8'));
+  check('远端新增的 Bot 落到本机 state.json', stateAfter.bots['session-from-mac']?.name === '远端新同事');
+  check('远端新增的群落到本机 state.json', stateAfter.rooms['session-room-remote']?.name === '远端新群');
+  check('本机原有 Bot 没被删', stateAfter.bots['a'] !== undefined, Object.keys(stateAfter.bots).join(','));
+  // 团队合并只碰 bots / rooms / sections：本机的 IM 连接与 token 必须原样不动。
+  check('团队合并不碰本机的 IM 配置', stateAfter.im.connections.im_1.secrets.token === 'REAL-IM-TOKEN-SHOULD-NOT-LEAK');
+  const teamStage = (teamJob.stages ?? []).filter((item) => item.stage === 'apply')[0];
+  check('回执里说明了团队配置的处理', String(teamStage?.detail ?? '').includes('团队配置'), teamStage?.detail);
+
+  /* ── 会话写入策略：本机比仓库多一轮时，apply 不能把它截回去 ── */
+  console.log('→ 本机较新的会话不被覆盖');
+  const policyHead = JSON.stringify({ type: 'session', version: 4, id: 'session-policy', cwd: SOURCE_CWD });
+  const policyLine = (seq) => JSON.stringify({ type: 'message', seq: seq, text: 'p' + seq });
+  const policyOlder = zstdCompressSync(Buffer.from(`${policyHead}\n${[1, 2].map(policyLine).join('\n')}\n`, 'utf8'));
+  const policyNewer = zstdCompressSync(Buffer.from(`${policyHead}\n${[1, 2, 3].map(policyLine).join('\n')}\n`, 'utf8'));
+  await mkdir(join(repoDir, 'home', 'sessions', SOURCE_SLUG, 'session-policy'), { recursive: true });
+  await writeFile(join(repoDir, 'home', 'sessions', SOURCE_SLUG, 'session-policy', 'session.v4.jsonl.zstd'), policyOlder);
+  await mkdir(join(dshHome, 'sessions', SOURCE_SLUG, 'session-policy'), { recursive: true });
+  await writeFile(join(dshHome, 'sessions', SOURCE_SLUG, 'session-policy', 'session.v4.jsonl.zstd'), policyNewer);
+  const policyOps = opsWith({ pathMap: [] });
+  await policyOps.start('apply');
+  const policyJob = await waitJob(policyOps);
+  check('应用不报错', policyJob.error === '' || policyJob.error === undefined, policyJob.error);
+  check('本机较新的会话没有被仓库覆盖',
+    (await readFile(join(dshHome, 'sessions', SOURCE_SLUG, 'session-policy', 'session.v4.jsonl.zstd'))).equals(policyNewer));
+  const policyStage = (policyJob.stages ?? []).filter((item) => item.stage === 'apply')[0];
+  check('回执报出本机较新', String(policyStage?.detail ?? '').includes('本机会话比仓库新'), policyStage?.detail);
 
   /* ── 命中凭证：整次中止且不留痕 ── */
   console.log('→ 命中凭证时中止');

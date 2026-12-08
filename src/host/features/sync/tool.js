@@ -39,10 +39,14 @@ export function createSyncTool(deps) {
     description: [
       '同步本机 DSH / DS Bot 的配置与历史到远端 git 仓库，或把远端内容拉回本机。',
       'action=run 就是「一键同步」：拉取远端 → 导出本机快照 → 有变更就提交推送 → 还原历史到本机。',
+      '一键同步带历史 + 团队定义（Bot / 群）：团队按并集与基线做三方合并，本机删掉的不会回写远端，',
+      '远端新增的会被收下，两边改过的保留本机并报冲突；整份 state.json 与插件清单不上传。',
       '导出会跳过全部凭证（secrets.json、.credentials.yaml、MCP 连接器里的 Key），并清空 state.json 里的 IM token；',
       '提交前还会扫一遍历史正文，发现疑似 Key 就整次中止，不提交也不推送。',
       '还原只写历史（会话、群聊账本、Bot 记忆、附件、提示词库）；团队配置 state.json 只导出不还原 ——',
       '它在 Host 运行期间是内存副本，写下去会被覆盖，要拉配置得等 Host 停止后再做。',
+      '会话按事件流比较：本机较新的不会被仓库覆盖、仓库较新的会被还原；两边都有新内容（分叉）时两边都保留并报出来；',
+      '任何覆盖前会先把本机旧会话备份到 sync/trash。',
       'action=paths 用于**推导并写入路径映射**：读仓库里每个会话头记的源机器工作目录，',
       '对照本机真实目录算出「用户根 → 用户根」的映射并落盘。跨系统还原会话时必须有它，',
       '用户问「历史里项目路径对不上 / 会话找不到工作目录」时用它，不要让用户手填。',
@@ -75,9 +79,11 @@ export function createSyncTool(deps) {
       },
     },
     isConcurrencySafe: () => false,
-    async execute(args) {
+    async execute(args, exec) {
       const input = args !== null && typeof args === 'object' ? args : {};
       const action = typeof input.action === 'string' ? input.action : 'status';
+      // 工具是从会话里调用的：当前会话的文件正被 Host 开着，还原绝不能碰它。
+      const currentSessionId = typeof exec?.agent?.session?.id === 'string' ? exec.agent.session.id : '';
       if (action === 'status') {
         const overview = await ops.status();
         return { ok: true, text: describeStatus(overview) };
@@ -93,7 +99,7 @@ export function createSyncTool(deps) {
         return { ok: true, text: describePaths(analysis) };
       }
 
-      const started = await ops.start(action);
+      const started = await ops.start(action, { currentSessionId: currentSessionId });
       if (started.ok !== true) return { ok: false, error: started.error, text: `同步没能开始：${started.error}` };
 
       const finished = await waitForJob(ops);

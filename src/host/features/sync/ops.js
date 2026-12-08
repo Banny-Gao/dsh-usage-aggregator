@@ -10,7 +10,10 @@
 // 为什么 run 的先后顺序是这个
 // --------------------------
 //   1. 先拉：远端可能已经有另一台机器推上去的历史，先拿下来才能看出差异；
-//   2. 再导出：把本机现状写成仓库里的文件（只覆盖**本机确实有内容**的那些路径）；
+//   2. 再导出：把本机现状写成仓库里的文件（只覆盖**本机确实有内容**的那些路径）。
+//      一键同步这一路**只导历史**：配置类（bot/state.json、storages/workspace.json、
+//      profiles/<profile> 的清单与 cordis 配置）推上去也还原不回来，唯一作用就是在远端
+//      把另一台机器的版本覆盖掉。它们只在显式 export / push 时才进仓库。
 //   3. 再推送：这一步之后另一台机器才看得到本机的历史；
 //   4. 最后还原：把仓库里（含刚拉下来的远端内容）的历史写回本机。
 // 反过来（先推后拉）会把远端的新历史当成冲突，或者更糟 —— 用本机版本盖掉它。
@@ -20,11 +23,13 @@
 
 import { existsSync } from 'node:fs';
 import { homedir, hostname } from 'node:os';
+import { join } from 'node:path';
 import * as git from './git.js';
 import { collectSourceCwds, derivePathMap, mergePathMap } from './analyze.js';
 import { expandHome } from './paths.js';
 import { exportSnapshot } from './snapshot.js';
 import { restoreSnapshot } from './restore.js';
+import { mergeTeamFromRepo } from './team-runtime.js';
 import { normalizeSettings } from './settings.js';
 import { defaultRepoPath, dataDir, readOverrides, resolveDshHome, writeOverrides } from './store.js';
 
@@ -177,14 +182,16 @@ export function createOps(deps) {
    * @param {object} settings 设置。
    * @param {string} repoPath 工作副本。
    * @param {function} [onProgress] 进度。
+   * @param {boolean} [restorableOnly] 只导可还原的条目（一键同步走这条）。
    * @returns {Promise<object>} 阶段结果。
    */
-  async function exportToRepo(settings, repoPath, onProgress) {
+  async function exportToRepo(settings, repoPath, onProgress, restorableOnly) {
     const result = await exportSnapshot({
       home: resolveDshHome(env),
       repoDir: repoPath,
       profile: typeof env.DSH_PROFILE === 'string' && env.DSH_PROFILE !== '' ? env.DSH_PROFILE : 'web',
       history: settings.history,
+      restorableOnly: restorableOnly === true,
       onProgress: onProgress,
     });
     if (result.hits.length > 0) {
@@ -196,7 +203,15 @@ export function createOps(deps) {
         hits: result.hits,
       };
     }
-    return { ok: true, stage: 'export', detail: `导出 ${result.files} 个文件（${formatBytes(result.bytes)}）`, result: result };
+    const notes = [];
+    if (restorableOnly === true) notes.push('仅历史');
+    if (result.foreignSessions > 0) notes.push(`跳过 ${result.foreignSessions} 份来自另一台机器的会话副本`);
+    if (result.skippedRemoteNewer > 0) notes.push(`${result.skippedRemoteNewer} 个仓库会话比本机新，未覆盖`);
+    if (result.conflictedSessions.length > 0) notes.push(`${result.conflictedSessions.length} 个会话两边都有新内容（分叉），两边都保留`);
+    if (result.damagedSessions.length > 0) notes.push(`${result.damagedSessions.length} 个会话日志损坏，未导出`);
+    if (result.busySessions > 0) notes.push(`${result.busySessions} 个会话正在写入，下次再导出`);
+    const scope = notes.length > 0 ? `；${notes.join('；')}` : '';
+    return { ok: true, stage: 'export', detail: `导出 ${result.files} 个文件（${formatBytes(result.bytes)}${scope}）`, result: result };
   }
 
   /**
@@ -238,41 +253,79 @@ export function createOps(deps) {
    * @param {object} settings 设置。
    * @param {string} repoPath 工作副本。
    * @param {function} [onProgress] 进度。
+   * @param {string} [currentSessionId] 当前正在用的会话 id。
    * @returns {Promise<object>} 阶段结果。
    */
-  async function applyFromRepo(settings, repoPath, onProgress) {
+  async function applyFromRepo(settings, repoPath, onProgress, currentSessionId) {
     const result = await restoreSnapshot({
       home: resolveDshHome(env),
       repoDir: repoPath,
       pathMap: settings.pathMap,
+      trash: join(dataDir(env), 'sync', 'trash'),
+      currentSessionId: typeof currentSessionId === 'string' ? currentSessionId : '',
       onProgress: onProgress,
     });
     const parts = [`还原 ${result.written} 个文件（其中会话 ${result.sessions} 个）`];
     if (result.unmatched.length > 0) {
       parts.push(`${result.unmatched.length} 个工作目录本机不存在且没命中映射，已按原路径写入（需要时补一条映射）`);
     }
+    if (result.evicted > 0) {
+      parts.push(`${result.evicted} 份旧位置的同一会话已搬进 ${result.trash}（不是删除，需要时可搬回）`);
+    }
+    if (result.stuck.length > 0) {
+      parts.push(`${result.stuck.length} 个会话文件没能备份、写入或搬迁（多半被占用），已跳过：${result.stuck.slice(0, 3).join('、')}`);
+    }
     if (result.pending.length > 0) {
       parts.push(`${result.pending.length} 个配置类文件按设计只导出不还原`);
     }
-    return { ok: true, stage: 'apply', detail: parts.join('；'), result: result };
+    if (result.skippedNewer.length > 0) {
+      parts.push(`${result.skippedNewer.length} 个本机会话比仓库新，未覆盖`);
+    }
+    if (result.skippedCurrent.length > 0) {
+      parts.push(`${result.skippedCurrent.length} 个正在使用的会话跳过还原`);
+    }
+    if (result.skippedBusy.length > 0) {
+      parts.push(`${result.skippedBusy.length} 个会话正在写入，未覆盖`);
+    }
+    if (result.conflicts.length > 0) {
+      parts.push(`${result.conflicts.length} 个会话两边都有新内容（分叉），两边都保留`);
+    }
+    if (result.damaged.length > 0) {
+      parts.push(`${result.damaged.length} 个本机会话日志损坏，未覆盖`);
+    }
+    if (result.snapshotDamaged.length > 0) {
+      parts.push(`${result.snapshotDamaged.length} 份仓库会话日志损坏，跳过`);
+    }
+    if (result.backedUp > 0) {
+      parts.push(`覆盖前已备份 ${result.backedUp} 份到 ${result.trash}`);
+    }
+    const team = mergeTeamFromRepo({ home: resolveDshHome(env), repoDir: repoPath });
+    if (team.detail !== '') parts.push(team.detail);
+    if (team.stats !== null && team.stats.skippedDeleted > 0) {
+      parts.push(`${team.stats.skippedDeleted} 项远端独有、本机删过的团队配置保持删除`);
+    }
+    return { ok: true, stage: 'apply', detail: parts.join('；'), result: { ...result, team: team.stats } };
   }
 
   /**
    * 起一次同步任务（不等待完成，进度靠 job() 轮询）。
    *
    * @param {string} action 动作：run / pull / export / push / apply / status。
+   * @param {{currentSessionId?: string}} [options] 执行上下文。
    * @returns {Promise<object>} 立即返回的任务快照。
    */
-  async function start(action) {
+  async function start(action, options) {
     if (job !== null && job.running === true) {
       return { ok: false, error: '已经有一次同步在进行中，等它结束再试' };
     }
     const { settings } = await readSettings();
     if (settings.enabled !== true) return { ok: false, error: '同步已关闭：先在设置里打开总开关' };
+    const context = options !== null && typeof options === 'object' ? options : {};
 
     job = {
       id: `${now()}-${Math.random().toString(36).slice(2, 8)}`,
       action: action,
+      currentSessionId: typeof context.currentSessionId === 'string' ? context.currentSessionId : '',
       running: true,
       stage: 'starting',
       startedAt: now(),
@@ -359,9 +412,10 @@ export function createOps(deps) {
       current.progress = { done: done, total: total };
     };
     if (step === 'pull') return pull(settings, repoPath);
-    if (step === 'export') return exportToRepo(settings, repoPath, onProgress);
+    // 一键同步只推历史：配置类在远端把对方覆盖掉的代价，远大于同步过来的收益（见文件头）。
+    if (step === 'export') return exportToRepo(settings, repoPath, onProgress, current.action === 'run');
     if (step === 'push') return pushRepo(settings, repoPath);
-    return applyFromRepo(settings, repoPath, onProgress);
+    return applyFromRepo(settings, repoPath, onProgress, current.currentSessionId);
   }
 
   /**

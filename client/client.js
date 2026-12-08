@@ -3799,7 +3799,7 @@ var dshUsageAggregator = (function(exports) {
 	* @see src/client/index.js —— 聚合入口用同一套 define，聚合页自己也会显示构建时间。
 	*/
 	var BUILD_AT$1 = (function() {
-		return "2026-12-07 17:22:56";
+		return "2026-12-08 01:28:35";
 	})();
 	/**
 	* 根面板：接口列表 + 详情 + 接入。
@@ -10068,7 +10068,7 @@ var dshUsageAggregator = (function(exports) {
 	var NS$1 = "pcSync";
 	var zh$1 = {
 		title: "同步",
-		intro: "把本机的 Bot 团队配置与历史同步到远端 git 仓库，或把远端内容拉回本机。导出会跳过全部凭证，并在提交前扫一遍历史正文；还原只写历史，团队配置按设计只导出不还原。",
+		intro: "把本机的 Bot 团队与历史同步到远端 git 仓库，或把远端内容拉回本机。导出会跳过全部凭证，并在提交前扫一遍历史正文；还原只写历史。一键同步会带上历史与团队定义（Bot / 群，按并集合并，本机删掉的不会回写远端）；整份 state.json、工作区清单、插件清单不上传。",
 		repo: "仓库",
 		repoPath: "工作副本",
 		branchLabel: "分支",
@@ -10091,13 +10091,13 @@ var dshUsageAggregator = (function(exports) {
 		save: "保存设置",
 		saved: "设置已保存",
 		historyTitle: "同步范围",
-		historyHint: "只导出勾选的类别；无论怎么勾，凭证（secrets.json / .credentials.yaml / MCP 连接器）永远不会进仓库。",
+		historyHint: "一键同步导出勾选类别里的历史，外加团队定义（Bot / 群）；整份 state.json / workspace.json / 插件清单不上传。凭证永远不进仓库。",
 		historySessions: "会话历史",
 		historyLedger: "群聊账本",
 		historyMemory: "Bot 记忆",
 		historyAttachments: "附件",
 		historyPromptLibrary: "提示词库",
-		historyProfileConfig: "插件配置（只导出）",
+		historyProfileConfig: "插件配置（不进一键同步）",
 		pathTitle: "路径映射",
 		pathHint: "会话头里记的是源机器的工作目录。跨系统还原（mac ↔ Windows）必须配好映射，否则会话会按原路径写入，DSH 找不到它。",
 		pathFrom: "源路径",
@@ -10133,7 +10133,7 @@ var dshUsageAggregator = (function(exports) {
 		doneOk: "同步完成。",
 		doneFail: "同步失败：{error}",
 		needRestart: "还原的历史要重启 DSH 之后才会出现在会话列表里。",
-		configHint: "团队配置（state.json）只导出不还原：Host 运行期间它是内存副本，写下去会被覆盖。要拉另一台机器的配置，等 DSH 停止后执行一次 apply。",
+		configHint: "团队按「定义」合并，不搬整份 state.json：本机删掉的 Bot / 群不会回写远端，远端新增的会在同步时收下，两边都改过的保留本机并报出冲突。合并结果在 Host 运行期间先暂存，重启 DSH 时应用。",
 		notEnabled: "同步已关闭：先在下面打开总开关。",
 		enabledLabel: "启用同步",
 		loadFailed: "读取同步状态失败：{error}",
@@ -11061,7 +11061,7 @@ var dshUsageAggregator = (function(exports) {
 	* 由 vite 的 define 注入。页面上显示它，是为了回答「我改了代码，怎么没生效」——
 	* 看到旧时间戳就知道进程里的还是旧产物。
 	*/
-	var BUILD_AT = "2026-12-07 17:22:56";
+	var BUILD_AT = "2026-12-08 01:28:35";
 	/**
 	* 声明要等的服务。
 	*

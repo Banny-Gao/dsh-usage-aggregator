@@ -20,6 +20,8 @@
 // 读 ctx.config 会直接抛错。配置从 apply 的参数进来。
 
 import { createOps } from './ops.js';
+import { applyPendingTeam } from './team-runtime.js';
+import { resolveDshHome } from './store.js';
 import { createRouteSpecs } from './server.js';
 import { defaultsFromConfig } from './settings.js';
 import { createSyncTool } from './tool.js';
@@ -59,6 +61,18 @@ export function apply(ctx, featureConfig = {}, shared) {
       return shared.registerRoutes(host, routes);
     }, 'dsh-usage-aggregator: sync http routes');
   });
+
+  // 启动时就地应用暂存的团队配置：此时 DS Bot 多半还没读 state.json，写进去才会
+  // 被读到（team-runtime 会先确认它的 state.lock 还是冷的）。失败不抛错 —— 同步
+  // 功能不该拖垮 Host 启动。
+  try {
+    const pending = applyPendingTeam(resolveDshHome(process.env));
+    if (pending.applied > 0) {
+      ctx.logger?.info?.(`dsh-usage-aggregator: 启动时应用了 ${pending.applied} 项团队配置`);
+    }
+  } catch {
+    // 启动路径上的任何失败都只影响这次同步，不影响 Host。
+  }
 
   // 对话入口。面板与工具共用同一份 ops，不存在第二套逻辑。
   ctx.effect(

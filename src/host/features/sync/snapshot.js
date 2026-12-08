@@ -9,13 +9,14 @@
 // 落盘后不改仓库里别的东西：这个仓库可能还有用户的 README 或别的工具，
 // 插件只负责 home/。
 
-import { readFileSync, existsSync, statSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { includesFor, isExcluded } from './manifest.js';
 import { redactStateText } from './redact.js';
 import { isTextFile, scanText } from './scan.js';
-import { decodeText } from './session-file.js';
+import { compareSessionLogs, decodeText } from './session-file.js';
 import { ensureDir, walk, writeIfChanged } from './walk.js';
+import { buildTeamSnapshot, rememberTeamBase } from './team-runtime.js';
 
 /** 仓库里快照的根目录名。 */
 export const SNAPSHOT_DIR = 'home';
@@ -27,6 +28,43 @@ const GITATTRIBUTES = [
   '* -text',
   '',
 ].join('\n');
+
+/**
+ * 扫一遍仓库里已有的会话，收集「会话 id → 它出现在哪些项目目录名里」。
+ *
+ * 用来挡住一件事：本机把另一台机器的历史还原过来之后，会话会在本机换成本机的项目
+ * 目录名；若原样再导出，远端就会同时存在两套目录名、同一个会话 id 两份，对方 apply
+ * 时必然撞 id。所以「同一个 id 在仓库里已经有别的布局」时，本机这份不再重复导出 ——
+ * 仓库保留原布局那一份。
+ *
+ * @param {string} sessionsRoot 仓库快照里的 sessions 目录。
+ * @returns {Map<string, Set<string>>} id → 目录名集合。
+ */
+function collectRepoSessions(sessionsRoot) {
+  const found = new Map();
+  let projects;
+  try {
+    projects = readdirSync(sessionsRoot, { withFileTypes: true });
+  } catch {
+    return found;
+  }
+  for (const project of projects) {
+    if (project.isDirectory() !== true) continue;
+    let ids;
+    try {
+      ids = readdirSync(join(sessionsRoot, project.name), { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of ids) {
+      if (entry.isDirectory() !== true) continue;
+      const set = found.get(entry.name) ?? new Set();
+      set.add(project.name);
+      found.set(entry.name, set);
+    }
+  }
+  return found;
+}
 
 /**
  * 把清单里的每一项展开成「文件相对路径 / 绝对路径」对。
@@ -71,15 +109,22 @@ function expandIncludes(home, includes) {
  * @param {string} options.repoDir 仓库工作区根目录。
  * @param {string} options.profile 当前 profile 名。
  * @param {object} options.history 历史范围。
+ * @param {boolean} [options.restorableOnly] 只导出能在运行中的 Host 上还原的条目。
  * @param {function} [options.onProgress] 进度回调（done, total）。
- * @returns {{files: number, bytes: number, redactions: string[], hits: Array<object>, unreadable: number, aborted: boolean}} 结果。
+ * @returns {{files: number, bytes: number, redactions: string[], hits: Array<object>, unreadable: number, foreignSessions: number, skippedRemoteNewer: number, busySessions: number, conflictedSessions: string[], damagedSessions: string[], aborted: boolean}} 结果。
  */
 export async function exportSnapshot(options) {
   const home = options.home;
   const repoDir = options.repoDir;
   const onProgress = typeof options.onProgress === 'function' ? options.onProgress : () => {};
 
-  const candidates = expandIncludes(home, includesFor(options.history, options.profile));
+  const candidates = expandIncludes(home, includesFor(options.history, options.profile, { restorableOnly: options.restorableOnly === true }));
+  const repoSessions = collectRepoSessions(join(repoDir, SNAPSHOT_DIR, 'sessions'));
+  let foreignSessions = 0;
+  let skippedRemoteNewer = 0;
+  let busySessions = 0;
+  const conflictedSessions = [];
+  const damagedSessions = [];
   const redactions = [];
   const hits = [];
   const staged = [];
@@ -90,12 +135,58 @@ export async function exportSnapshot(options) {
   for (const item of candidates) {
     index += 1;
     if (isExcluded(item.rel)) continue;
+
+    // 同一会话 id 已经在仓库里以别的项目目录名存在（说明这份是从对方还原来的），
+    // 不再导出第二份；仓库里那份保持原布局。
+    if (item.rel.startsWith('sessions/')) {
+      const segments = item.rel.split('/');
+      if (segments.length >= 3) {
+        const holders = repoSessions.get(segments[2]);
+        if (holders !== undefined && holders.has(segments[1]) !== true) {
+          foreignSessions += 1;
+          continue;
+        }
+      }
+    }
     let buf;
     try {
       buf = readFileSync(item.abs);
     } catch {
       unreadable += 1;
       continue;
+    }
+
+    // 会话是追加写的，本机与仓库谁更长谁才是新的一方。仓库已经更长的，
+    // 不要拿本机的短副本去盖它 —— 反过来也一样（见 restore.js 的同一条判定）。
+    if (item.rel.startsWith('sessions/')) {
+      const repoTarget = join(repoDir, SNAPSHOT_DIR, item.rel);
+      if (existsSync(repoTarget)) {
+        let repoBuf;
+        try {
+          repoBuf = readFileSync(repoTarget);
+        } catch {
+          damagedSessions.push(item.rel);
+          continue;
+        }
+        const comparison = compareSessionLogs(buf, item.rel, repoBuf, item.rel);
+        if (comparison.kind === 'same') continue;
+        if (comparison.kind === 'remote-newer') {
+          skippedRemoteNewer += 1;
+          continue;
+        }
+        if (comparison.kind === 'diverged') {
+          conflictedSessions.push(item.rel);
+          continue;
+        }
+        if (comparison.kind === 'local-damaged' || comparison.kind === 'remote-damaged' || comparison.kind === 'both-damaged') {
+          damagedSessions.push(item.rel);
+          continue;
+        }
+        if (comparison.kind === 'local-busy' || comparison.kind === 'remote-busy' || comparison.kind === 'both-busy') {
+          busySessions += 1;
+          continue;
+        }
+      }
     }
 
     if (item.rel === 'bot/state.json') {
@@ -110,6 +201,16 @@ export async function exportSnapshot(options) {
     if (index % 25 === 0) onProgress(index, candidates.length);
   }
 
+  // 团队定义：派生自 state.json 的可合并子集（bots / rooms / sections）。整份
+  // state.json 里有运行时状态与游标，直接搬会互相覆盖；这份只有定义，并且按三方
+  // 合并生成并集，删除不会回写（见 team.js）。
+  const team = buildTeamSnapshot({ home: home, repoDir: repoDir });
+  if (team !== null) {
+    scanBuffer('bot/team.json', team.buf, hits);
+    staged.push({ rel: 'bot/team.json', buf: team.buf });
+    bytes += team.buf.length;
+  }
+
   onProgress(candidates.length, candidates.length);
 
   // 命中凭证：一个字节都不写，把命中位置交回上层。
@@ -120,6 +221,11 @@ export async function exportSnapshot(options) {
       redactions: [...new Set(redactions)],
       hits: hits,
       unreadable: unreadable,
+      foreignSessions: 0,
+      skippedRemoteNewer: 0,
+      busySessions: 0,
+      conflictedSessions: [],
+      damagedSessions: [],
       aborted: true,
     };
   }
@@ -136,6 +242,9 @@ export async function exportSnapshot(options) {
     writeIfChanged(join(snapshotRoot, item.rel), item.buf);
     files += 1;
   }
+  // 基线只在导出成功（没有命中凭证）之后才记：否则一次被拒的导出会让下一次同步
+  // 以为「这些条目已经对齐过」。
+  if (team !== null) rememberTeamBase(home, team.base);
 
   return {
     files: files,
@@ -143,6 +252,11 @@ export async function exportSnapshot(options) {
     redactions: [...new Set(redactions)],
     hits: [],
     unreadable: unreadable,
+    foreignSessions: foreignSessions,
+    skippedRemoteNewer: skippedRemoteNewer,
+    busySessions: busySessions,
+    conflictedSessions: conflictedSessions.slice(0, 20),
+    damagedSessions: damagedSessions.slice(0, 20),
     aborted: false,
   };
 }

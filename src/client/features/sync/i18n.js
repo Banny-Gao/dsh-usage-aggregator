@@ -10,7 +10,7 @@ export const NS = 'pcSync';
 
 export const zh = {
   title: '同步',
-  intro: '把本机的 Bot 团队配置与历史同步到远端 git 仓库，或把远端内容拉回本机。导出会跳过全部凭证，并在提交前扫一遍历史正文；还原只写历史，团队配置按设计只导出不还原。',
+  intro: '把本机的 Bot 团队与历史同步到远端 git 仓库，或把远端内容拉回本机。导出会跳过全部凭证，并在提交前扫一遍历史正文；还原只写历史。一键同步会带上历史与团队定义（Bot / 群，按并集合并，本机删掉的不会回写远端）；整份 state.json、工作区清单、插件清单不上传。',
 
   // 状态
   repo: '仓库',
@@ -39,13 +39,13 @@ export const zh = {
 
   // 历史范围
   historyTitle: '同步范围',
-  historyHint: '只导出勾选的类别；无论怎么勾，凭证（secrets.json / .credentials.yaml / MCP 连接器）永远不会进仓库。',
+  historyHint: '一键同步导出勾选类别里的历史，外加团队定义（Bot / 群）；整份 state.json / workspace.json / 插件清单不上传。凭证永远不进仓库。',
   historySessions: '会话历史',
   historyLedger: '群聊账本',
   historyMemory: 'Bot 记忆',
   historyAttachments: '附件',
   historyPromptLibrary: '提示词库',
-  historyProfileConfig: '插件配置（只导出）',
+  historyProfileConfig: '插件配置（不进一键同步）',
 
   // 路径映射
   pathTitle: '路径映射',
@@ -89,7 +89,7 @@ export const zh = {
   doneOk: '同步完成。',
   doneFail: '同步失败：{error}',
   needRestart: '还原的历史要重启 DSH 之后才会出现在会话列表里。',
-  configHint: '团队配置（state.json）只导出不还原：Host 运行期间它是内存副本，写下去会被覆盖。要拉另一台机器的配置，等 DSH 停止后执行一次 apply。',
+  configHint: '团队按「定义」合并，不搬整份 state.json：本机删掉的 Bot / 群不会回写远端，远端新增的会在同步时收下，两边都改过的保留本机并报出冲突。合并结果在 Host 运行期间先暂存，重启 DSH 时应用。',
   notEnabled: '同步已关闭：先在下面打开总开关。',
   enabledLabel: '启用同步',
 

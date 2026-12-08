@@ -207,9 +207,13 @@ export function createOps(deps) {
     if (restorableOnly === true) notes.push('仅历史');
     if (result.foreignSessions > 0) notes.push(`跳过 ${result.foreignSessions} 份来自另一台机器的会话副本`);
     if (result.skippedRemoteNewer > 0) notes.push(`${result.skippedRemoteNewer} 个仓库会话比本机新，未覆盖`);
-    if (result.conflictedSessions.length > 0) notes.push(`${result.conflictedSessions.length} 个会话两边都有新内容（分叉），两边都保留`);
+    if (result.latestWins > 0) notes.push(`${result.latestWins} 个会话两边各自续写过，按最后发言的那台覆盖`);
+    if (result.conflictedSessions.length > 0) notes.push(`${result.conflictedSessions.length} 个会话两边各自续写过且分不出先后，未覆盖`);
     if (result.damagedSessions.length > 0) notes.push(`${result.damagedSessions.length} 个会话日志损坏，未导出`);
     if (result.busySessions > 0) notes.push(`${result.busySessions} 个会话正在写入，下次再导出`);
+    if (result.skippedAppendNewer > 0) notes.push(`${result.skippedAppendNewer} 份群聊账本/记忆流水仓库那边更新，未覆盖`);
+    if (result.mergedAppend > 0) notes.push(`${result.mergedAppend} 份群聊账本/记忆流水两边都有新记录，已按时间并成一份`);
+    if (result.appendConflicts.length > 0) notes.push(`${result.appendConflicts.length} 份群聊账本/记忆流水两边互不相容（损坏或正在写），两边都留着`);
     const scope = notes.length > 0 ? `；${notes.join('；')}` : '';
     return { ok: true, stage: 'export', detail: `导出 ${result.files} 个文件（${formatBytes(result.bytes)}${scope}）`, result: result };
   }
@@ -287,8 +291,11 @@ export function createOps(deps) {
     if (result.skippedBusy.length > 0) {
       parts.push(`${result.skippedBusy.length} 个会话正在写入，未覆盖`);
     }
+    if (result.latestWins.length > 0) {
+      parts.push(`${result.latestWins.length} 个会话两边各自续写过，已保留最后发言的那份`);
+    }
     if (result.conflicts.length > 0) {
-      parts.push(`${result.conflicts.length} 个会话两边都有新内容（分叉），两边都保留`);
+      parts.push(`${result.conflicts.length} 个会话两边各自续写过且分不出先后，未覆盖`);
     }
     if (result.damaged.length > 0) {
       parts.push(`${result.damaged.length} 个本机会话日志损坏，未覆盖`);
@@ -298,6 +305,18 @@ export function createOps(deps) {
     }
     if (result.backedUp > 0) {
       parts.push(`覆盖前已备份 ${result.backedUp} 份到 ${result.trash}`);
+    }
+    if (result.appendLocalNewer.length > 0) {
+      parts.push(`${result.appendLocalNewer.length} 份群聊账本/记忆流水本机那边更新，未覆盖`);
+    }
+    if (result.appendMerged > 0) {
+      parts.push(`${result.appendMerged} 份群聊账本/记忆流水两边都有新记录，已按时间并成一份`);
+    }
+    if (result.appendConflicts.length > 0) {
+      parts.push(`${result.appendConflicts.length} 份群聊账本/记忆流水互不相容（损坏或正在写），两边都留着`);
+    }
+    if (result.appendWritten > 0) {
+      parts.push('群聊账本/记忆已写入磁盘，DS Bot 要重启后才会读到新记录');
     }
     const team = mergeTeamFromRepo({ home: resolveDshHome(env), repoDir: repoPath });
     if (team.detail !== '') parts.push(team.detail);

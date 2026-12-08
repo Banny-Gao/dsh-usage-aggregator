@@ -398,12 +398,63 @@ function isPrefix(short, long) {
 }
 
 /**
+ * 事件流按 seq 建索引。
+ *
+ * @param {object} log readSessionLog 的结果。
+ * @returns {Map<number, object>} seq → 事件。
+ */
+function seqIndex(log) {
+  const map = new Map();
+  for (const event of log.events) map.set(event.seq, event);
+  return map;
+}
+
+/**
+ * 一份会话里最后一条事件的绝对时刻。
+ *
+ * 会话日志按 seq 递增追加，最后一条就是最后一句话。认不出时间时返回 0（这样
+ * 有时间的那份会赢），两边都认不出才等于 0。
+ *
+ * @param {object} log readSessionLog 的结果。
+ * @returns {number} 毫秒。
+ */
+function lastEventTime(log) {
+  for (let index = log.events.length - 1; index >= 0; index -= 1) {
+    const time = log.events[index].time;
+    if (typeof time === 'number' && Number.isFinite(time)) return time;
+    if (typeof time === 'string') {
+      const parsed = Date.parse(time);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+  }
+  return 0;
+}
+
+/**
+ * 两边都有的 seq 里，内容不一样的条数。
+ *
+ * @param {Map<number, object>} left 一份。
+ * @param {Map<number, object>} right 另一份。
+ * @returns {number} 条数。
+ */
+function differingEvents(left, right) {
+  let count = 0;
+  for (const [seq, event] of left) {
+    const other = right.get(seq);
+    if (other === undefined) continue;
+    if (JSON.stringify(event) !== JSON.stringify(other)) count += 1;
+  }
+  return count;
+}
+
+/**
  * 比较本机会话与仓库会话。
  *
  * 会话是追加写的，正常情况下短的那份是长的那份的前缀：
  *   · 本机更长  → local-newer（导出时写本机，还原时不要覆盖本机）
  *   · 仓库更长  → remote-newer（还原时写仓库，导出时不要覆盖仓库）
- *   · 等长但事件不同 / 互不为前缀 → diverged（分叉，两边都保留）
+ *   · 两边各自续写过（同 seq 内容不同）→ 谁最后发言保留谁的（reason=last-speaker）
+ *   · 时间也一样 → 条数多的那份赢；再分不出才 diverged
  *   · 任一份损坏 / 正在追加尾帧 → 跳过，不拿它做判断
  *
  * 比较只比**事件行**，不比头里的 cwd：同一份历史在两台机器上可以落在不同目录。
@@ -424,7 +475,7 @@ export function compareSessionLogs(localBuf, localFile, remoteBuf, remoteFile) {
     damaged: log.damaged,
     reason: log.reason,
   });
-  const result = { kind: '', local: summary(local), remote: summary(remote), reason: '' };
+  const result = { kind: '', local: summary(local), remote: summary(remote), reason: '', contentDiffs: 0 };
 
   if (local.damaged && remote.damaged) return { ...result, kind: 'both-damaged', reason: local.reason };
   if (local.damaged) return { ...result, kind: 'local-damaged', reason: local.reason };
@@ -441,5 +492,28 @@ export function compareSessionLogs(localBuf, localFile, remoteBuf, remoteFile) {
   if (sameLines(local.lines, remote.lines)) return { ...result, kind: 'same' };
   if (isPrefix(remote.lines, local.lines)) return { ...result, kind: 'local-newer' };
   if (isPrefix(local.lines, remote.lines)) return { ...result, kind: 'remote-newer' };
+
+  // 逐行对不上 = 两边各自续写过同一个会话（真打架）。
+  //
+  // 处理口径：**谁最后发言保留谁的**。同一个会话在两台机器上各写各的时，最后一条
+  // 事件更晚的那份就是「聊到这里的人」，整份留下；早的那份先备份再被覆盖。
+  // 不拆会话、不重编号 —— 一个会话始终只有一份，只是以最后说话的那台为准。
+  const localLast = lastEventTime(local);
+  const remoteLast = lastEventTime(remote);
+  if (localLast !== remoteLast) {
+    const localWins = localLast > remoteLast;
+    return {
+      ...result,
+      kind: localWins ? 'local-newer' : 'remote-newer',
+      reason: 'last-speaker',
+      contentDiffs: differingEvents(seqIndex(local), seqIndex(remote)),
+      winner: { side: localWins ? 'local' : 'remote', time: localWins ? localLast : remoteLast, loserTime: localWins ? remoteLast : localLast },
+    };
+  }
+
+  // 连最后一条的时间都一样（同一时刻两边各写一条）：条数多的那份信息更全。
+  if (local.events.length !== remote.events.length) {
+    return { ...result, kind: local.events.length > remote.events.length ? 'local-newer' : 'remote-newer', reason: 'last-speaker' };
+  }
   return { ...result, kind: 'diverged' };
 }

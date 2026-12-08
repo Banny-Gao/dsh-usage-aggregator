@@ -12,6 +12,7 @@
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { compareAppendLog, isAppendLog, mergeAppendLog } from './append-log.js';
 import { isExcluded, isRestorable } from './manifest.js';
 import { mapPath } from './paths.js';
 import { compareSessionLogs, patchSessionCwd, projectSlug, readSessionCwd } from './session-file.js';
@@ -164,7 +165,7 @@ function evictForSession(options, slug, sessionId) {
  * @param {string} [options.trash] 搬走旧日期副本的目的根目录（默认 $DSH_HOME/dsh-usage-aggregator/sync/trash）。
  * @param {string} [options.currentSessionId] 当前正在使用的会话 id（永不还原覆盖）。
  * @param {function} [options.onProgress] 进度回调（done, total）。
- * @returns {{written: number, sessions: number, files: number, pending: string[], unparsable: string[], unmatched: string[], evicted: number, stuck: string[], trash: string, skippedNewer: string[], skippedBusy: string[], skippedCurrent: string[], conflicts: string[], damaged: string[], snapshotDamaged: string[], backedUp: number}} 结果。
+ * @returns {{written: number, sessions: number, files: number, pending: string[], unparsable: string[], unmatched: string[], evicted: number, stuck: string[], trash: string, skippedNewer: string[], skippedBusy: string[], skippedCurrent: string[], conflicts: string[], damaged: string[], snapshotDamaged: string[], backedUp: number, latestWins: string[], appendLocalNewer: string[], appendConflicts: string[], appendMerged: number, appendWritten: number}} 结果。
  */
 export async function restoreSnapshot(options) {
   const home = options.home;
@@ -190,6 +191,11 @@ export async function restoreSnapshot(options) {
     damaged: [],
     snapshotDamaged: [],
     backedUp: 0,
+    latestWins: [],
+    appendLocalNewer: [],
+    appendConflicts: [],
+    appendMerged: 0,
+    appendWritten: 0,
   };
   let written = 0;
   let sessions = 0;
@@ -235,6 +241,14 @@ export async function restoreSnapshot(options) {
     }
 
     const buf = readFileSync(source);
+    // 群聊账本与记忆流水只追加：本机比仓库新的不要盖，两边各自追加过的按时间并。
+    if (isAppendLog(rel)) {
+      if (restoreAppendLog({ rel: rel, source: buf, home: home, trashDir: trashDir, stats: stats }) === 'written') {
+        written += 1;
+        stats.appendWritten += 1;
+      }
+      continue;
+    }
     if (writeIfChanged(join(home, rel), buf)) written += 1;
   }
 
@@ -256,7 +270,70 @@ export async function restoreSnapshot(options) {
     damaged: stats.damaged.slice(0, 20),
     snapshotDamaged: stats.snapshotDamaged.slice(0, 20),
     backedUp: stats.backedUp,
+    latestWins: stats.latestWins.slice(0, 20),
+    appendLocalNewer: stats.appendLocalNewer.slice(0, 20),
+    appendConflicts: stats.appendConflicts.slice(0, 20),
+    appendMerged: stats.appendMerged,
+    appendWritten: stats.appendWritten,
   };
+}
+
+/**
+ * 还原一份追加式日志（群聊账本 / 记忆流水）。
+ *
+ * 判定与会话同一口径（见 append-log.js）：本机更长就不动；仓库更长就写过来；
+ * 两边各自追加过就按时间并成一份 —— 任何一种都不会让某一边的记录消失。
+ *
+ * @param {object} options 选项。
+ * @param {string} options.rel 相对路径。
+ * @param {Buffer} options.source 仓库那份的内容。
+ * @param {string} options.home $DSH_HOME。
+ * @param {string} options.trashDir 本批次 trash 根。
+ * @param {object} options.stats 统计。
+ * @returns {'written'|'skipped'} 结果。
+ */
+function restoreAppendLog(options) {
+  const dest = join(options.home, options.rel);
+  if (!existsSync(dest)) {
+    return writeIfChanged(dest, options.source) ? 'written' : 'skipped';
+  }
+  let local;
+  try {
+    local = readFileSync(dest);
+  } catch {
+    options.stats.appendConflicts.push(options.rel);
+    return 'skipped';
+  }
+  const comparison = compareAppendLog(local, options.source);
+  if (comparison.kind === 'same') return 'skipped';
+  if (comparison.kind === 'local-newer') {
+    options.stats.appendLocalNewer.push(options.rel);
+    return 'skipped';
+  }
+  let payload = options.source;
+  if (comparison.kind === 'diverged') {
+    const merged = mergeAppendLog(local, options.source);
+    if (merged === null) {
+      options.stats.appendConflicts.push(options.rel);
+      return 'skipped';
+    }
+    payload = merged.buf;
+    options.stats.appendMerged += 1;
+  } else if (comparison.kind !== 'remote-newer') {
+    // 损坏 / 末行还没写完：不动本机那份。
+    options.stats.appendConflicts.push(options.rel);
+    return 'skipped';
+  }
+  try {
+    const backup = join(options.trashDir, 'append', options.rel);
+    mkdirSync(dirname(backup), { recursive: true });
+    copyFileSync(dest, backup);
+  } catch {
+    // 备份失败就不写：宁可不还原，也不要制造一份无法回滚的覆盖。
+    options.stats.appendConflicts.push(options.rel);
+    return 'skipped';
+  }
+  return writeIfChanged(dest, payload) ? 'written' : 'skipped';
 }
 
 /**
@@ -318,6 +395,7 @@ function restoreSession(options) {
       return 'skipped';
     }
     if (comparison.kind === 'diverged') {
+      // 分不出谁最后发言（时间、条数都一样）：不碰本机，报出来。
       options.stats.conflicts.push(options.rel);
       evictForSession(options, slug, sessionId);
       return 'skipped';
@@ -339,6 +417,8 @@ function restoreSession(options) {
       return 'skipped';
     }
     // remote-newer，或内容相同但头里的 cwd 不对：需要写，先备份。
+    // 两边都续写过、远端最后发言更晚：这条会被整份替换，记一笔好让回执说清楚。
+    if (comparison.reason === 'last-speaker') options.stats.latestWins.push(options.rel);
   }
 
   if (existsSync(dest)) {

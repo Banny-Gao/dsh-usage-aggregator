@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { includesFor, isExcluded } from './manifest.js';
 import { redactStateText } from './redact.js';
 import { isTextFile, scanText } from './scan.js';
+import { compareAppendLog, isAppendLog, mergeAppendLog } from './append-log.js';
 import { compareSessionLogs, decodeText } from './session-file.js';
 import { ensureDir, walk, writeIfChanged } from './walk.js';
 import { buildTeamSnapshot, rememberTeamBase } from './team-runtime.js';
@@ -125,6 +126,10 @@ export async function exportSnapshot(options) {
   let busySessions = 0;
   const conflictedSessions = [];
   const damagedSessions = [];
+  const appendConflicts = [];
+  let skippedAppendNewer = 0;
+  let mergedAppend = 0;
+  let latestWins = 0;
   const redactions = [];
   const hits = [];
   const staged = [];
@@ -175,15 +180,54 @@ export async function exportSnapshot(options) {
           continue;
         }
         if (comparison.kind === 'diverged') {
+          // 分不出谁最后发言（时间、条数都一样）：不动仓库那份，报出来。
           conflictedSessions.push(item.rel);
           continue;
         }
+        // 两边都续写过、本机最后发言更晚：本机这份成为仓库的主线（下一段照常写入）。
+        if (comparison.reason === 'last-speaker') latestWins += 1;
         if (comparison.kind === 'local-damaged' || comparison.kind === 'remote-damaged' || comparison.kind === 'both-damaged') {
           damagedSessions.push(item.rel);
           continue;
         }
         if (comparison.kind === 'local-busy' || comparison.kind === 'remote-busy' || comparison.kind === 'both-busy') {
           busySessions += 1;
+          continue;
+        }
+      }
+    }
+
+    // 群聊账本（bot/ledger）与记忆流水（bot/memory）同样是「只追加」的：
+    // 本机少跑了几轮时，本机那份是仓库那份的严格前缀，原样导出就会把对方较新的
+    // 记录从仓库里抹掉（真机上丢过 389 条群聊记录）。判定同会话：谁长谁新；
+    // 两边各自追加过就按时间并成一份，谁都不丢。
+    if (isAppendLog(item.rel)) {
+      const repoTarget = join(repoDir, SNAPSHOT_DIR, item.rel);
+      if (existsSync(repoTarget)) {
+        let repoBuf;
+        try {
+          repoBuf = readFileSync(repoTarget);
+        } catch {
+          appendConflicts.push(item.rel);
+          continue;
+        }
+        const comparison = compareAppendLog(buf, repoBuf);
+        if (comparison.kind === 'same') continue;
+        if (comparison.kind === 'remote-newer') {
+          skippedAppendNewer += 1;
+          continue;
+        }
+        if (comparison.kind === 'diverged') {
+          const merged = mergeAppendLog(buf, repoBuf);
+          if (merged === null) {
+            appendConflicts.push(item.rel);
+            continue;
+          }
+          buf = merged.buf;
+          mergedAppend += 1;
+        } else if (comparison.kind !== 'local-newer') {
+          // 损坏 / 末行还没写完：不拿它去盖对方那份。
+          appendConflicts.push(item.rel);
           continue;
         }
       }
@@ -226,6 +270,10 @@ export async function exportSnapshot(options) {
       busySessions: 0,
       conflictedSessions: [],
       damagedSessions: [],
+      skippedAppendNewer: 0,
+      mergedAppend: 0,
+      appendConflicts: [],
+      latestWins: 0,
       aborted: true,
     };
   }
@@ -257,6 +305,10 @@ export async function exportSnapshot(options) {
     busySessions: busySessions,
     conflictedSessions: conflictedSessions.slice(0, 20),
     damagedSessions: damagedSessions.slice(0, 20),
+    skippedAppendNewer: skippedAppendNewer,
+    mergedAppend: mergedAppend,
+    appendConflicts: appendConflicts.slice(0, 20),
+    latestWins: latestWins,
     aborted: false,
   };
 }

@@ -52,9 +52,11 @@ const { readSessionCwd, patchSessionCwd, projectSlug, decodeAllFrames, readSessi
 const { normalizeSettings, DEFAULT_SETTINGS } = await load('settings.js');
 const { derivePathMap, mergePathMap } = await load('analyze.js');
 const { restoreSnapshot } = await load('restore.js');
+const { exportSnapshot } = await load('snapshot.js');
 const { createSyncTool } = await load('tool.js');
 const { extractTeam, digest, mergeTeam, applyTeamToState } = await load('team.js');
 const { applyPendingTeam, mergeTeamFromRepo } = await load('team-runtime.js');
+const { compareAppendLog, isAppendLog, mergeAppendLog } = await load('append-log.js');
 
 /* ── 脱敏 ── */
 {
@@ -504,7 +506,7 @@ const { applyPendingTeam, mergeTeamFromRepo } = await load('team-runtime.js');
   const cwd = 'C:/Users/bob/work';
   const slug = projectSlug(cwd);
   const header = (id) => JSON.stringify({ type: 'session', version: 4, id: id, cwd: cwd });
-  const event = (seq, text) => JSON.stringify({ type: 'message', seq: seq, text: text });
+  const event = (seq, text, time) => JSON.stringify({ type: 'message', seq: seq, text: text, ...(time === undefined ? {} : { time: time }) });
   const log = (id, ...events) => zstdCompressSync(Buffer.from(`${header(id)}\n${events.join('\n')}\n`, 'utf8'));
   const relOf = (id) => `sessions/${slug}/${id}/session.v4.jsonl.zstd`;
   const put = (base, rel, buf) => {
@@ -518,6 +520,7 @@ const { applyPendingTeam, mergeTeamFromRepo } = await load('team-runtime.js');
     platform: 'win32',
     trash: trash,
   };
+  // 仓库里放着前面所有用例的夹具，每次还原都会重算一遍 —— 断言一律按 rel 收窄。
 
   // 本机较新：仓库只到 seq 1，本机有 seq 2 —— 还原不能把本机截回去。
   const newerId = 'session-local-newer';
@@ -545,15 +548,49 @@ const { applyPendingTeam, mergeTeamFromRepo } = await load('team-runtime.js');
   check('备份内容是本机旧版本',
     readFileSync(join(remoteNewer.trash, 'backup', slug, remoteId, 'session.v4.jsonl.zstd')).equals(remoteOld));
 
-  // 分叉：两边都从 seq 0 开始，但 seq 1 的内容不同 —— 谁也不盖谁。
-  const divergeId = 'session-diverge';
-  const divergeRel = relOf(divergeId);
-  const divergeLocal = log(divergeId, event(0, 'a'), event(1, 'local'));
-  put(repo, join('home', divergeRel), log(divergeId, event(0, 'a'), event(1, 'remote')));
-  put(dsh, divergeRel, divergeLocal);
-  const diverged = await restoreSnapshot(options);
-  check('分叉时不覆盖本机', readFileSync(join(dsh, divergeRel)).equals(divergeLocal));
-  check('回执报出分叉', diverged.conflicts.includes(divergeRel), JSON.stringify(diverged.conflicts));
+  // 打架：两边各自续写过同一个会话 —— 谁最后发言保留谁的，早的那份先备份再被覆盖。
+  const lateId = 'session-last-speaker-remote';
+  const lateRel = relOf(lateId);
+  const lateLocal = log(lateId, event(0, 'a', 1000), event(1, 'local', 2000));
+  const lateRemote = log(lateId, event(0, 'a', 1000), event(1, 'remote', 3000));
+  put(repo, join('home', lateRel), lateRemote);
+  put(dsh, lateRel, lateLocal);
+  const lateWin = await restoreSnapshot(options);
+  check('远端最后发言更晚 → 按远端还原', readFileSync(join(dsh, lateRel)).equals(lateRemote));
+  check('回执报出按最后发言覆盖', lateWin.latestWins.includes(lateRel), JSON.stringify(lateWin.latestWins));
+  check('被覆盖的那份先备份了',
+    existsSync(join(lateWin.trash, 'backup', slug, lateId, 'session.v4.jsonl.zstd')),
+    lateWin.trash);
+
+  // 反向：本机最后发言更晚，远端那份不能把本机截回去。
+  const mineId = 'session-last-speaker-local';
+  const mineRel = relOf(mineId);
+  const mineLocal = log(mineId, event(0, 'a', 1000), event(1, 'mine', 5000));
+  put(repo, join('home', mineRel), log(mineId, event(0, 'a', 1000), event(1, 'theirs', 3000)));
+  put(dsh, mineRel, mineLocal);
+  const mineWin = await restoreSnapshot(options);
+  check('本机最后发言更晚 → 不动本机', readFileSync(join(dsh, mineRel)).equals(mineLocal));
+  check('回执报出本机较新', mineWin.skippedNewer.includes(mineRel), JSON.stringify(mineWin.skippedNewer));
+
+  // 最后发言时间完全一样：条数多的那份信息更全。
+  const tieId = 'session-last-speaker-tie';
+  const tieRel = relOf(tieId);
+  const tieLocal = log(tieId, event(0, 'a', 1000), event(1, 'local', 4000));
+  const tieRemote = log(tieId, event(0, 'a', 1000), event(1, 'remote', 4000), event(2, 'c', 4000));
+  put(repo, join('home', tieRel), tieRemote);
+  put(dsh, tieRel, tieLocal);
+  const tie = await restoreSnapshot(options);
+  check('时间打平时取条数多的那份', readFileSync(join(dsh, tieRel)).equals(tieRemote));
+
+  // 时间和条数都一样、内容不同：分不出先后，不碰本机，报出来。
+  const evenId = 'session-last-speaker-even';
+  const evenRel = relOf(evenId);
+  const evenLocal = log(evenId, event(0, 'a', 1000), event(1, 'local', 4000));
+  put(repo, join('home', evenRel), log(evenId, event(0, 'a', 1000), event(1, 'remote', 4000)));
+  put(dsh, evenRel, evenLocal);
+  const even = await restoreSnapshot(options);
+  check('分不出先后时不覆盖本机', readFileSync(join(dsh, evenRel)).equals(evenLocal));
+  check('回执报出分不出先后', even.conflicts.includes(evenRel), JSON.stringify(even.conflicts));
 
   // 本机日志断层：不覆盖，留给用户决定怎么修。
   const damagedId = 'session-local-damaged';
@@ -610,6 +647,122 @@ const { applyPendingTeam, mergeTeamFromRepo } = await load('team-runtime.js');
     captured.length === 1 && captured[0].options?.currentSessionId === 'session-current',
     JSON.stringify(captured));
   check('工具返回正常回执', result.ok === true && typeof result.text === 'string', JSON.stringify(result));
+}
+
+/* ── 追加式日志：群聊账本 / 记忆流水不能被短副本盖掉 ── */
+{
+  const row = (time, text) => JSON.stringify({ time: time, text: text });
+  const a = row(1000, 'a');
+  const b = row(2000, 'b');
+  const c = row(3000, 'c');
+  const d = row(4000, 'd');
+  const logOf = (...rows) => Buffer.from(rows.map((item) => item + '\n').join(''), 'utf8');
+
+  check('认得出账本与流水是追加式日志', isAppendLog('bot/ledger/group-x.jsonl') && isAppendLog('bot/memory/journal.jsonl'));
+  check('记忆正文不算追加式日志（它是原地改写的）', !isAppendLog('bot/memory/groups/x/MEMORY.md'));
+  check('会话日志不走这套判定', !isAppendLog('sessions/p/s/session.v4.jsonl.zstd'));
+
+  check('逐行相同 → same', compareAppendLog(logOf(a, b), logOf(a, b)).kind === 'same');
+  check('本机是前缀 → remote-newer', compareAppendLog(logOf(a, b), logOf(a, b, c)).kind === 'remote-newer');
+  check('仓库是前缀 → local-newer', compareAppendLog(logOf(a, b, c), logOf(a, b)).kind === 'local-newer');
+  check('互不为前缀 → diverged', compareAppendLog(logOf(a, c), logOf(a, b)).kind === 'diverged');
+  check('末行没写完时不当成记录', compareAppendLog(logOf(a), Buffer.from(a + '\n{"time":200')).kind === 'remote-busy');
+  check('中间行不是合法记录 → 损坏', compareAppendLog(logOf(a, b), logOf(a, 'not-json', c)).kind === 'remote-damaged');
+
+  const prefixed = mergeAppendLog(logOf(a, b), logOf(a, b, c));
+  check('前缀合并取完整的那份', prefixed !== null && prefixed.buf.equals(logOf(a, b, c)), prefixed === null ? 'null' : String(prefixed.added));
+  const forked = mergeAppendLog(logOf(a, c), logOf(a, b));
+  check('分叉合并两边记录都在', forked !== null && forked.buf.equals(logOf(a, b, c)), forked === null ? 'null' : forked.buf.toString());
+  const swapped = mergeAppendLog(logOf(a, b), logOf(a, c));
+  check('合并结果与调用顺序无关', forked !== null && swapped !== null && forked.buf.equals(swapped.buf));
+  check('合并是幂等的', (() => {
+    const once = mergeAppendLog(logOf(a, c), logOf(a, b));
+    return once !== null && mergeAppendLog(once.buf, logOf(a, b))?.buf.equals(once.buf) === true;
+  })());
+  check('ISO 字符串时间也认', mergeAppendLog(
+    Buffer.from(JSON.stringify({ time: '2026-12-06T00:00:00.000Z', id: '1' }) + '\n', 'utf8'),
+    Buffer.from(JSON.stringify({ time: '2026-12-07T00:00:00.000Z', id: '2' }) + '\n', 'utf8'),
+  )?.added === 1);
+
+  // 还原侧：仓库那份更长时写过来，本机更长时不动，分叉时并。
+  const root = join(tmpdir(), `dsh-sync-append-${process.pid}`);
+  rmSync(root, { recursive: true, force: true });
+  const repoDir = join(root, 'repo');
+  const dsh = join(root, 'dsh');
+  const ledgerRel = 'bot/ledger/group-x.jsonl';
+  const put = (base, rel, buf) => {
+    mkdirSync(dirname(join(base, rel)), { recursive: true });
+    writeFileSync(join(base, rel), buf);
+  };
+  put(repoDir, join('home', ledgerRel), logOf(a, b, c));
+  put(dsh, ledgerRel, logOf(a, b));
+  const restored = await restoreSnapshot({ home: dsh, repoDir: repoDir, pathMap: [], trash: join(root, 'trash') });
+  check('仓库更长的账本会写过来', readFileSync(join(dsh, ledgerRel)).equals(logOf(a, b, c)));
+  check('回执报出写入了账本', restored.appendWritten >= 1, JSON.stringify(restored.appendWritten));
+
+  put(dsh, ledgerRel, logOf(a, b, c, d));
+  const kept = await restoreSnapshot({ home: dsh, repoDir: repoDir, pathMap: [], trash: join(root, 'trash') });
+  check('本机更长的账本不被盖', readFileSync(join(dsh, ledgerRel)).equals(logOf(a, b, c, d)));
+  check('回执报出本机更新', kept.appendLocalNewer.includes(ledgerRel), JSON.stringify(kept.appendLocalNewer));
+
+  put(repoDir, join('home', ledgerRel), logOf(a, b, d));
+  put(dsh, ledgerRel, logOf(a, b, c));
+  const merged = await restoreSnapshot({ home: dsh, repoDir: repoDir, pathMap: [], trash: join(root, 'trash') });
+  check('分叉账本按时间并成一份', readFileSync(join(dsh, ledgerRel)).equals(logOf(a, b, c, d)));
+  check('回执报出合并了账本', merged.appendMerged === 1, JSON.stringify(merged.appendMerged));
+  // trash 下按批次（UTC 时间戳）分目录，这里按「存在任意一个批次里备份了它」来断言。
+  const batches = existsSync(join(root, 'trash')) ? readdirSync(join(root, 'trash')) : [];
+  check('覆盖前备份了旧账本',
+    batches.some((batch) => existsSync(join(root, 'trash', batch, 'append', ledgerRel))),
+    batches.join(','));
+  rmSync(root, { recursive: true, force: true });
+}
+
+/* ── 导出：两边各自续写过时，按最后发言的那台覆盖仓库 ── */
+{
+  const root = mkdtempSync(join(tmpdir(), 'dsh-sync-export-last-'));
+  const dsh = join(root, 'dsh');
+  const repoDir = join(root, 'repo');
+  const cwd = 'C:/Users/bob/work';
+  const slug = projectSlug(cwd);
+  const header = (id) => JSON.stringify({ type: 'session', version: 4, id: id, cwd: cwd });
+  const event = (seq, text, time) => JSON.stringify({ type: 'message', seq: seq, text: text, time: time });
+  const log = (id, ...events) => zstdCompressSync(Buffer.from(`${header(id)}\n${events.join('\n')}\n`, 'utf8'));
+  const relOf = (id) => `sessions/${slug}/${id}/session.v4.jsonl.zstd`;
+  const put = (base, r, buf) => {
+    mkdirSync(dirname(join(base, r)), { recursive: true });
+    writeFileSync(join(base, r), buf);
+  };
+  const history = { sessions: true, ledger: false, memory: false, attachments: false, promptLibrary: false, profileConfig: false };
+
+  // 本机最后发言更晚：本机这份成为仓库的主线。
+  const mineId = 'session-export-mine';
+  const mineRel = relOf(mineId);
+  const mineBuf = log(mineId, event(0, 'a', 1000), event(1, 'mine', 5000));
+  put(dsh, mineRel, mineBuf);
+  put(repoDir, join('home', mineRel), log(mineId, event(0, 'a', 1000), event(1, 'theirs', 3000)));
+  const first = await exportSnapshot({ home: dsh, repoDir: repoDir, profile: 'web', history: history, restorableOnly: true });
+  check('本机最后发言更晚 → 导出覆盖仓库', readFileSync(join(repoDir, 'home', mineRel)).equals(mineBuf));
+  check('回执报出按最后发言覆盖', first.latestWins >= 1, JSON.stringify(first.latestWins));
+
+  // 仓库最后发言更晚：不拿本机那份去盖。
+  const theirsId = 'session-export-theirs';
+  const theirsRel = relOf(theirsId);
+  const theirsBuf = log(theirsId, event(0, 'a', 1000), event(1, 'theirs', 9000));
+  put(repoDir, join('home', theirsRel), theirsBuf);
+  put(dsh, theirsRel, log(theirsId, event(0, 'a', 1000), event(1, 'mine', 2000)));
+  const second = await exportSnapshot({ home: dsh, repoDir: repoDir, profile: 'web', history: history, restorableOnly: true });
+  check('仓库最后发言更晚 → 不覆盖仓库', readFileSync(join(repoDir, 'home', theirsRel)).equals(theirsBuf));
+  check('回执报出仓库更新', second.skippedRemoteNewer >= 1, JSON.stringify(second.skippedRemoteNewer));
+
+  // 两边一起导出后，换台空机器还原就是同一份（可收敛）。
+  const fresh = join(root, 'fresh');
+  const applied = await restoreSnapshot({ home: fresh, repoDir: repoDir, pathMap: [], trash: join(root, 'trash') });
+  check('还原到空机器时没有冲突', applied.conflicts.length === 0, JSON.stringify(applied.conflicts));
+  check('还原出的主线就是最后发言那份',
+    readFileSync(join(fresh, mineRel)).equals(mineBuf) && readFileSync(join(fresh, theirsRel)).equals(theirsBuf));
+
+  rmSync(root, { recursive: true, force: true });
 }
 
 if (failed === 0) {

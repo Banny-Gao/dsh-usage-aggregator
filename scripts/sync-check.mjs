@@ -385,11 +385,14 @@ const { applyPendingTeam, mergeTeamFromRepo } = await load('team-runtime.js');
   writeFileSync(join(home, 'dsh-usage-aggregator', 'sync', 'team-base.json'), JSON.stringify({
     bots: { a: { id: 'a', name: '甲' } }, rooms: { r: { id: 'r', name: '群' } }, sections: [],
   }));
+  // platform 必须跟着**当前系统**走：mapPath 在 win32 分支会把分隔符换成反斜杠，
+  // 而这里的 realDir 是 join() 出来的本机路径。写死 'win32' 只会在 Windows 上绿，
+  // 在任何 POSIX 机器上必红 —— 这条断言要验的是「映射到本机真实目录」，不是分隔符。
   const out = mergeTeamFromRepo({
     home: home,
     repoDir: repoDir,
     pathMap: [{ from: '/opt/old', to: realDir }],
-    platform: 'win32',
+    platform: process.platform,
   });
   const after = JSON.parse(readFileSync(join(home, 'bot', 'state.json'), 'utf8'));
   check('Bot 的 workDir 映射到本机存在的目录', after.bots.a.workDir === realDir, after.bots.a.workDir);

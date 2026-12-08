@@ -86,6 +86,26 @@ function render(initialState) {
   );
 }
 
+/**
+ * 取「主按钮」那个 <button> 标签。
+ *
+ * 为什么不能先 indexOf(文案) 再往前找 —— 文案会长在正文里：
+ * intro 现在是「…一键同步会带上历史与团队定义…」，于是 indexOf('一键同步')
+ * 命中段落、lastIndexOf('<button') 返回 -1，断言拿到的是垃圾。改成按**元素内容**
+ * 定位（`>一键同步<` 只可能是按钮的文字节点），文案怎么写都不会再误伤。
+ *
+ * @param {string} html 渲染结果。
+ * @param {string} label 按钮文案。
+ * @returns {string} 该按钮的起始标签。
+ */
+function buttonTagOf(html, label) {
+  const at = html.indexOf('>' + label + '<');
+  assert.ok(at !== -1, '找不到按钮文案：' + label);
+  const start = html.lastIndexOf('<button', at);
+  assert.ok(start !== -1, '找不到对应的 <button>');
+  return html.slice(start, html.indexOf('>', start) + 1);
+}
+
 const fixture = {
   enabled: true,
   settings: {
@@ -190,10 +210,7 @@ check('画出重启提示', function () {
   assert.ok(html.includes(zh.needRestart));
 });
 check('一键同步按钮在（未禁用）', function () {
-  const at = html.indexOf(zh.run);
-  assert.ok(at !== -1, '找不到按钮文案');
-  const tagStart = html.lastIndexOf('<button', at);
-  const tag = html.slice(tagStart, html.indexOf('>', tagStart) + 1);
+  const tag = buttonTagOf(html, zh.run);
   assert.ok(!tag.includes('disabled'), '总开关开着时按钮不该禁用');
 });
 
@@ -201,9 +218,7 @@ check('一键同步按钮在（未禁用）', function () {
 check('总开关关着时按钮禁用并提示', function () {
   const off = render({ ...fixture, enabled: false, settings: { ...fixture.settings, enabled: false } });
   assert.ok(off.includes(zh.notEnabled), '应当提示同步已关闭');
-  const at = off.indexOf(zh.run);
-  const tagStart = off.lastIndexOf('<button', at);
-  const tag = off.slice(tagStart, off.indexOf('>', tagStart) + 1);
+  const tag = buttonTagOf(off, zh.run);
   assert.ok(tag.includes('disabled'), '关闭时按钮应当禁用');
 });
 

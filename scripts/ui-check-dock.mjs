@@ -175,6 +175,21 @@ check('条目可以注销', () => {
 });
 
 console.log('');
+/* ── 真实的用量入口也要能渲染 ── */
+// 这条是为一个真实故障加的：widget.js 里用了 React.Fragment 却没 import React，
+// 悬浮栏一渲染就抛，整条栏消失 —— 而当时的自检只渲染了共享层的假入口。
+const { UsageEntry } = await import('../src/client/features/usage/widget.js');
+
+check('用量入口（关）渲染不崩', () => {
+  const out = html(React.createElement(UsageEntry, { t: (key) => key, open: false, onToggle: () => {} }));
+  assert.ok(out.includes('dsh-dock-btn'), '应当画出悬浮栏按钮');
+});
+
+check('用量入口（开）渲染出面板', () => {
+  const out = html(React.createElement(UsageEntry, { t: (key) => key, open: true, onToggle: () => {} }));
+  assert.ok(out.includes('dsh-dock-panel'), '展开时应当画面板容器');
+});
+
 if (failures.length === 0) {
   console.log(`✓ 悬浮栏自检通过（${passed} 项）`);
   process.exit(0);

@@ -34,6 +34,7 @@ export const CSS = [
 
   // ── 面板 ──────────────────────────────────────────────────────────
   // 栏在右边，面板一律向左展开（再往右就出屏了）。
+  '.dsh-dock-body{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:12px 14px;display:flex;flex-direction:column;gap:10px;}',
   '.dsh-dock-panel{position:absolute;right:calc(100% + 10px);bottom:0;width:min(400px,calc(100vw - 32px));max-height:min(72vh,600px);display:flex;flex-direction:column;border-radius:14px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);box-shadow:0 16px 44px rgba(0,0,0,.26);overflow:hidden;}',
   // 栏被拖到屏幕上方时，面板改挂在下面，不然会顶出屏幕外。
   '.dsh-dock.is-high .dsh-dock-panel{bottom:auto;top:0;}',

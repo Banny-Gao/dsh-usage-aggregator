@@ -137,7 +137,7 @@ var dshUsageAggregator = (function(exports) {
 	* locale 命名空间。**保持不变**：改名会让新旧命名空间并存（locale 服务按命名
 	* 空间存字典，旧的不注销就一直占着）。
 	*/
-	var NS$9 = "settings.axzoTheme";
+	var NS$8 = "settings.axzoTheme";
 	var STYLE_ID$4 = "dsh-axzo-theme-style";
 	var PANEL_STYLE_ID = "dsh-axzo-theme-panel-style";
 	/** localStorage key —— **保持不变**：改了用户已保存的主色 / 开关 / 品牌名全丢。 */
@@ -1116,7 +1116,7 @@ var dshUsageAggregator = (function(exports) {
 	* 旧调用点全都只传 key，行为不变。
 	*/
 	function makeTranslator(locale) {
-		return makeTranslator$1(locale, NS$9, zh$9);
+		return makeTranslator$1(locale, NS$8, zh$9);
 	}
 	// src/client/features/theme/panel.js
 	function sliderTrack(field, primary) {
@@ -2388,7 +2388,7 @@ var dshUsageAggregator = (function(exports) {
 	*/
 	var meta$8 = {
 		id: "theme",
-		namespace: NS$9,
+		namespace: NS$8,
 		hubOrder: 10,
 		hubTabKey: "tabTheme"
 	};
@@ -2573,7 +2573,7 @@ var dshUsageAggregator = (function(exports) {
 			if (namespaceRegistered(ctx.locale, "settings.axzoTheme")) return void 0;
 			var dispose = null;
 			try {
-				dispose = ctx.locale.register(NS$9, dictionaries$8);
+				dispose = ctx.locale.register(NS$8, dictionaries$8);
 			} catch (err) {
 				console.warn("[" + PLUGIN_ID$1 + "] locale register failed", err);
 			}
@@ -2595,25 +2595,12 @@ var dshUsageAggregator = (function(exports) {
 	var HubView$8 = (props) => h(Panel$1, props);
 	// src/client/features/usage/constants.js
 	/**
-	* locale 命名空间。
-	*
-	* ⚠️ 保持 'usage-query' 不变 —— 改名会让「已注册的旧命名空间」与「新命名空间」并存，
-	* 字典被注册两次，切换语言时会出现两套文案。
-	*/
-	var NS$8 = "usage-query";
-	/**
 	* 样式元素的 data 属性值。
 	*
 	* 用 data 属性而不是 id：同一份 CSS 可能被多个挂载点各渲染一次（设置页 + 会话头芯片），
 	* 重复的 id 是非法的。
 	*/
 	var STYLE_ID$3 = "dsh-usage-query-style";
-	/**
-	* 槽位注册用的 id：会话头入口用它。
-	*
-	* 保持 'usage-query' —— 它是槽位 id 的一部分，改了宿主侧就找不到这个入口了。
-	*/
-	var PANEL_ID = "usage-query";
 	// src/client/features/usage/i18n.js
 	var zh$8 = {
 		tab: "用量查询",
@@ -3906,7 +3893,7 @@ var dshUsageAggregator = (function(exports) {
 	* @see src/client/index.js —— 聚合入口用同一套 define，聚合页自己也会显示构建时间。
 	*/
 	var BUILD_AT$1 = (function() {
-		return "2026-12-08 12:23:39";
+		return "2026-12-08 14:02:47";
 	})();
 	/**
 	* 根面板：接口列表 + 详情 + 接入。
@@ -4788,6 +4775,343 @@ var dshUsageAggregator = (function(exports) {
 			}
 		}) : null);
 	}
+	// src/client/shared/dock-style.js
+	/** 样式表正文。 */
+	var CSS$8 = [
+		".dsh-dock{position:fixed;right:24px;bottom:24px;z-index:2147483000;pointer-events:auto;}",
+		".dsh-dock-rail{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2,var(--dsw-alias-border-l1));background:var(--dsw-alias-bg-layer-1);box-shadow:0 8px 24px rgba(0,0,0,.18);transition:box-shadow .15s ease;}",
+		".dsh-dock.is-dragging .dsh-dock-rail{box-shadow:0 12px 30px rgba(0,0,0,.26);}",
+		".dsh-dock-item{position:relative;display:flex;}",
+		".dsh-dock-btn{position:relative;display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border-radius:50%;border:1px solid transparent;background:transparent;color:var(--dsw-alias-label-primary);cursor:pointer;transition:background .15s ease,transform .15s ease,box-shadow .15s ease;user-select:none;touch-action:none;-webkit-user-select:none;}",
+		".dsh-dock-btn:hover{background:var(--dsw-alias-interactive-bg-hover);transform:translateY(-1px);}",
+		".dsh-dock-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}",
+		".dsh-dock-btn.is-open{background:var(--dsw-alias-bg-layer-2);}",
+		".dsh-dock-btn svg{width:19px;height:19px;display:block;pointer-events:none;}",
+		".dsh-dock-count{position:absolute;top:-2px;right:-3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--dsw-alias-state-error-primary,#b42318);color:#fff;font-size:10px;line-height:16px;text-align:center;pointer-events:none;}",
+		".dsh-dock-body{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:12px 14px;display:flex;flex-direction:column;gap:10px;}",
+		".dsh-dock-panel{position:absolute;right:calc(100% + 10px);bottom:0;width:min(400px,calc(100vw - 32px));max-height:min(72vh,600px);display:flex;flex-direction:column;border-radius:14px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);box-shadow:0 16px 44px rgba(0,0,0,.26);overflow:hidden;}",
+		".dsh-dock.is-high .dsh-dock-panel{bottom:auto;top:0;}"
+	].join("\n");
+	/**
+	* 样式组件。
+	*
+	* @returns {object} React 元素。
+	*/
+	function DockStyles() {
+		return h("style", {
+			"data-dsh-usage-aggregator": "dock",
+			dangerouslySetInnerHTML: { __html: CSS$8 }
+		});
+	}
+	// src/client/shared/dock.js
+	/** 栏的位置记在哪。 */
+	var POS_KEY = "dsh-usage-aggregator:dock:pos";
+	/** 离屏幕边缘的距离。 */
+	var EDGE = 16;
+	/** 栏的尺寸估算（只用来夹位置，不参与布局）。 */
+	var DOCK_WIDTH = 46;
+	var DOCK_HEIGHT = 88;
+	/** 已登记的条目（按 order 排）。 */
+	var entries = [];
+	/** 条目变化时的通知者。 */
+	var listeners$1 = /* @__PURE__ */ new Set();
+	/**
+	* 通知所有订阅者：条目表变了，得重渲染。
+	*/
+	function notify$1() {
+		for (const listener of [...listeners$1]) try {
+			listener();
+		} catch (err) {}
+	}
+	/**
+	* 登记一个条目。
+	*
+	* 同一个 id 重复登记（热重载）会替换掉旧的。
+	*
+	* @param {{id: string, order?: number, t?: Function, Component: Function}} entry 条目。
+	* @returns {Function} 注销函数。
+	*/
+	function registerDockEntry(entry) {
+		if (entry === null || typeof entry !== "object") return () => {};
+		if (typeof entry.Component !== "function") return () => {};
+		const id = typeof entry.id === "string" && entry.id !== "" ? entry.id : null;
+		if (id === null) return () => {};
+		const existing = entries.findIndex((row) => row.id === id);
+		if (existing >= 0) entries.splice(existing, 1);
+		entries.push({
+			id,
+			order: Number.isFinite(entry.order) ? entry.order : 0,
+			t: typeof entry.t === "function" ? entry.t : (key) => key,
+			Component: entry.Component
+		});
+		entries.sort((a, b) => a.order - b.order);
+		notify$1();
+		return function() {
+			const index = entries.findIndex((row) => row.id === id);
+			if (index < 0) return;
+			entries.splice(index, 1);
+			notify$1();
+		};
+	}
+	/**
+	* 订阅条目表的变化。
+	*
+	* @param {Function} listener 回调。
+	* @returns {Function} 退订函数。
+	*/
+	function subscribeDock(listener) {
+		listeners$1.add(listener);
+		return function() {
+			listeners$1.delete(listener);
+		};
+	}
+	/**
+	* 取当前所有条目（按 order 排）。
+	*
+	* @returns {Array<object>} 条目表。
+	*/
+	function getDockEntries() {
+		return entries.slice();
+	}
+	/**
+	* 读记住的位置。
+	*
+	* @returns {{x: number, y: number}|null} 位置；没有就是 null。
+	*/
+	function readPos() {
+		try {
+			const raw = window.localStorage.getItem(POS_KEY);
+			if (raw === null || raw === "") return null;
+			const value = JSON.parse(raw);
+			if (value === null || typeof value !== "object") return null;
+			if (!Number.isFinite(value.x) || !Number.isFinite(value.y)) return null;
+			return {
+				x: value.x,
+				y: value.y
+			};
+		} catch {
+			return null;
+		}
+	}
+	/**
+	* 记住位置。
+	*
+	* @param {{x: number, y: number}} pos 位置。
+	*/
+	function writePos(pos) {
+		try {
+			window.localStorage.setItem(POS_KEY, JSON.stringify(pos));
+		} catch {}
+	}
+	/**
+	* 把位置夹回屏幕内。
+	*
+	* @param {{x: number, y: number}} pos 位置。
+	* @returns {{x: number, y: number}} 夹好之后的位置。
+	*/
+	function clampPos(pos) {
+		const maxX = Math.max(EDGE, window.innerWidth - DOCK_WIDTH - EDGE);
+		const maxY = Math.max(EDGE, window.innerHeight - DOCK_HEIGHT - EDGE);
+		return {
+			x: Math.min(Math.max(EDGE, pos.x), maxX),
+			y: Math.min(Math.max(EDGE, pos.y), maxY)
+		};
+	}
+	/**
+	* 悬浮栏容器。
+	*
+	* @param {{slotProps?: object}} props 属性。
+	* @returns {object} React 元素。
+	*/
+	function DockHost(props) {
+		const slotProps = props.slotProps ?? null;
+		const [, setVersion] = useState(0);
+		useEffect(function() {
+			return subscribeDock(function() {
+				setVersion(function(value) {
+					return value + 1;
+				});
+			});
+		}, []);
+		const list = getDockEntries();
+		const [openId, setOpenId] = useState(null);
+		const [pos, setPos] = useState(null);
+		const [dragging, setDragging] = useState(false);
+		const dockRef = useRef(null);
+		const dragRef = useRef(null);
+		const suppressClickRef = useRef(false);
+		useEffect(function() {
+			const saved = readPos();
+			if (saved !== null) setPos(clampPos(saved));
+			const onResize = function() {
+				setPos(function(current) {
+					return current === null ? current : clampPos(current);
+				});
+			};
+			window.addEventListener("resize", onResize);
+			return function() {
+				window.removeEventListener("resize", onResize);
+			};
+		}, []);
+		const onPointerMove = useCallback(function(event) {
+			const drag = dragRef.current;
+			if (drag === null) return;
+			const dx = event.clientX - drag.startX;
+			const dy = event.clientY - drag.startY;
+			if (!drag.moved && Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
+			drag.moved = true;
+			setDragging(true);
+			setPos(clampPos({
+				x: drag.baseX + dx,
+				y: drag.baseY + dy
+			}));
+		}, []);
+		const onPointerUp = useCallback(function(event) {
+			window.removeEventListener("pointermove", onPointerMove);
+			window.removeEventListener("pointerup", onPointerUp);
+			window.removeEventListener("pointercancel", onPointerUp);
+			const drag = dragRef.current;
+			dragRef.current = null;
+			setDragging(false);
+			if (drag !== null && drag.moved) {
+				suppressClickRef.current = true;
+				setPos(function(current) {
+					if (current !== null) writePos(current);
+					return current;
+				});
+			}
+		}, [onPointerMove]);
+		const onPointerDown = useCallback(function(event) {
+			if (event.button !== 0) return;
+			const target = event.target;
+			if (target !== null && target !== void 0 && typeof target.closest === "function" && target.closest("[data-dock-panel]") !== null) return;
+			const node = dockRef.current;
+			if (node === null) return;
+			const rect = node.getBoundingClientRect();
+			suppressClickRef.current = false;
+			dragRef.current = {
+				startX: event.clientX,
+				startY: event.clientY,
+				baseX: rect.left,
+				baseY: rect.top,
+				moved: false
+			};
+			window.addEventListener("pointermove", onPointerMove);
+			window.addEventListener("pointerup", onPointerUp);
+			window.addEventListener("pointercancel", onPointerUp);
+		}, [onPointerMove, onPointerUp]);
+		const onClickCapture = useCallback(function(event) {
+			if (suppressClickRef.current !== true) return;
+			suppressClickRef.current = false;
+			event.stopPropagation();
+			event.preventDefault();
+		}, []);
+		const toggle = useCallback(function(id) {
+			setOpenId(function(current) {
+				return current === id ? null : id;
+			});
+		}, []);
+		const close = useCallback(function() {
+			setOpenId(null);
+		}, []);
+		const style = pos === null ? void 0 : {
+			left: `${pos.x}px`,
+			top: `${pos.y}px`,
+			right: "auto",
+			bottom: "auto"
+		};
+		const high = pos !== null && pos.y < 320;
+		return h("div", {
+			ref: dockRef,
+			className: "dsh-dock" + (dragging ? " is-dragging" : "") + (high ? " is-high" : ""),
+			style,
+			onPointerDown,
+			onClickCapture
+		}, h(DockStyles, null), h("div", { className: "dsh-dock-rail" }, list.map(function(entry) {
+			return h("div", {
+				className: "dsh-dock-item",
+				key: entry.id
+			}, h(entry.Component, {
+				open: openId === entry.id,
+				onToggle: function() {
+					toggle(entry.id);
+				},
+				onClose: close,
+				t: entry.t,
+				slotProps
+			}));
+		})));
+	}
+	/**
+	* 栏里的入口按钮。
+	*
+	* 外观由栏统一（这样几个入口看起来是一套的），条目只管图标与状态 class。
+	*
+	* @param {{className?: string, title?: string, onClick?: Function, children?: unknown}} props 属性。
+	* @returns {object} React 元素。
+	*/
+	function DockButton(props) {
+		const className = "dsh-dock-btn" + (typeof props.className === "string" && props.className !== "" ? " " + props.className : "") + (props.open === true ? " is-open" : "");
+		return h("button", {
+			type: "button",
+			className,
+			title: typeof props.title === "string" ? props.title : void 0,
+			"aria-label": typeof props.title === "string" ? props.title : void 0,
+			onClick: typeof props.onClick === "function" ? props.onClick : void 0
+		}, props.children);
+	}
+	/**
+	* 栏里面板的可滚动主体。
+	*
+	* 为什么要有它：`.dsh-dock-panel` 自己是 `display:flex` + `overflow:hidden` 的定高外壳，
+	* 内容超长时**不会滚**，只会被裁掉。所以正文必须装进这个 `flex:1;overflow-y:auto`
+	* 的容器里（小火箭就是这么做的）。条目自己再套一层 padding 就有了边距。
+	*
+	* @param {{children?: unknown}} props 属性。
+	* @returns {object} React 元素。
+	*/
+	function DockBody(props) {
+		return h("div", { className: "dsh-dock-body" }, props.children);
+	}
+	/**
+	* 栏里的面板外壳。
+	*
+	* 外壳统一（尺寸、边框、阴影、定位），内容由条目自己出。
+	*
+	* @param {{children?: unknown, label?: string}} props 属性。
+	*   label 给了就把面板标成对话框（role + aria-label）—— 读屏的人才知道
+	*   这块浮出来的东西叫什么。
+	* @returns {object} React 元素。
+	*/
+	function DockPanel(props) {
+		const label = typeof props.label === "string" && props.label !== "" ? props.label : null;
+		return h("div", {
+			className: "dsh-dock-panel",
+			"data-dock-panel": "1",
+			role: label === null ? void 0 : "dialog",
+			"aria-label": label
+		}, props.children);
+	}
+	// src/client/features/usage/widget.js
+	/**
+	* 悬浮栏里的用量入口。
+	*
+	* @param {{t: Function, open: boolean, onToggle: Function}} props 属性。
+	* @returns {object} React 元素。
+	*/
+	function UsageEntry(props) {
+		const t = props.t;
+		const open = props.open === true;
+		const label = typeof t("tab") === "string" ? t("tab") : "Usage";
+		return h(React.Fragment, null, h(DockButton, {
+			title: label,
+			open,
+			onClick: typeof props.onToggle === "function" ? props.onToggle : void 0
+		}, h(UsageIcon, {
+			size: 18,
+			active: open
+		})), open ? h(DockPanel, { label }, h(DockBody, null, h(PanelShell, { t }))) : null);
+	}
 	// src/client/features/usage/index.js
 	var usage_exports = /* @__PURE__ */ __exportAll({
 		HubView: () => HubView$7,
@@ -4830,19 +5154,17 @@ var dshUsageAggregator = (function(exports) {
 	* @param {Function} t 本功能命名空间的 translator。
 	*/
 	function apply$8(ctx, t) {
-		ctx.slots.inject("conversation.session.header.utilities", function() {
-			return ctx.slots.register({
-				name: "conversation.session.header.utilities",
-				id: PANEL_ID,
-				order: 30,
-				label: t("tab"),
-				locale: NS$8,
-				inject: function() {
-					return { t };
-				}
-			}, function(slotProps) {
-				return h(UsageChip, slotProps);
-			});
+		registerDockEntry({
+			id: "axzo-usage",
+			order: 20,
+			t,
+			Component: function(entryProps) {
+				return h(UsageEntry, {
+					t,
+					open: entryProps.open,
+					onToggle: entryProps.onToggle
+				});
+			}
 		});
 	}
 	/**
@@ -5026,7 +5348,7 @@ var dshUsageAggregator = (function(exports) {
 			return callApi("POST", EXPANDER_ENDPOINT + "/update", payload);
 		}
 	};
-	var CSS$8 = [
+	var CSS$7 = [
 		".dpe-root{display:flex;flex-direction:column;gap:14px;font-size:13px;line-height:1.6;color:var(--dsw-alias-label-primary);}",
 		".dpe-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;}",
 		".dpe-headtext{flex:1 1 auto;min-width:0;}",
@@ -5081,7 +5403,7 @@ var dshUsageAggregator = (function(exports) {
 	function Styles$7() {
 		return h("style", {
 			"data-dsh-plugin-expander": STYLE_ID$2,
-			dangerouslySetInnerHTML: { __html: CSS$8 }
+			dangerouslySetInnerHTML: { __html: CSS$7 }
 		});
 	}
 	/**
@@ -5408,309 +5730,6 @@ var dshUsageAggregator = (function(exports) {
 		zh: zh$7,
 		en: en$7
 	};
-	// src/client/shared/dock-style.js
-	/** 样式表正文。 */
-	var CSS$7 = [
-		".dsh-dock{position:fixed;right:24px;bottom:24px;z-index:2147483000;pointer-events:auto;}",
-		".dsh-dock-rail{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2,var(--dsw-alias-border-l1));background:var(--dsw-alias-bg-layer-1);box-shadow:0 8px 24px rgba(0,0,0,.18);transition:box-shadow .15s ease;}",
-		".dsh-dock.is-dragging .dsh-dock-rail{box-shadow:0 12px 30px rgba(0,0,0,.26);}",
-		".dsh-dock-item{position:relative;display:flex;}",
-		".dsh-dock-btn{position:relative;display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border-radius:50%;border:1px solid transparent;background:transparent;color:var(--dsw-alias-label-primary);cursor:pointer;transition:background .15s ease,transform .15s ease,box-shadow .15s ease;user-select:none;touch-action:none;-webkit-user-select:none;}",
-		".dsh-dock-btn:hover{background:var(--dsw-alias-interactive-bg-hover);transform:translateY(-1px);}",
-		".dsh-dock-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px;}",
-		".dsh-dock-btn.is-open{background:var(--dsw-alias-bg-layer-2);}",
-		".dsh-dock-btn svg{width:19px;height:19px;display:block;pointer-events:none;}",
-		".dsh-dock-count{position:absolute;top:-2px;right:-3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--dsw-alias-state-error-primary,#b42318);color:#fff;font-size:10px;line-height:16px;text-align:center;pointer-events:none;}",
-		".dsh-dock-panel{position:absolute;right:calc(100% + 10px);bottom:0;width:min(400px,calc(100vw - 32px));max-height:min(72vh,600px);display:flex;flex-direction:column;border-radius:14px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);box-shadow:0 16px 44px rgba(0,0,0,.26);overflow:hidden;}",
-		".dsh-dock.is-high .dsh-dock-panel{bottom:auto;top:0;}"
-	].join("\n");
-	/**
-	* 样式组件。
-	*
-	* @returns {object} React 元素。
-	*/
-	function DockStyles() {
-		return h("style", {
-			"data-dsh-usage-aggregator": "dock",
-			dangerouslySetInnerHTML: { __html: CSS$7 }
-		});
-	}
-	// src/client/shared/dock.js
-	/** 栏的位置记在哪。 */
-	var POS_KEY = "dsh-usage-aggregator:dock:pos";
-	/** 离屏幕边缘的距离。 */
-	var EDGE = 16;
-	/** 栏的尺寸估算（只用来夹位置，不参与布局）。 */
-	var DOCK_WIDTH = 46;
-	var DOCK_HEIGHT = 88;
-	/** 已登记的条目（按 order 排）。 */
-	var entries = [];
-	/** 条目变化时的通知者。 */
-	var listeners$1 = /* @__PURE__ */ new Set();
-	/**
-	* 通知所有订阅者：条目表变了，得重渲染。
-	*/
-	function notify$1() {
-		for (const listener of [...listeners$1]) try {
-			listener();
-		} catch (err) {}
-	}
-	/**
-	* 登记一个条目。
-	*
-	* 同一个 id 重复登记（热重载）会替换掉旧的。
-	*
-	* @param {{id: string, order?: number, t?: Function, Component: Function}} entry 条目。
-	* @returns {Function} 注销函数。
-	*/
-	function registerDockEntry(entry) {
-		if (entry === null || typeof entry !== "object") return () => {};
-		if (typeof entry.Component !== "function") return () => {};
-		const id = typeof entry.id === "string" && entry.id !== "" ? entry.id : null;
-		if (id === null) return () => {};
-		const existing = entries.findIndex((row) => row.id === id);
-		if (existing >= 0) entries.splice(existing, 1);
-		entries.push({
-			id,
-			order: Number.isFinite(entry.order) ? entry.order : 0,
-			t: typeof entry.t === "function" ? entry.t : (key) => key,
-			Component: entry.Component
-		});
-		entries.sort((a, b) => a.order - b.order);
-		notify$1();
-		return function() {
-			const index = entries.findIndex((row) => row.id === id);
-			if (index < 0) return;
-			entries.splice(index, 1);
-			notify$1();
-		};
-	}
-	/**
-	* 订阅条目表的变化。
-	*
-	* @param {Function} listener 回调。
-	* @returns {Function} 退订函数。
-	*/
-	function subscribeDock(listener) {
-		listeners$1.add(listener);
-		return function() {
-			listeners$1.delete(listener);
-		};
-	}
-	/**
-	* 取当前所有条目（按 order 排）。
-	*
-	* @returns {Array<object>} 条目表。
-	*/
-	function getDockEntries() {
-		return entries.slice();
-	}
-	/**
-	* 读记住的位置。
-	*
-	* @returns {{x: number, y: number}|null} 位置；没有就是 null。
-	*/
-	function readPos() {
-		try {
-			const raw = window.localStorage.getItem(POS_KEY);
-			if (raw === null || raw === "") return null;
-			const value = JSON.parse(raw);
-			if (value === null || typeof value !== "object") return null;
-			if (!Number.isFinite(value.x) || !Number.isFinite(value.y)) return null;
-			return {
-				x: value.x,
-				y: value.y
-			};
-		} catch {
-			return null;
-		}
-	}
-	/**
-	* 记住位置。
-	*
-	* @param {{x: number, y: number}} pos 位置。
-	*/
-	function writePos(pos) {
-		try {
-			window.localStorage.setItem(POS_KEY, JSON.stringify(pos));
-		} catch {}
-	}
-	/**
-	* 把位置夹回屏幕内。
-	*
-	* @param {{x: number, y: number}} pos 位置。
-	* @returns {{x: number, y: number}} 夹好之后的位置。
-	*/
-	function clampPos(pos) {
-		const maxX = Math.max(EDGE, window.innerWidth - DOCK_WIDTH - EDGE);
-		const maxY = Math.max(EDGE, window.innerHeight - DOCK_HEIGHT - EDGE);
-		return {
-			x: Math.min(Math.max(EDGE, pos.x), maxX),
-			y: Math.min(Math.max(EDGE, pos.y), maxY)
-		};
-	}
-	/**
-	* 悬浮栏容器。
-	*
-	* @param {{slotProps?: object}} props 属性。
-	* @returns {object} React 元素。
-	*/
-	function DockHost(props) {
-		const slotProps = props.slotProps ?? null;
-		const [, setVersion] = useState(0);
-		useEffect(function() {
-			return subscribeDock(function() {
-				setVersion(function(value) {
-					return value + 1;
-				});
-			});
-		}, []);
-		const list = getDockEntries();
-		const [openId, setOpenId] = useState(null);
-		const [pos, setPos] = useState(null);
-		const [dragging, setDragging] = useState(false);
-		const dockRef = useRef(null);
-		const dragRef = useRef(null);
-		const suppressClickRef = useRef(false);
-		useEffect(function() {
-			const saved = readPos();
-			if (saved !== null) setPos(clampPos(saved));
-			const onResize = function() {
-				setPos(function(current) {
-					return current === null ? current : clampPos(current);
-				});
-			};
-			window.addEventListener("resize", onResize);
-			return function() {
-				window.removeEventListener("resize", onResize);
-			};
-		}, []);
-		const onPointerMove = useCallback(function(event) {
-			const drag = dragRef.current;
-			if (drag === null) return;
-			const dx = event.clientX - drag.startX;
-			const dy = event.clientY - drag.startY;
-			if (!drag.moved && Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
-			drag.moved = true;
-			setDragging(true);
-			setPos(clampPos({
-				x: drag.baseX + dx,
-				y: drag.baseY + dy
-			}));
-		}, []);
-		const onPointerUp = useCallback(function(event) {
-			window.removeEventListener("pointermove", onPointerMove);
-			window.removeEventListener("pointerup", onPointerUp);
-			window.removeEventListener("pointercancel", onPointerUp);
-			const drag = dragRef.current;
-			dragRef.current = null;
-			setDragging(false);
-			if (drag !== null && drag.moved) {
-				suppressClickRef.current = true;
-				setPos(function(current) {
-					if (current !== null) writePos(current);
-					return current;
-				});
-			}
-		}, [onPointerMove]);
-		const onPointerDown = useCallback(function(event) {
-			if (event.button !== 0) return;
-			const target = event.target;
-			if (target !== null && target !== void 0 && typeof target.closest === "function" && target.closest("[data-dock-panel]") !== null) return;
-			const node = dockRef.current;
-			if (node === null) return;
-			const rect = node.getBoundingClientRect();
-			suppressClickRef.current = false;
-			dragRef.current = {
-				startX: event.clientX,
-				startY: event.clientY,
-				baseX: rect.left,
-				baseY: rect.top,
-				moved: false
-			};
-			window.addEventListener("pointermove", onPointerMove);
-			window.addEventListener("pointerup", onPointerUp);
-			window.addEventListener("pointercancel", onPointerUp);
-		}, [onPointerMove, onPointerUp]);
-		const onClickCapture = useCallback(function(event) {
-			if (suppressClickRef.current !== true) return;
-			suppressClickRef.current = false;
-			event.stopPropagation();
-			event.preventDefault();
-		}, []);
-		const toggle = useCallback(function(id) {
-			setOpenId(function(current) {
-				return current === id ? null : id;
-			});
-		}, []);
-		const close = useCallback(function() {
-			setOpenId(null);
-		}, []);
-		const style = pos === null ? void 0 : {
-			left: `${pos.x}px`,
-			top: `${pos.y}px`,
-			right: "auto",
-			bottom: "auto"
-		};
-		const high = pos !== null && pos.y < 320;
-		return h("div", {
-			ref: dockRef,
-			className: "dsh-dock" + (dragging ? " is-dragging" : "") + (high ? " is-high" : ""),
-			style,
-			onPointerDown,
-			onClickCapture
-		}, h(DockStyles, null), h("div", { className: "dsh-dock-rail" }, list.map(function(entry) {
-			return h("div", {
-				className: "dsh-dock-item",
-				key: entry.id
-			}, h(entry.Component, {
-				open: openId === entry.id,
-				onToggle: function() {
-					toggle(entry.id);
-				},
-				onClose: close,
-				t: entry.t,
-				slotProps
-			}));
-		})));
-	}
-	/**
-	* 栏里的入口按钮。
-	*
-	* 外观由栏统一（这样几个入口看起来是一套的），条目只管图标与状态 class。
-	*
-	* @param {{className?: string, title?: string, onClick?: Function, children?: unknown}} props 属性。
-	* @returns {object} React 元素。
-	*/
-	function DockButton(props) {
-		const className = "dsh-dock-btn" + (typeof props.className === "string" && props.className !== "" ? " " + props.className : "") + (props.open === true ? " is-open" : "");
-		return h("button", {
-			type: "button",
-			className,
-			title: typeof props.title === "string" ? props.title : void 0,
-			"aria-label": typeof props.title === "string" ? props.title : void 0,
-			onClick: typeof props.onClick === "function" ? props.onClick : void 0
-		}, props.children);
-	}
-	/**
-	* 栏里的面板外壳。
-	*
-	* 外壳统一（尺寸、边框、阴影、定位），内容由条目自己出。
-	*
-	* @param {{children?: unknown, label?: string}} props 属性。
-	*   label 给了就把面板标成对话框（role + aria-label）—— 读屏的人才知道
-	*   这块浮出来的东西叫什么。
-	* @returns {object} React 元素。
-	*/
-	function DockPanel(props) {
-		const label = typeof props.label === "string" && props.label !== "" ? props.label : null;
-		return h("div", {
-			className: "dsh-dock-panel",
-			"data-dock-panel": "1",
-			role: label === null ? void 0 : "dialog",
-			"aria-label": label
-		}, props.children);
-	}
 	// src/client/features/boost/i18n.js
 	/** locale 命名空间。新功能，没有历史包袱，取一个不会与别的包撞的名字。 */
 	var NS$6 = "pcBoost";
@@ -12221,7 +12240,7 @@ var dshUsageAggregator = (function(exports) {
 	* 由 vite 的 define 注入。页面上显示它，是为了回答「我改了代码，怎么没生效」——
 	* 看到旧时间戳就知道进程里的还是旧产物。
 	*/
-	var BUILD_AT = "2026-12-08 12:23:39";
+	var BUILD_AT = "2026-12-08 14:02:47";
 	/**
 	* 声明要等的服务。
 	*

@@ -28,6 +28,8 @@ import { UsageView, MetricBlock, CardGrid, ImageDrop } from './atoms.js';
 import { FieldOrderEditor, fieldRows, moveItem } from './field-order.js';
 import { pickChipProvider, isInsideRect, isInsideUnion, createHoverLiveness, UsageIcon } from './hover.js';
 import { clipText } from './format.js';
+import { UsageEntry } from './widget.js';
+import { registerDockEntry } from '../../shared/dock.js';
 
 /**
  * 功能元信息。
@@ -57,16 +59,25 @@ export const dictionaries = { zh, en };
  * @param {Function} t 本功能命名空间的 translator。
  */
 export function apply(ctx, t) {
-  ctx.slots.inject('conversation.session.header.utilities', function () {
-    return ctx.slots.register({
-      name: 'conversation.session.header.utilities',
-      id: PANEL_ID,
-      order: 30,
-      label: t('tab'),
-      locale: NS,
-      inject: function () { return { t: t }; }
-    }, function (slotProps) { return h(UsageChip, slotProps); });
+  // 悬浮栏入口：会话头芯片在 DS Bot 外观里挂不出来（它整块接管会话头），
+  // 而悬浮栏是帧级浮层（shell.overlay），两种外观都在。
+  registerDockEntry({
+    id: 'axzo-usage',
+    order: 20,
+    t: t,
+    Component: function (entryProps) {
+      return h(UsageEntry, {
+        t: t,
+        open: entryProps.open,
+        onToggle: entryProps.onToggle,
+      });
+    },
   });
+
+  // 会话头那枚芯片**刻意不再注册**（0.12.1 起）：
+  // 悬浮栏是帧级浮层（shell.overlay），两种外观下都在；而会话头芯片只有 Agent 外观
+  // 会渲染，Bot 外观下永远看不见。两个入口并存只会让 Agent 外观出现重复入口，
+  // 所以统一收到悬浮栏里（见上方 registerDockEntry）。
 }
 
 /**

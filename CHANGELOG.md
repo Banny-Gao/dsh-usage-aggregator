@@ -7,6 +7,42 @@
 
 ---
 
+## Unreleased · 2026-12-08 · 悬浮栏入口 + 面板滚动 + 卡片提示词注入
+
+### 新增
+
+- **用量查询进悬浮栏**：原来用量只有一个落点 —— 会话头右侧的芯片
+  （`conversation.session.header.utilities`）。DS Bot 外观下那枚芯片挂不出来
+  （会话头由 DSH 自己的组件渲染，Bot 外观换了另一套外壳），用户找不到用量。
+  现在登记进共享层的悬浮栏（`shell.overlay`，帧级浮层，两种外观都在），
+  点开就是与设置页一致的完整面板。**会话头那枚芯片同时撤掉**，避免 Agent 外观下
+  出现两个入口。
+- **悬浮栏面板可滚动**（共享层新增 `DockBody`）：`.dsh-dock-panel` 是
+  `display:flex` + `overflow:hidden` 的定高外壳，内容超长**不会滚、只会被裁掉**，
+  而且正文没有内边距。新增 `flex:1;min-height:0;overflow-y:auto;padding:12px 14px`
+  的 body 容器，用量面板改走它，边距与滚动都正常了。
+
+### 修复
+
+- **悬浮栏整条消失**：用量入口里用了 `React.Fragment` 却没导入 `React`，
+  悬浮栏一渲染就抛 `ReferenceError`，整条栏（含小火箭、钉钉）都不显示。
+  而当时的 `ui-check-dock` 只渲染**假的**入口，真实入口崩了它照样绿 ——
+  现在补了真实入口的离线渲染断言（11 项 → 13 项）。
+- **缺少 import 导致整套插件加载失败**：见 0.12.0 同类问题，这次在**构建后**补跑
+  `check-client`（而不是只跑 `node --check` 验语法）才发现。
+
+### 新增（Host 侧）
+
+- **卡片提示词注入**（`src/host/features/genui-prompt/`）：面板那套解决的是**渲染**，
+  而 DS Bot 的 Agent 侧提示词里压根没有 genui（实测 `schemaJson` / `genui` /
+  `TinyCard` 命中数全为 0），它推的是自己的 `show_view` 工具，所以 Bot 很少主动写卡片。
+  现在通过 `dsh-system-prompt` 的 `ctx.systemPrompt.section({name, order, text})`
+  补一段「什么时候该用卡片」，order 9000（排在 DSH 固定段之后，属补充约定）。
+  `systemPrompt` 是可选注入，缺失时安静跳过。判据是**内容有没有结构**，
+  不是「好不好看」—— 好看本来就是目的。
+
+---
+
 ## 0.12.0 · 2026-12-08 · 卡片（第九块能力）+ 主题优先级两层接管
 
 ### 新增

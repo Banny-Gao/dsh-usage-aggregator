@@ -323,6 +323,20 @@ export function DockButton(props) {
 }
 
 /**
+ * 栏里面板的可滚动主体。
+ *
+ * 为什么要有它：`.dsh-dock-panel` 自己是 `display:flex` + `overflow:hidden` 的定高外壳，
+ * 内容超长时**不会滚**，只会被裁掉。所以正文必须装进这个 `flex:1;overflow-y:auto`
+ * 的容器里（小火箭就是这么做的）。条目自己再套一层 padding 就有了边距。
+ *
+ * @param {{children?: unknown}} props 属性。
+ * @returns {object} React 元素。
+ */
+export function DockBody(props) {
+  return h('div', { className: 'dsh-dock-body' }, props.children);
+}
+
+/**
  * 栏里的面板外壳。
  *
  * 外壳统一（尺寸、边框、阴影、定位），内容由条目自己出。

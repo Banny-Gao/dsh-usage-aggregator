@@ -78,7 +78,6 @@ const HUB_NAMESPACE = 'dsh-usage-aggregator';
 /** 期望的槽位注册表：槽名 → { id, priority?, order? }。 */
 const EXPECTED_SLOTS = {
   'settings.section': { id: 'usage-aggregator' },
-  'conversation.session.header.utilities': { id: 'usage-query' },
   'plugins.tab': { id: 'updates' },
   'sidebar.brand.mark': { priority: -1 },
   'sidebar.brand.name': { priority: -1 },

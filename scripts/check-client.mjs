@@ -70,7 +70,7 @@ const EXPECTED_AXZO_COUNT = 17;
  * 聚合页自己还有一个命名空间（src/client/hub/i18n.js 的 NS），它放设置入口的
  * 标签，不需要 hubTab —— 见 HUB_NAMESPACE。
  */
-const EXPECTED_NAMESPACES = ['settings.axzoTheme', 'usage-query', 'pluginExpander', 'pcBoost', 'pcAutocomplete', 'pcDingtalk', 'pcEffort', 'pcSync'];
+const EXPECTED_NAMESPACES = ['settings.axzoTheme', 'usage-query', 'pluginExpander', 'pcBoost', 'pcAutocomplete', 'pcDingtalk', 'pcEffort', 'pcSync', 'pcGenuiBridge'];
 
 /** 聚合页自己的命名空间（设置入口的标签在这里）。 */
 const HUB_NAMESPACE = 'dsh-usage-aggregator';
@@ -537,7 +537,7 @@ const hubDict = dictionaries.get(HUB_NAMESPACE);
 if (hubDict === undefined) {
   bad(`聚合页的命名空间 '${HUB_NAMESPACE}' 没注册 —— 设置入口与页签标签没有出处`);
 } else {
-  for (const key of ['tab', 'tabTheme', 'tabUsage', 'tabExpander', 'tabBoost', 'tabAutocomplete', 'tabDingtalk', 'tabEffort', 'tabSync']) {
+  for (const key of ['tab', 'tabTheme', 'tabUsage', 'tabExpander', 'tabBoost', 'tabAutocomplete', 'tabDingtalk', 'tabEffort', 'tabSync', 'tabGenui']) {
     const zhText = hubDict.zh ? hubDict.zh[key] : undefined;
     const enText = hubDict.en ? hubDict.en[key] : undefined;
     if (typeof zhText !== 'string' || zhText === '') bad(`聚合页 zh 字典缺 '${key}'`);

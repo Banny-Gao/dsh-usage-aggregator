@@ -43,11 +43,32 @@ export let useMemo = null;
 export let reactDom = null;
 
 /**
+ * DSH 注入的模块解析函数（插件 factory 拿到的 require）。
+ *
+ * 为什么留一个出口：有些能力必须拿到**别人的客户端包**才能做（例如卡片桥接要
+ * 包装 `@deepseek-ai/dsh-client-ui-primitives` 的 MarkdownText）。这里只负责把
+ * 它存下来并暴露一个受控入口，解析失败由调用方决定降级，不影响插件加载。
+ */
+let moduleLoader = null;
+
+/**
+ * 解析一个客户端模块。
+ *
+ * @param {string} name 模块名。
+ * @returns {unknown} 模块导出。
+ */
+export function requireModule(name) {
+  if (moduleLoader === null) throw new Error('运行时尚未安装，无法解析模块：' + name);
+  return moduleLoader(name);
+}
+
+/**
  * 注入运行时。由 src/client/index.js 的 factory 调用一次。
  *
  * @param {(name: string) => unknown} require DSH 注入的模块解析函数。
  */
 export function installRuntime(require) {
+  moduleLoader = require;
   React = require('react');
   h = React.createElement;
   useState = React.useState;

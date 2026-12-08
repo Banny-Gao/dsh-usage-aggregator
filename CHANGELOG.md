@@ -7,6 +7,66 @@
 
 ---
 
+## Unreleased · 2026-12-08 · 卡片（第九块能力）+ 主题优先级两层接管
+
+### 新增
+
+- **卡片**（聚合设置页第九个页签）：让 DS Bot 会话里也能看到 genui 卡片。两条通路互补：
+  - **槽位委托**：以 −200 注册 `conversation.chat.node/assistant-step`（keyed 槽最低者渲染，
+    ds-bot 是 −100），但自己不画 —— 含 `schemaJson` 卡片的消息转交给 genui 注册的组件，
+    其余原样转交给 ds-bot，所以 Bot 平时那套样子一条都没动。
+  - **markdown 桥接**：DS Bot 的**群聊气泡**不走那个槽位，它直接调
+    `primitives.MarkdownText`。而 `primitives` 的命名空间是 `Object.freeze(...)`、导出不可写
+    （实测面板报「模块导出不可写」）。换角度：`MarkdownText` 本身是 `React.memo(fn)` 的返回
+    **对象**，被冻结的是命名空间不是它 —— 把它的 `.type` 换掉，所有调用方就都经过我们。
+    包装器只在正文真的切出卡片时介入，其余原样调用原函数。
+  - 卡片本身用页面级自定义元素 `<dsh-genui-card>` 渲染（genui 的运行时 `/dsh-genui/runtime.js`
+    按需载入），带两道闸：内容不是合法 JSON 且不在生成中 → 按代码块显示；运行时载入失败 →
+    贴 schema 原文。都不会白屏或吐 `[显示异常]`。
+
+- **主题优先级：两层接管**（要求「Aggregator 的主题最高」时才会做的两件事）：
+  - **token 层**：DSH 把各来源的覆盖层按注册顺序叠（`composeActive` 按 seq 升序写），
+    **后注册的赢**。ds-bot 每次重绘都会重新 `overrideTokens`，于是总盖住我们。
+    现在在 `theme/change` 上把本层重新注册一遍（带自激抑制与 120ms 节流），始终顶在最新。
+  - **私有变量层**：ds-bot 的界面由它自己的 144 个 `--bt-*` 变量驱动（`--dsw-*` 只有 50 处引用），
+    只改 token 影响不到它。新增 `bt-bridge.js`，把这些变量**指向 DSH token**
+    （`--bt-main: var(--dsw-alias-bg-base)` 等），深浅色与品牌色自动跟随。
+    关键细节：ds-bot 把变量声明在样式表规则 **`html body { … }`** 上 —— body 自己声明的值
+    压过从 html 继承的值，所以必须写到 `document.body`（两边都写，`important` 兜住）。
+
+### 修复
+
+- **`schemaJson` 围栏写成一行时不出卡片**：实测 DS Bot 侧的模型会写成
+  `` ```schemaJson {"componentName":"Page"} ``（语言与 JSON 同行），而切分要求语言后必须换行，
+  于是整类消息被判成普通正文。换行改为可选，安全性由「正文必须以 `{` 或 `[` 开头」兜住。
+- **正文里「提到」`<schemaJson>` 被当成真标签**：一段说明文字里的行内代码被当成起始标签，
+  后面一整段 markdown 全喂给卡片渲染器，页面出现 genui 的 `[显示异常]`。
+  现在标签形式要求「独占行首且不在行内代码里」。
+- **卡片与气泡双层表面**：ds-bot 会把内容包进 `.bt-bubble`（底色 + `padding:7px 12px`），
+  我们又在卡片上铺了一套同样的参数 —— 白底套白底、内边距套内边距。现在气泡这一侧让位。
+- **样式表没进会话**：`Styles()` 原先只在设置面板渲染，会话里那条规则根本没有存在于 DOM，
+  导致 `--tr-*` 映射、气泡规则全部「改了不生效」。现在随卡片一起挂进会话。
+- **页签白屏**：面板里把 `style` 传成字符串（React 要求对象），一渲染就抛，整块内容区空白。
+- **`MarkdownText` 被判成「没有导出」**：它是 `React.memo(...)` 的返回对象，`typeof` 是 `'object'`，
+  早先用 `typeof !== 'function'` 判断，白查两轮。
+- **定时器里重新注册**：`slots.inject` 在失效上下文里会抛
+  `cannot create effect on inactive context`，守卫改为只走槽位订阅。
+- **缺少 import 导致整套插件加载失败**：`bt-bridge` 的 import 静默没插进去而调用写进去了，
+  主题功能一装配就 `applyBtBridge is not defined`，后续 `settings.section` 不再注册 ——
+  设置里整个 Aggregator 消失。教训：构建后必须跑 `check-client`，光 `node --check` 只能验语法。
+
+### 校验
+
+- 新增 `scripts/genui-check.mjs`（35 项）：围栏/标签切分、**提到 ≠ 就是**、非 JSON 不当卡片、
+  超长 schema 拒绝、两条通路的接线与可还原性、页签不传字符串 style。
+- 新增 `scripts/ui-check-genui.mjs`（7 项）：卡片页签离线渲染（空状态不崩、关键块齐、apply 不抛）。
+- `verify.sh` 收进两段新自检，并加了主题层的断言：`theme/change` 重新顶上、自激抑制、
+  `--bt-*` 桥接用 `var()` 引用、写 `body`、可撤销。
+- 模板变更：`theme/index.js` 增加重新顶上的监听；`client/runtime.js` 增加受控的模块解析口
+  `requireModule()`（只用来读别人的包，不改别人的导出）。
+
+---
+
 ## 0.11.0 · 2026-12-08 · 团队定义三方合并；会话日志逐帧与覆盖保护
 
 ### 新增

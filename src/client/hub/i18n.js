@@ -30,7 +30,8 @@ export const zh = {
   tabDingtalk: '钉钉',
   tabEffort: '推理档位',
   tabSync: '同步',
-  hint: '八块能力在同一个插件里。左侧切换，下方是当前功能的设置。',
+  tabGenui: '卡片',
+  hint: '九块能力在同一个插件里。左侧切换，下方是当前功能的设置。',
   empty: '没有可用的功能。',
   buildAt: '客户端构建于 {at}',
 };
@@ -45,7 +46,8 @@ export const en = {
   tabDingtalk: 'DingTalk',
   tabEffort: 'Effort',
   tabSync: 'Sync',
-  hint: 'Eight capabilities in one plugin. Switch below to configure each one.',
+  tabGenui: 'Cards',
+  hint: 'Nine capabilities in one plugin. Switch below to configure each one.',
   empty: 'No capability available.',
   buildAt: 'Client built at {at}',
 };

@@ -27,6 +27,7 @@
 //   installRuntime(require) 之后才就绪。顶层只声明函数与常量。
 
 import { SidebarDecorHost } from './assets.js';
+import { applyBtBridge, releaseBtBridge } from './bt-bridge.js';
 import { BrandMark, BrandName } from './brand-mark.js';
 import { NS, PLUGIN_ID, STYLE_ID } from './constants.js';
 import { BackdropHost, HeroBrandMark } from './hero.js';
@@ -125,8 +126,46 @@ export function apply(ctx, t) {
         setBrandTokens(ctx, live.primary, tintForTokens, live.flags.sbClear);
       };
       applyTokens();
+      // 1a. 第二层：把 ds-bot 的私有变量（--bt-*）接到 DSH token 上。
+      //     只覆盖 --dsw-* 影响不了 ds-bot 自己的界面（它用 144 个私有变量画），
+      //     这一层是「Aggregator 主题最高」的另一半。
+      applyBtBridge();
       var unsubscribe = subscribePrefs(applyTokens);
-      return function () { unsubscribe(); releaseBrandTokens(); };
+
+      // 1b. 「后注册的那层赢」——把我们的覆盖层始终顶到最新。
+      //
+      // DSH 的主题服务把每个 source 的覆盖层按注册顺序（seq）叠起来，**后注册的盖住
+      // 先注册的**（`composeActive` 里按 seq 升序写一遍）。ds-bot 每次重绘都会重新
+      // overrideTokens("ds-bot", …)（切主题、花名册变动都会触发），于是它总是排在
+      // 我们后面，把我们 26 个 --dsw-* 品牌色盖掉。
+      //
+      // 这里监听 theme/change：只要不是我们自己那次注册引发的事件，就把本层重新注册
+      // 一遍，使其成为最新一层。用 suppress 标记吃掉自己引发的那一次，避免自激。
+      var suppress = 0;
+      var lastReassert = 0;
+      var onThemeChange = function () {
+        if (suppress > 0) { suppress -= 1; return; }
+        var now = Date.now();
+        // 上限保护：别的插件若也在 theme/change 里重注册，避免来回抖动。
+        if (now - lastReassert < 120) return;
+        lastReassert = now;
+        suppress += 1;
+        try { applyTokens(); applyBtBridge(); } catch (err) { /* 失败就等下一条事件 */ }
+      };
+      var offThemeChange = null;
+      try {
+        ctx.on("theme/change", onThemeChange);
+        offThemeChange = function () { try { ctx.off("theme/change", onThemeChange); } catch (err) { /* 已失效 */ } };
+      } catch (err) {
+        offThemeChange = null;
+      }
+
+      return function () {
+        unsubscribe();
+        if (typeof offThemeChange === "function") offThemeChange();
+        releaseBrandTokens();
+        releaseBtBridge();
+      };
     }, PLUGIN_ID + ": token overlay");
   } else {
     console.warn("[" + PLUGIN_ID + "] ctx.theme 不可用，主题色不会生效");

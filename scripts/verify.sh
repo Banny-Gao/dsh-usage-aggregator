@@ -147,6 +147,14 @@ check_file "src/client/features/sync/index.js"
 check_file "src/client/features/sync/panel.js"
 check_file "src/client/features/sync/i18n.js"
 check_file "src/client/features/sync/styles.js"
+check_file "src/client/features/genui-bridge/index.js"
+check_file "src/client/features/genui-bridge/delegate.js"
+check_file "src/client/features/genui-bridge/markdown-bridge.js"
+check_file "src/client/features/genui-bridge/card.js"
+check_file "src/client/features/genui-bridge/split.js"
+check_file "src/client/features/genui-bridge/panel.js"
+check_file "src/client/features/genui-bridge/i18n.js"
+check_file "src/client/features/genui-bridge/styles.js"
 check_file "src/client/features/effort/index.js"
 check_file "src/client/features/effort/decide.js"
 check_file "src/client/features/effort/directory.js"
@@ -342,6 +350,18 @@ const all = fs.readFileSync(path.join(dir, 'src/client/features/theme/tokens.js'
   (fs.existsSync(path.join(dir, 'client/client.js')) ? fs.readFileSync(path.join(dir, 'client/client.js'), 'utf8') : '')
 check('没有不存在的 --dsw-alias-accent-* token', !all.includes('dsw-alias-accent'))
 check('没有不存在的 --dsh-axzo-alias-* token', !all.includes('dsh-axzo-alias-'))
+// 主题层的「后注册者赢」：ds-bot 每次重绘都会重新 overrideTokens，会盖掉我们的品牌色。
+// 我们的应对是在 theme/change 上把本层重新注册一遍（并吃掉自己引发的那一次）。
+const themeIndex = read(path.join(dir, 'src/client/features/theme/index.js'))
+check('主题层会在 theme/change 上重新顶上（压住 ds-bot 的重注册）', themeIndex.includes("ctx.on(\"theme/change\"") || themeIndex.includes("ctx.on('theme/change'"))
+check('重注册带自激抑制', themeIndex.includes('suppress'))
+const btBridge = read(path.join(dir, 'src/client/features/theme/bt-bridge.js'))
+check('私有变量桥接存在（--bt-* 接到 --dsw-* token）', btBridge.includes("'--bt-main'") && btBridge.includes('var(--dsw-alias-bg-base)'))
+check('桥接用 var() 引用而不是写死颜色', btBridge.includes("var(--dsw-"))
+check('桥接带 important', btBridge.includes("setProperty(name, value, 'important')"))
+check('桥接同时写 body（ds-bot 把 --bt-* 声明在 html body 上）', btBridge.includes('doc.body'))
+check('桥接可撤销', btBridge.includes('releaseBtBridge') && btBridge.includes('removeProperty'))
+check('主题装配同时接两层', themeIndex.includes('applyBtBridge()') && themeIndex.includes('releaseBtBridge()'))
 process.exit(bad === 0 ? 0 : 1)
 NODE
 then ok "主题 token 齐了"; else bad "主题 token 缺了或多了"; fi
@@ -431,6 +451,7 @@ const specs = [
   ['dingtalk', path.join(dir, 'src/client/features/dingtalk/i18n.js'), 'pcDingtalk'],
   ['effort', path.join(dir, 'src/client/features/effort/i18n.js'), 'pcEffort'],
   ['sync', path.join(dir, 'src/client/features/sync/i18n.js'), 'pcSync'],
+  ['genuiBridge', path.join(dir, 'src/client/features/genui-bridge/i18n.js'), 'pcGenuiBridge'],
 ]
 const found = []
 for (const [name, file, want] of specs) {
@@ -446,7 +467,7 @@ check('各命名空间互不相同', new Set(found).size === found.length, found
 //   · 功能的字典里**不再有** hubTab —— 同一个命名空间同时只能被一个包注册，
 //     标签放在功能自己的命名空间下时，新旧插件并存会探不到，页签上显示裸的 key。
 const hubDict = read(path.join(dir, 'src/client/hub/i18n.js'))
-for (const key of ['tab', 'tabTheme', 'tabUsage', 'tabExpander', 'tabBoost', 'tabAutocomplete', 'tabDingtalk', 'tabEffort', 'tabSync']) {
+for (const key of ['tab', 'tabTheme', 'tabUsage', 'tabExpander', 'tabBoost', 'tabAutocomplete', 'tabDingtalk', 'tabEffort', 'tabSync', 'tabGenui']) {
   check('聚合页字典有 ' + key, new RegExp(key + "\\s*:\\s*['\"][^'\"]+['\"]").test(hubDict))
 }
 const tabSpecs = [
@@ -458,6 +479,7 @@ const tabSpecs = [
   ['dingtalk', path.join(dir, 'src/client/features/dingtalk/index.js'), path.join(dir, 'src/client/features/dingtalk/i18n.js'), 'tabDingtalk'],
   ['effort', path.join(dir, 'src/client/features/effort/index.js'), path.join(dir, 'src/client/features/effort/i18n.js'), 'tabEffort'],
   ['sync', path.join(dir, 'src/client/features/sync/index.js'), path.join(dir, 'src/client/features/sync/i18n.js'), 'tabSync'],
+  ['genuiBridge', path.join(dir, 'src/client/features/genui-bridge/index.js'), path.join(dir, 'src/client/features/genui-bridge/i18n.js'), 'tabGenui'],
 ]
 for (const [name, metaFile, dictFile, want] of tabSpecs) {
   const metaSrc = read(metaFile)
@@ -712,6 +734,22 @@ if node "$PLUGIN_DIR/scripts/sync-smoke.mjs" >"$SYNTAX_TMP/sync-smoke.log" 2>&1;
 else
   bad "scripts/sync-smoke.mjs 未通过（跑 node scripts/sync-smoke.mjs 看详情）"
   tail -20 "$SYNTAX_TMP/sync-smoke.log" | sed 's/^/    /'
+fi
+
+echo ""
+echo "→ 卡片桥接（围栏/标签切分、提到≠就是、非 JSON 不当卡片）"
+if node "$PLUGIN_DIR/scripts/genui-check.mjs" >"$SYNTAX_TMP/genui.log" 2>&1; then
+  ok "$(tail -1 "$SYNTAX_TMP/genui.log")"
+else
+  bad "scripts/genui-check.mjs 未通过（跑 node scripts/genui-check.mjs 看详情）"
+  tail -20 "$SYNTAX_TMP/genui.log" | sed 's/^/    /'
+fi
+
+if node "$PLUGIN_DIR/scripts/ui-check-genui.mjs" >"$SYNTAX_TMP/ui-genui.log" 2>&1; then
+  ok "$(tail -1 "$SYNTAX_TMP/ui-genui.log")"
+else
+  bad "scripts/ui-check-genui.mjs 未通过（跑 node scripts/ui-check-genui.mjs 看详情）"
+  tail -20 "$SYNTAX_TMP/ui-genui.log" | sed 's/^/    /'
 fi
 
 echo ""

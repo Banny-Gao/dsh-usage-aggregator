@@ -9,13 +9,13 @@
 // 落盘后不改仓库里别的东西：这个仓库可能还有用户的 README 或别的工具，
 // 插件只负责 home/。
 
-import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { includesFor, isExcluded } from './manifest.js';
 import { redactStateText } from './redact.js';
-import { isTextFile, scanText } from './scan.js';
+import { isTextFile, redactText, scanText } from './scan.js';
 import { compareAppendLog, isAppendLog, mergeAppendLog } from './append-log.js';
-import { compareSessionLogs, decodeText } from './session-file.js';
+import { compareSessionLogs, decodeFrameParts, decodeText, encodeFrameParts } from './session-file.js';
 import { ensureDir, walk, writeIfChanged } from './walk.js';
 import { buildTeamSnapshot, rememberTeamBase } from './team-runtime.js';
 
@@ -161,6 +161,17 @@ export async function exportSnapshot(options) {
       continue;
     }
 
+    // 仓库里已经有了这一份：先把里面「已经推上去过」的凭证洗掉，再走后面的比较。
+    // 顺序不能反 —— 「两边一样」也是最常见的状态（上次同步刚推过），
+    // 若放到比较之后再洗，已推上去的凭证就永远洗不掉。
+    const cleaned = redactAlreadyPushed(item.rel, buf, repoSessions, join(repoDir, SNAPSHOT_DIR), redactions);
+    if (cleaned !== null) {
+      scanBuffer(item.rel, cleaned, hits);
+      staged.push({ rel: item.rel, buf: cleaned });
+      bytes += cleaned.length;
+      continue;
+    }
+
     // 会话是追加写的，本机与仓库谁更长谁才是新的一方。仓库已经更长的，
     // 不要拿本机的短副本去盖它 —— 反过来也一样（见 restore.js 的同一条判定）。
     if (item.rel.startsWith('sessions/')) {
@@ -287,6 +298,8 @@ export async function exportSnapshot(options) {
 
   let files = 0;
   for (const item of staged) {
+    // 清洗过的内容先写回工作区：这次推送由 cleanCopies 带上，下一次同步起磁盘上就是干净的了。
+    if (replaceLocalCopy(home, item.rel, item.buf)) rememberClean(item.rel, item.buf);
     writeIfChanged(join(snapshotRoot, item.rel), item.buf);
     files += 1;
   }
@@ -311,6 +324,160 @@ export async function exportSnapshot(options) {
     latestWins: latestWins,
     aborted: false,
   };
+}
+
+/**
+ * 内存里「已经洗干净」的副本：rel → 清洗后的内容。
+ *
+ * 为什么要有：清洗发生在写回磁盘之前，而本次同步紧接着就要推送，读到的还是磁盘上
+ * 那份未清洗的文件。这张表让推送用上清洗后的内容。只放进程内存，不落盘副本 ——
+ * 下次同步时磁盘上已经是干净的了，表也自然用不上。
+ *
+ * @type {Map<string, Buffer>}
+ */
+const cleanCopies = new Map();
+
+/**
+ * 交给推送的那一刻：取清洗后的内容（没有就用磁盘上的）。
+ *
+ * @param {string | null | undefined} rel 相对 $DSH_HOME 的路径。
+ * @return {Buffer | undefined} 清洗后的内容；没清洗过时 undefined。
+ */
+export function cleanedCopy(rel) {
+  return typeof rel === 'string' ? cleanCopies.get(rel) : undefined;
+}
+
+/**
+ * 本次同步结束：清空内存副本。
+ *
+ * @return {void}
+ */
+export function forgetCleanCopies() {
+  cleanCopies.clear();
+}
+
+/**
+ * 仓库里还有没有**已经推上去**的凭证：把每次提交的版本都扫一遍。
+ *
+ * 为什么要整段历史：清洗只能保证「下去以后」干净，已经推上去的提交还在那里。
+ * HEAD 那份干净不代表历史干净，而远端拿到的是整段历史。
+ *
+ * @param {string} repoDir 仓库工作副本。
+ * @param {Function} gitRun git 执行器（git.js 的 git）。
+ * @return {Promise<{clean: boolean, hits: Array<object>}>} 历史里是否还有凭证。
+ */
+export async function scanRepoHistory(repoDir, gitRun) {
+  const hits = [];
+  const revs = await gitRun(['rev-list', '--all'], { cwd: repoDir });
+  if (!revs.ok) return { clean: true, hits: [] };
+  for (const rev of revs.stdout.split('\n').map((line) => line.trim()).filter((line) => line !== '')) {
+    const files = await gitRun(['ls-tree', '-r', '--name-only', rev], { cwd: repoDir });
+    if (!files.ok) continue;
+    for (const rel of files.stdout.split('\n').map((line) => line.trim()).filter((line) => line !== '')) {
+      // 只扫值得扫的：文本与 zstd 会话；其余（图片、sqlite）本来就不会命中。
+      if (!rel.endsWith('.zstd') && !isTextFile(rel)) continue;
+      const show = await gitRun(['show', rev + ':' + rel], { cwd: repoDir });
+      if (!show.ok) continue;
+      scanBuffer(rel, Buffer.from(show.stdout, 'utf8'), hits);
+      if (hits.length >= MAX_HISTORY_HITS) return { clean: false, hits: hits };
+    }
+  }
+  return { clean: hits.length === 0, hits: hits };
+}
+
+/** 历史扫描最多报多少条（防止一份大仓库把结果撑爆）。 */
+const MAX_HISTORY_HITS = 20;
+
+/**
+ * 记下清洗后的内容。
+ *
+ * @param {string} rel 相对路径。
+ * @param {Buffer} buf 内容。
+ * @return {void}
+ */
+function rememberClean(rel, buf) {
+  // 只在写回成功之后调用。这里不碰磁盘，只记内存。
+  cleanCopies.set(rel, buf);
+}
+
+/**
+ * 把清洗后的内容写回本机那份文件。
+ *
+ * 为什么写回：只改仓库那一份的话，下一次同步又会从本机读到未清洗的原文，再把
+ * 它推回去。写回之后源就干净了。返回 false 表示写不了（文件已不在、被独占），
+ * 那时只靠本次的内存副本推进，磁盘上的原文留到下次。
+ *
+ * @param {string} home $DSH_HOME。
+ * @param {string} rel 相对路径。
+ * @param {Buffer} buf 清洗后的内容。
+ * @return {boolean} 是否写成功。
+ */
+function replaceLocalCopy(home, rel, buf) {
+  try {
+    writeFileSync(join(home, rel), buf);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 仓库里是否已经有这份文件的旧版本（判断「凭证已经推上去过」）。
+ *
+ * @param {string} rel 相对路径。
+ * @param {Map<string, Set<string>>} repoSessions 仓库里的会话索引。
+ * @param {string} snapshotRoot 仓库的 home/ 目录。
+ * @return {boolean} 是否已在仓库里。
+ */
+function alreadyInRepo(rel, repoSessions, snapshotRoot) {
+  if (rel.startsWith('sessions/')) {
+    const segments = rel.split('/');
+    if (segments.length >= 3) return repoSessions.get(segments[2])?.has(segments[1]) === true;
+  }
+  return existsSync(join(snapshotRoot, rel));
+}
+
+/**
+ * 仓库里已经有的文件：把已知凭证形状洗成占位符。
+ *
+ * 为什么与 scanText 分开：新内容命中就中止（凭证还没进过仓库，没必要让它进来）；
+ * 已经推上去过的内容再中止也救不回来 —— 那只会让人永远无法同步。这里改洗：
+ * 写回工作区一份干净的、并让本次推送带上它，远端才会跟着干净。
+ *
+ * @param {string} rel 相对路径。
+ * @param {Buffer} buf 本机内容。
+ * @param {Map<string, Set<string>>} repoSessions 仓库里的会话索引。
+ * @param {string} snapshotRoot 仓库的 home/ 目录。
+ * @param {string[]} redactions 已脱敏的字段（累积，面板要显示数量）。
+ * @return {Buffer | null} 洗过的内容；不需要洗（或洗不出来）时 null。
+ */
+function redactAlreadyPushed(rel, buf, repoSessions, snapshotRoot, redactions) {
+  if (!alreadyInRepo(rel, repoSessions, snapshotRoot)) return null;
+  if (rel === 'bot/state.json') return null; // 那份走 redactStateText，已经有专门的处理
+  if (rel.endsWith('.zstd')) {
+    let frames;
+    try {
+      frames = decodeFrameParts(buf);
+    } catch {
+      return null;
+    }
+    if (frames.parts.length === 0) return null;
+    let total = 0;
+    const parts = frames.parts.map((part) => {
+      const text = part.toString('utf8');
+      const result = redactText(text);
+      total += result.count;
+      return Buffer.from(result.text, 'utf8');
+    });
+    if (total === 0) return null;
+    redactions.push(rel + '（' + total + ' 处）');
+    return encodeFrameParts(parts);
+  }
+  if (!isTextFile(rel)) return null;
+  const result = redactText(buf.toString('utf8'));
+  if (result.count === 0) return null;
+  redactions.push(rel + '（' + result.count + ' 处）');
+  return Buffer.from(result.text, 'utf8');
 }
 
 /**

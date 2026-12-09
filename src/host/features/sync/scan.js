@@ -57,6 +57,37 @@ export function isTextFile(rel) {
   return TEXT_EXT.test(rel);
 }
 
+/** 脱敏后写进去的占位符。 */
+export const REDACTED = '[已脱敏]';
+
+/**
+ * 把已知凭证形状就地替换成占位符。
+ *
+ * 用在哪里：仓库里**已经提交过**的历史。那时凭证已经进去了，拒绝对推是无用的
+ * —— 该做的是把工作区里的凭据洗干净，再让这次同步照常完成。
+ * 新内容（还没进过仓库的）仍然走 scanText 直接中止：宁可这次不同步，也不让
+ * 凭证第一次进入仓库。
+ *
+ * @param {string} text 文本。
+ * @returns {{text: string, count: number}} 脱敏后的文本与被替换的处数。
+ */
+export function redactText(text) {
+  let out = text;
+  let count = 0;
+  for (const pattern of PATTERNS) {
+    out = out.replace(new RegExp(pattern.re.source, pattern.re.flags.includes('g') ? pattern.re.flags : pattern.re.flags + 'g'), () => {
+      count += 1;
+      return REDACTED;
+    });
+  }
+  FIELD_PATTERN.lastIndex = 0;
+  out = out.replace(FIELD_PATTERN, (whole, key) => {
+    count += 1;
+    return '"' + key + '":"' + REDACTED + '"';
+  });
+  return { text: out, count: count };
+}
+
 /**
  * 扫一段文本。
  *

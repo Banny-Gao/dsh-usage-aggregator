@@ -762,6 +762,33 @@ const { compareAppendLog, isAppendLog, mergeAppendLog } = await load('append-log
   check('还原出的主线就是最后发言那份',
     readFileSync(join(fresh, mineRel)).equals(mineBuf) && readFileSync(join(fresh, theirsRel)).equals(theirsBuf));
 
+  // 已经推送过的凭证：导出时应改成脱敏，而不是永远中止（否则那台机器再也同步不了）。
+  const pushedId = 'session-pushed-secret';
+  const pushedRel = relOf(pushedId);
+  const secret = 'github_pat_' + '11AF4GMYA0htyvZiOwq4p8_bGOkPkCTagLM0RFP5AzVwTQFX2aIh1dACHjDTA3miMVHNCWD36JH9GaukFS';
+  const secretLog = (() => {
+    const head = JSON.stringify({ type: 'session', cwd: '/tmp/x' }) + '\n';
+    const ev = JSON.stringify({ type: 'user/message', seq: 1, data: { text: 'echo ' + secret } }) + '\n';
+    return Buffer.concat([zstdCompressSync(Buffer.from(head, 'utf8')), zstdCompressSync(Buffer.from(ev, 'utf8'))]);
+  })();
+  put(dsh, pushedRel, secretLog);
+  put(repoDir, join('home', pushedRel), secretLog);
+  const cleaned = await exportSnapshot({ home: dsh, repoDir: repoDir, profile: 'web', history: history, restorableOnly: true });
+  check('仓库里已推送过的凭证：导出不再中止', cleaned.aborted === false && cleaned.hits.length === 0, JSON.stringify(cleaned.hits));
+  const { decodeText: decodeSession } = await import(pathToFileURL(join(SYNC, 'session-file.js')).href);
+  const localText = decodeSession(readFileSync(join(dsh, pushedRel)), pushedRel);
+  const repoText = decodeSession(readFileSync(join(repoDir, 'home', pushedRel)), pushedRel);
+  check('本机那份被写成脱敏版', !localText.includes('github_pat_') && localText.includes('[已脱敏]'));
+  check('仓库快照也是一份脱敏版', !repoText.includes('github_pat_') && repoText.includes('[已脱敏]'));
+  check('脱敏没有把事件吃掉', localText.includes('user/message') && repoText.includes('user/message'));
+
+  // 反向：仓库里还没有的文件仍然中止（凭证不该第一次就进仓库）。
+  const freshId = 'session-new-secret';
+  const freshRel = relOf(freshId);
+  put(dsh, freshRel, secretLog);
+  const refused = await exportSnapshot({ home: dsh, repoDir: repoDir, profile: 'web', history: history, restorableOnly: true });
+  check('仓库里没有的凭证仍然中止导出', refused.aborted === true && refused.hits.length > 0, JSON.stringify(refused.hits));
+
   rmSync(root, { recursive: true, force: true });
 }
 

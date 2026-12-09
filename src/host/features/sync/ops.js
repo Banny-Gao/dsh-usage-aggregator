@@ -27,7 +27,7 @@ import { join } from 'node:path';
 import * as git from './git.js';
 import { collectSourceCwds, derivePathMap, mergePathMap } from './analyze.js';
 import { expandHome } from './paths.js';
-import { exportSnapshot } from './snapshot.js';
+import { cleanedCopy, exportSnapshot, forgetCleanCopies, scanRepoHistory } from './snapshot.js';
 import { restoreSnapshot } from './restore.js';
 import { mergeTeamFromRepo } from './team-runtime.js';
 import { normalizeSettings } from './settings.js';
@@ -233,6 +233,20 @@ export function createOps(deps) {
     const staged = await git.addAll(repoPath);
     if (!staged.ok) return { ok: false, stage: 'push', error: staged.error };
 
+    // 本次导出里清洗过的文件：内存副本已经是干净的，而磁盘上那份要等写回成功才算。
+    // 这里用只读的命令把**未清洗**的字节直接盖成清洗后的，不经工作区，
+    // 既不管磁盘上那份有没有写成功，也不会把原文先 stage 一遍。
+    const snapshotRoot = join(repoPath, SNAPSHOT_DIR);
+    for (const rel of statusResult.files) {
+      if (!rel.startsWith(SNAPSHOT_DIR + '/')) continue;
+      const clean = cleanedCopy(rel.slice(SNAPSHOT_DIR.length + 1));
+      if (clean === undefined) continue;
+      const written = await git.hashObjectWrite(repoPath, clean);
+      if (!written.ok) continue;
+      const mode = await git.fileMode(repoPath, rel);
+      await git.updateIndex(repoPath, mode, written.sha, rel);
+    }
+
     const machine = settings.machine !== '' ? settings.machine : hostName();
     // 提交信息是给人看的：用**本机时间**并带上偏移。用 toISOString 会写成 UTC，
     // 和旁边 git 自己记的 +0800 作者时间对不上 —— 一眼看去像差了 8 小时。
@@ -242,12 +256,19 @@ export function createOps(deps) {
 
     const pushed = await git.push(repoPath, settings.remote, settings.branch);
     if (!pushed.ok) return { ok: false, stage: 'push', error: pushed.error };
+
+    // 推完再查一遍历史：清洗只能让「下去以后」干净，已经推上去的提交还在那里。
+    const history = await scanRepoHistory(repoPath, git.git);
+    const dirty = history.hits.length > 0
+      ? `历史里还有 ${history.hits.length} 处早先提交过的凭证（文件：${history.hits.slice(0, 3).map((hit) => hit.file).join('、')}）：工作区已清理并推送，但旧提交仍在远端历史里`
+      : '';
     return {
       ok: true,
       stage: 'push',
-      detail: `已提交并推送 ${statusResult.files.length} 项变更`,
+      detail: `已提交并推送 ${statusResult.files.length} 项变更` + (dirty === '' ? '' : `；${dirty}`),
       committed: true,
       files: statusResult.files.length,
+      historyDirty: history.hits,
     };
   }
 

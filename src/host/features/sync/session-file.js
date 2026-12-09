@@ -117,6 +117,30 @@ function decodeFrames(buf) {
 }
 
 /**
+ * 逐个**完整帧**解压，外加尾帧状态（写回仓库前只认完整帧）。
+ *
+ * 与 decodeAllFrames 的区别：那个把帧拼成一整块，写回去时没法再按帧切开。
+ *
+ * @param {Buffer} buf 文件内容。
+ * @returns {{parts: Buffer[], tailPartial: boolean, damaged: boolean}} 解压结果。
+ */
+export function decodeFrameParts(buf) {
+  return decodeFrames(buf);
+}
+
+/**
+ * 把逐帧解压的结果重新压回去：每帧各自压缩、按顺序接上。
+ *
+ * 只在正文真的改过时才调用 —— 没改的文件原样用原字节，一个字节都不动。
+ *
+ * @param {Buffer[]} parts 各帧的 JSONL 原文。
+ * @returns {Buffer} 新的文件内容。
+ */
+export function encodeFrameParts(parts) {
+  return Buffer.concat(parts.map((part) => zstdCompressSync(part)));
+}
+
+/**
  * 逐帧解压并拼接（读全文用）。
  *
  * @param {Buffer} buf 文件内容。

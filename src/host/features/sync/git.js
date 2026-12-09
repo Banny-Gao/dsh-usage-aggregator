@@ -12,6 +12,10 @@
 //   · 非零退出**不抛异常**，把 stdout/stderr 原样交给上层决定怎么说话；
 //   · 永远不用 `git checkout --` / `reset --hard`：那是用户数据的兜底，不能由工具替人决定。
 
+import { unlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { runProcess } from '../../shared/cmd.js';
 
 /** git 命令默认超时（毫秒）。clone/push 走网络，给得比本地命令宽。 */
@@ -164,6 +168,67 @@ export async function addAll(dir) {
 export async function commit(dir, message) {
   const result = await git(['commit', '-m', message], { cwd: dir, timeoutMs: 60000 });
   return result.ok ? { ok: true, error: '' } : { ok: false, error: firstLine(result.stderr) || 'git commit 失败' };
+}
+
+/**
+ * 把一个 blob 直接写进对象库，返回它的 sha。
+ *
+ * 用在哪里：本次导出里清洗过的快照文件。它们已经在内存里变成干净的了，但磁盘上
+ * 那份还要等写回成功才算 —— 这里绕开工作区，让提交里的内容一定是清洗后的版本。
+ *
+ * 走临时文件而不是 stdin：runProcess 没有给子进程喂输入的通道，而快照里可能有几个
+ * MB 的会话日志，不适合塞进命令行。
+ *
+ * @param {string} dir 仓库。
+ * @param {Buffer} content 内容。
+ * @returns {Promise<{ok: boolean, sha: string, error: string}>} 结果。
+ */
+export async function hashObjectWrite(dir, content) {
+  let temp;
+  try {
+    temp = join(tmpdir(), 'dsh-sync-blob-' + randomUUID());
+    writeFileSync(temp, content, { mode: 0o600 });
+  } catch (error) {
+    return { ok: false, sha: '', error: String(error?.message ?? error) };
+  }
+  let result;
+  try {
+    result = await git(['hash-object', '-w', temp], { cwd: dir, timeoutMs: 60000 });
+  } finally {
+    try { unlinkSync(temp); } catch { /* 临时文件清不掉不影响结果 */ }
+  }
+  const sha = result.stdout.trim();
+  if (!result.ok || sha === '') return { ok: false, sha: '', error: result.stderr || 'git hash-object 失败' };
+  return { ok: true, sha: sha, error: '' };
+}
+
+/**
+ * 索引里某个路径的文件模式（100644 / 100755）。
+ *
+ * 拿不到时按普通文件处理：快照里的内容本来就都是普通文件。
+ *
+ * @param {string} dir 仓库。
+ * @param {string} rel 相对路径。
+ * @returns {Promise<string>} 模式。
+ */
+export async function fileMode(dir, rel) {
+  const result = await git(['ls-files', '--stage', '--', rel], { cwd: dir, timeoutMs: 20000 });
+  const mode = result.ok ? (result.stdout.split(' ')[0] ?? '') : '';
+  return /^[0-9]{6}$/.test(mode) ? mode : '100644';
+}
+
+/**
+ * 把（模式, blob sha）写进索引，不动工作区。
+ *
+ * @param {string} dir 仓库。
+ * @param {string} mode 模式。
+ * @param {string} sha blob sha。
+ * @param {string} rel 相对路径。
+ * @returns {Promise<{ok: boolean, error: string}>} 结果。
+ */
+export async function updateIndex(dir, mode, sha, rel) {
+  const result = await git(['update-index', '--add', '--cacheinfo', `${mode},${sha},${rel}`], { cwd: dir, timeoutMs: 20000 });
+  return { ok: result.ok, error: result.ok ? '' : result.stderr };
 }
 
 /**

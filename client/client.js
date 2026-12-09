@@ -3893,7 +3893,7 @@ var dshUsageAggregator = (function(exports) {
 	* @see src/client/index.js —— 聚合入口用同一套 define，聚合页自己也会显示构建时间。
 	*/
 	var BUILD_AT$1 = (function() {
-		return "2026-12-09 01:18:29";
+		return "2026-12-09 18:40:56";
 	})();
 	/**
 	* 根面板：接口列表 + 详情 + 接入。
@@ -11292,12 +11292,113 @@ var dshUsageAggregator = (function(exports) {
 		return loading;
 	}
 	/**
-	* 一张卡片。
+	* 被折叠的正文：读全文后重新切出卡片。
 	*
-	* @param {{content: string, generating: boolean, isJsonComplete: boolean, className: string}} props 属性。
-	* @returns {object} React 元素。
+	* ds-bot 对超过 20000 字符的 Bot 回答只把前 10 行 / 600 字符交给渲染器，围栏在中间
+	* 断开。这里不去点那个「显示全部」（它被渐隐 mask 一起裁掉了，几乎点不到），而是在
+	* 卡片自己这里按需取全文、重新切一遍：短回复里卡片照旧内联渲染，长回复里卡片完整。
+	*
+	* `load()` 成功返回全文时，`parts` 之前的段是渲染器给的前缀、之后才是补出来的；
+	* 读不到（历史消息只留了开头）就保持原样：没有卡片可画就只留文字，不能把「拿不到」变成空白。
+	*
+	* @param {object|undefined} overflow {load: () => Promise<{text?: string}|undefined>}
+	* @param {Array<{kind: string, text: string}>} parts 渲染器给的这一段。
+	* @returns {Array<{kind: string, text: string}>} 展示用的段。
+	*/
+	function useWholeSegments(overflow, parts) {
+		const [whole, setWhole] = useState(() => null);
+		const load = overflow !== null && overflow !== void 0 ? overflow.load : void 0;
+		const known = React.useMemo(() => {
+			return parts.length === 1 && parts[0].kind === "schema" && parts[0].text === "" ? [] : parts.slice();
+		}, [parts]);
+		useEffect(() => {
+			if (typeof load !== "function") return void 0;
+			let cancelled = false;
+			Promise.resolve().then(() => load()).then((value) => {
+				if (cancelled) return;
+				if (value !== null && typeof value === "object" && typeof value.text === "string") setWhole(value.text);
+			}).catch(() => {});
+			return () => {
+				cancelled = true;
+			};
+		}, [load]);
+		return React.useMemo(() => {
+			if (whole === null) return known;
+			const result = splitSchema(whole);
+			return result.hasSchema ? result.segments : known;
+		}, [whole, known]);
+	}
+	/**
+	* 渲染一段卡片或正文。
+	*
+	* @param {object} props 属性。
+	* @returns {object|null} React 元素。
+	*/
+	function CardAt(props) {
+		if (props.segment.kind === "text") {
+			const text = props.segment.text.trim();
+			return text === "" ? null : h("pre", { className: "dgb-card-text" }, text);
+		}
+		return h(CardElement, {
+			content: props.segment.text,
+			generating: props.segment.complete !== true,
+			isJsonComplete: props.segment.complete === true,
+			className: props.className
+		});
+	}
+	/**
+	* 一张卡片（入口）。
+	*
+	* 短回复：与以前一样，只画渲染器给出的那张卡。
+	* 被折叠的正文（`overflow`）：读回全文重切，由这个位置上的卡片把后面的段一起画出来 ——
+	* 气泡里只有「被折了多少」这一个位置，不能凭空多插节点。
+	*
+	* @param {{content: string, generating: boolean, isJsonComplete: boolean, className: string, overflow?: object, parts?: Array<object>, index?: number}} props 属性。
+	* @returns {object|null} React 元素。
 	*/
 	function GenuiCard(props) {
+		const parts = Array.isArray(props.parts) ? props.parts : null;
+		if (props.overflow !== void 0 && parts !== null) return h(CardSequence, {
+			...props,
+			parts: useWholeSegments(props.overflow, parts)
+		});
+		const segment = {
+			kind: "schema",
+			text: typeof props.content === "string" ? props.content : "",
+			complete: props.isJsonComplete !== false
+		};
+		return h(CardAt, {
+			segment,
+			className: props.className
+		});
+	}
+	/**
+	* 从第 `props.index` 段起画完（补出来的段都挂在这里）。
+	*
+	* @param {object} props 属性。
+	* @returns {object|null} React 元素。
+	*/
+	function CardSequence(props) {
+		const index = typeof props.index === "number" ? props.index : 0;
+		const nodes = [];
+		for (let at = index; at < props.parts.length; at += 1) {
+			const node = h(CardAt, {
+				segment: props.parts[at],
+				className: props.className
+			});
+			if (node === null) continue;
+			nodes.push(h(React.Fragment, { key: at }, node));
+		}
+		if (nodes.length === 0) return null;
+		return h(React.Fragment, null, nodes);
+	}
+	/**
+	* 一张卡片（元素本身）。
+	*
+	* @param {object} props 属性。
+	* @returns {object} React 元素。
+	*/
+	function CardElement(props) {
 		const content = typeof props.content === "string" ? props.content : "";
 		const generating = props.generating === true;
 		const complete = props.isJsonComplete !== false;
@@ -11406,6 +11507,7 @@ var dshUsageAggregator = (function(exports) {
 		"[data-dsh-genui-bridge=\"cards\"]{display:flex;flex-direction:column;gap:8px;background:transparent;}",
 		"[data-dsh-genui-bridge=\"cards\"] dsh-genui-card{display:block;margin:0;background:transparent;--tr-bubble-content-bg:transparent;--tr-container-bg-default:transparent;--tr-bubble-content-border:0;--tr-bubble-content-border-radius:0;--tr-bubble-content-box-shadow:none;--tr-bubble-content-padding:0;--tr-bubble-content-items-gap:10px;--tr-bubble-text-color:var(--bt-ink, var(--dsw-alias-label-primary));--tr-bubble-text-font-size:var(--bt-content-fs, 14px);--tr-bubble-text-line-height:var(--bt-line-height, calc(var(--bt-content-fs, 14px) + 10px));--tr-bubble-max-width:100%;--tr-bubble-gap:8px;--tr-bubble-list-gap:8px;}",
 		".dgb-plain-fallback{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;}",
+		".dgb-card-text{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:inherit;line-height:inherit;color:inherit;}",
 		".dgb-trace{font-size:11px;line-height:1.4;color:var(--dsw-alias-state-warn-primary);opacity:.75;margin-bottom:2px;}"
 	].join("\n");
 	/**
@@ -11418,6 +11520,118 @@ var dshUsageAggregator = (function(exports) {
 			"data-dsh-usage-aggregator": STYLE_ID,
 			dangerouslySetInnerHTML: { __html: CSS$1 }
 		});
+	}
+	// src/client/features/genui-bridge/preview.js
+	/** ds-bot 对 **Bot 回答**的折叠阈值：超过它就只剩前 10 行 / 600 字符。 */
+	var FOLD_HUGE = {
+		chars: 2e4,
+		lines: Infinity
+	};
+	/** 预览保留的行数。 */
+	var PREVIEW_LINES = 10;
+	/** 预览保留的字符数。 */
+	var PREVIEW_CHARS = 600;
+	/** 围栏起始（与 ds-bot 同一条正则）。 */
+	var FENCE = /^ {0,3}(`{3,}|~{3,})/;
+	/** 围栏结束：只有标记本身（可以带尾随空白）。 */
+	var CLOSE = /^ {0,3}(`{3,}|~{3,})\s*$/;
+	/**
+	* 在 `end` 处截断；末尾是高位代理时回退一位，避免把 emoji 劈成两半。
+	*
+	* @param {string} text 文本。
+	* @param {number} end 截断位置。
+	* @returns {string} 截断结果。
+	*/
+	function cutAt(text, end) {
+		const code = text.charCodeAt(end - 1);
+		return text.slice(0, code >= 55296 && code <= 56319 ? end - 1 : end);
+	}
+	/**
+	* 行数是否超过 `max`（数到够为止）。
+	*
+	* @param {string} text 文本。
+	* @param {number} max 上限。
+	* @returns {boolean} 是否超。
+	*/
+	function moreLines(text, max) {
+		let lines = 1;
+		for (let at = text.indexOf("\n"); at !== -1; at = text.indexOf("\n", at + 1)) if (++lines > max) return true;
+		return false;
+	}
+	/**
+	* ds-bot 会把这段正文折成什么样；不折返回 null。
+	*
+	* `limit` 取 ds-bot 同一场景下的阈值：Bot 回答传 {@link FOLD_HUGE}，
+	* 用户消息传 {@link FOLD_AT}。这里只算后半段截断结果，围栏闭合等 markdown 处理
+	* 不在内（我们只需要知道前缀到哪为止）。
+	*
+	* @param {string} text 完整正文。
+	* @param {{chars: number, lines: number}} [limit] 阈值。
+	* @returns {{head: string, start: number}|null} 预览与它在原文里的起点；不折为 null。
+	*/
+	function previewOf(text, limit = FOLD_HUGE) {
+		if (typeof text !== "string") return null;
+		if (text.length <= limit.chars && !moreLines(text, limit.lines)) return null;
+		const body = text.replace(/^(\s*\n)+/, "");
+		if (body.trim() === "") return null;
+		let head = body.split("\n", PREVIEW_LINES).join("\n");
+		if (head.length > PREVIEW_CHARS) {
+			const cut = head.lastIndexOf("\n", PREVIEW_CHARS);
+			head = cutAt(head, cut > 0 ? cut : PREVIEW_CHARS);
+		}
+		if (head.trim() === "") head = cutAt(body, PREVIEW_CHARS);
+		return {
+			head,
+			start: text.length - body.length,
+			marker: openFence(head.split("\n"))
+		};
+	}
+	/**
+	* 被切开的围栏会在预览里留下一个**裸标记**（ds-bot 去掉了语言）。
+	*
+	* 判断「渲染器给的这段是不是折叠预览」时不能只看有没有卡片围栏 —— 预览里围栏的
+	* 语言很可能已经被切掉，schemaJson 这几个字根本不在里面。
+	*
+	* @param {string} text 一段正文。
+	* @returns {boolean} 是否含围栏标记。
+	*/
+	function hasFence(text) {
+		return typeof text === "string" && text.split("\n").some((line) => FENCE.test(line));
+	}
+	/**
+	* 正文末尾是不是 ds-bot 的折叠接缝。
+	*
+	* 折过之后末行一定带着围栏，而且是这两种之一（v0.4.9 实测）：
+	*   · 还带着语言的围栏：`...\n\`\`\`schemaJson`；
+	*   · 去掉语言的裸标记 + 空行 + 闭合标记：`...\n\`\`\`\n\n\`\`\``。
+	* 完整的卡片消息末行是正文（或整段就以围栏收尾，那条围栏前面还有内容），不会命中。
+	*
+	* @param {string[]} tail 正文的最后几行（最多三行）。
+	* @returns {boolean} 是否是折叠接缝。
+	*/
+	function isFoldSeam(tail) {
+		if (!Array.isArray(tail) || tail.length === 0) return false;
+		const last = tail[tail.length - 1];
+		if (typeof last !== "string" || !FENCE.test(last)) return false;
+		if (last !== last.trim()) return true;
+		if (last.replace(/^\s*/, "").length > 3) return true;
+		return (tail.length >= 3 ? tail[tail.length - 2] : "").trim() === "";
+	}
+	/**
+	* 预览里还没闭合的那条围栏标记（与 ds-bot 的 openedFence 同口径）。
+	*
+	* @param {string[]} lines 预览的各行。
+	* @returns {string|null} 围栏标记；没有未闭合的围栏为 null。
+	*/
+	function openFence(lines) {
+		let open = null;
+		for (const line of lines) {
+			const marker = FENCE.exec(line)?.[1];
+			if (marker === void 0) continue;
+			if (open === null) open = marker;
+			else if (CLOSE.test(line)) open = null;
+		}
+		return open;
 	}
 	// src/client/features/genui-bridge/delegate.js
 	/** 槽位名。 */
@@ -11552,6 +11766,10 @@ var dshUsageAggregator = (function(exports) {
 	* 判据复用切分器（genui-check 里有 20 多项断言守着）：只要有一块正文能切出真卡片，
 	* 这一行就交给 genui。
 	*
+	* 被 ds-bot 折叠过的正文要另判：围栏语言可能已经被切掉、JSON 也不完整，切分器
+	* 认不出来（实测：含卡片的 2 万字符回答被折后，切分器一张都切不出）。那种情况下
+	* 围栏本身就是「这里有卡片」的证据。
+	*
 	* @param {object} node Chat 节点。
 	* @returns {boolean} 是否含卡片。
 	*/
@@ -11562,8 +11780,41 @@ var dshUsageAggregator = (function(exports) {
 			if (block === null || block === void 0 || block.kind !== "text") continue;
 			if (typeof block.text !== "string") continue;
 			if (splitSchema(block.text).hasSchema) return true;
+			if (hasFence(block.text) && isCutBlock(node, block.text)) return true;
 		}
 		return false;
+	}
+	/**
+	* 节点带来的「整段回答」读取口（ds-bot 的 useFold 挂在 props 上，形如
+	* `{length, load}`）。没有（历史消息只留了开头、或别的渲染器）就返回 undefined。
+	*
+	* @param {object} props 槽位交给我们的 owner props。
+	* @returns {{load: () => Promise<{text?: string}|undefined>}|undefined} 读取口。
+	*/
+	function wholeOf(props) {
+		const whole = props === null || props === void 0 ? void 0 : props.whole;
+		if (whole === null || typeof whole !== "object" || typeof whole.load !== "function") return void 0;
+		return { load: () => whole.load() };
+	}
+	/**
+	* 一块正文是「ds-bot 折叠后的开头」吗。
+	*
+	* 条件：这一行不在流式输出、正文里有围栏、这一块已经短到不会再折，且末行是
+	* ds-bot 折叠后留下的接缝（见 preview.isFoldSeam）。命中就意味着渲染器只拿到了
+	* 开头，后面的卡与文字都在气泡外面。
+	*
+	* @param {object|undefined} node Chat 节点。
+	* @param {string} text 这一块正文。
+	* @returns {boolean} 是否被折叠。
+	*/
+	function isCutBlock(node, text) {
+		if (node === null || node === void 0) return false;
+		const data = node.data;
+		if (data === null || typeof data !== "object" || data.status === "running") return false;
+		if (!hasFence(text)) return false;
+		if (previewOf(text) !== null) return false;
+		const lines = text.split("\n");
+		return hasFence(text) && isFoldSeam(lines.slice(-3));
 	}
 	/**
 	* 把一个节点的正文拆成「词句块」与「卡片」两部分。
@@ -11572,10 +11823,14 @@ var dshUsageAggregator = (function(exports) {
 	* 页面上仍是代码块）。而它的 markdown 渲染、标签、图片这些又确实好用 —— 于是分工：
 	* 剥掉 schema 围栏后的正文继续交给它渲染，卡片由我们自己挂（`<dsh-genui-card>`）。
 	*
+	* `overflow` 出现在「正文本就是 ds-bot 折叠后的开头」时：卡片拿到读全文的 `load()`
+	* 与完整的段列表，由它把前缀之后的卡与文字补出来（见 card.js 的 useWholeSegments）。
+	*
 	* @param {object} node Chat 节点。
-	* @returns {{proseBlocks: Array<object>, cards: Array<{text: string, complete: boolean}>}} 拆分结果。
+	* @param {object} [load] {load: () => Promise<{text?: string}|undefined>}，节点带着 whole 时才有。
+	* @returns {{proseBlocks: Array<object>, cards: Array<{text: string, complete: boolean, overflow?: object, parts?: Array<object>, index?: number}>}} 拆分结果。
 	*/
-	function splitNode(node) {
+	function splitNode(node, load) {
 		const blocks = node === null || node === void 0 ? void 0 : node.data?.blocks;
 		if (!Array.isArray(blocks)) return {
 			proseBlocks: [],
@@ -11589,18 +11844,40 @@ var dshUsageAggregator = (function(exports) {
 				continue;
 			}
 			const result = splitSchema(block.text);
-			if (!result.hasSchema) {
+			const overflow = load !== void 0 && isCutBlock(node, block.text) ? load : void 0;
+			if (!result.hasSchema && overflow === void 0) {
 				proseBlocks.push(block);
 				continue;
 			}
 			const prose = result.segments.filter((segment) => segment.kind === "text").map((segment) => segment.text).join("\n\n");
-			if (prose.trim() !== "") proseBlocks.push({
+			if (prose.trim() !== "" && overflow === void 0) proseBlocks.push({
 				...block,
 				text: prose
 			});
-			for (const segment of result.segments) if (segment.kind === "schema") cards.push({
+			const parts = result.segments.map((segment) => ({
+				kind: segment.kind,
 				text: segment.text,
 				complete: segment.complete
+			}));
+			if (overflow !== void 0 && !cards.some((card) => card.overflow === overflow)) cards.push({
+				text: "",
+				complete: false,
+				overflow,
+				parts,
+				index: 0
+			});
+			result.segments.forEach((segment, index) => {
+				if (segment.kind !== "schema") return;
+				cards.push(overflow === void 0 ? {
+					text: segment.text,
+					complete: segment.complete
+				} : {
+					text: segment.text,
+					complete: segment.complete,
+					overflow,
+					parts,
+					index
+				});
 			});
 		}
 		return {
@@ -11629,7 +11906,7 @@ var dshUsageAggregator = (function(exports) {
 			const wantsCards = nodeHasCards(node);
 			const target = wantsCards ? genui ?? winner : winner;
 			React.useEffect(() => {
-				if (wantsCards) console.info("[dsh-usage-aggregator/genui-bridge] rendered card row → " + (genui !== null ? "genui" : dsbot !== null ? "ds-bot" : "fallback"));
+				if (wantsCards) console.info("[dsh-usage-aggregator/genui-bridge] rendered card row → " + (genui !== null ? "genui" : winner !== null ? describe(winner) : "fallback"));
 				state$1.hasGenui = genui !== null;
 				state$1.hasDsbot = pick(entries, DSBOT_PRIORITY) !== null;
 				if (wantsCards) state$1.withCards += 1;
@@ -11642,7 +11919,7 @@ var dshUsageAggregator = (function(exports) {
 				entries
 			]);
 			if (wantsCards && target !== null) {
-				const { proseBlocks, cards } = splitNode(node);
+				const { proseBlocks, cards } = splitNode(node, wholeOf(props));
 				const nodes = [];
 				if (proseBlocks.length > 0) {
 					const proseNode = {
@@ -11663,7 +11940,12 @@ var dshUsageAggregator = (function(exports) {
 					className: "dgb-card",
 					content: cards[at].text,
 					generating: cards[at].complete !== true,
-					isJsonComplete: cards[at].complete === true
+					isJsonComplete: cards[at].complete === true,
+					...cards[at].overflow === void 0 ? {} : {
+						overflow: cards[at].overflow,
+						parts: cards[at].parts,
+						index: cards[at].index
+					}
 				}));
 				return h("div", { "data-dsh-genui-bridge": "cards" }, [h(Styles$1, { key: "styles" })].concat(nodes));
 			}
@@ -12314,7 +12596,7 @@ var dshUsageAggregator = (function(exports) {
 	* 由 vite 的 define 注入。页面上显示它，是为了回答「我改了代码，怎么没生效」——
 	* 看到旧时间戳就知道进程里的还是旧产物。
 	*/
-	var BUILD_AT = "2026-12-09 01:18:29";
+	var BUILD_AT = "2026-12-09 18:40:56";
 	/**
 	* 声明要等的服务。
 	*

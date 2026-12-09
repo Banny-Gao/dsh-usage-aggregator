@@ -16,6 +16,7 @@
 //                      所以卡片上的按钮不响应；这是已知限制）
 
 import { React, h, useEffect, useRef, useState } from '../../runtime.js';
+import { splitSchema } from './split.js';
 
 /** 自定义元素标签名（与 genui 运行时同一字符串）。 */
 const CARD_TAG = 'dsh-genui-card';
@@ -73,12 +74,119 @@ export function ensureRuntime() {
 }
 
 /**
- * 一张卡片。
+ * 被折叠的正文：读全文后重新切出卡片。
  *
- * @param {{content: string, generating: boolean, isJsonComplete: boolean, className: string}} props 属性。
- * @returns {object} React 元素。
+ * ds-bot 对超过 20000 字符的 Bot 回答只把前 10 行 / 600 字符交给渲染器，围栏在中间
+ * 断开。这里不去点那个「显示全部」（它被渐隐 mask 一起裁掉了，几乎点不到），而是在
+ * 卡片自己这里按需取全文、重新切一遍：短回复里卡片照旧内联渲染，长回复里卡片完整。
+ *
+ * `load()` 成功返回全文时，`parts` 之前的段是渲染器给的前缀、之后才是补出来的；
+ * 读不到（历史消息只留了开头）就保持原样：没有卡片可画就只留文字，不能把「拿不到」变成空白。
+ *
+ * @param {object|undefined} overflow {load: () => Promise<{text?: string}|undefined>}
+ * @param {Array<{kind: string, text: string}>} parts 渲染器给的这一段。
+ * @returns {Array<{kind: string, text: string}>} 展示用的段。
+ */
+function useWholeSegments(overflow, parts) {
+  const [whole, setWhole] = useState(() => null);
+  const load = overflow !== null && overflow !== undefined ? overflow.load : undefined;
+  // 读全文是异步的，首帧必须在**同一个位置**返回与之后一样多的节点：
+  // 卡片里用了 useLayoutEffect，首帧换成别的元素会让 React 直接抛错。
+  // 所以读之前先用渲染器给的前缀占位，读回来再整体替换。
+  const known = React.useMemo(() => {
+    // 首帧还没有卡片（围栏被切在半路）：只占位置，等全文回来再画 —— 先画一张空卡
+    // 会让 genui 运行时吐出「显示异常」。genui-check 里有断言守着。
+    const placeholder = parts.length === 1 && parts[0].kind === 'schema' && parts[0].text === '';
+    return placeholder ? [] : parts.slice();
+  }, [parts]);
+  useEffect(() => {
+    if (typeof load !== 'function') return undefined;
+    let cancelled = false;
+    Promise.resolve()
+      .then(() => load())
+      .then((value) => {
+        if (cancelled) return;
+        if (value !== null && typeof value === 'object' && typeof value.text === 'string') setWhole(value.text);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [load]);
+  return React.useMemo(() => {
+    if (whole === null) return known;
+    const result = splitSchema(whole);
+    return result.hasSchema ? result.segments : known;
+  }, [whole, known]);
+}
+
+/**
+ * 渲染一段卡片或正文。
+ *
+ * @param {object} props 属性。
+ * @returns {object|null} React 元素。
+ */
+function CardAt(props) {
+  if (props.segment.kind === 'text') {
+    const text = props.segment.text.trim();
+    return text === '' ? null : h('pre', { className: 'dgb-card-text' }, text);
+  }
+  return h(CardElement, {
+    content: props.segment.text,
+    generating: props.segment.complete !== true,
+    isJsonComplete: props.segment.complete === true,
+    className: props.className,
+  });
+}
+
+/**
+ * 一张卡片（入口）。
+ *
+ * 短回复：与以前一样，只画渲染器给出的那张卡。
+ * 被折叠的正文（`overflow`）：读回全文重切，由这个位置上的卡片把后面的段一起画出来 ——
+ * 气泡里只有「被折了多少」这一个位置，不能凭空多插节点。
+ *
+ * @param {{content: string, generating: boolean, isJsonComplete: boolean, className: string, overflow?: object, parts?: Array<object>, index?: number}} props 属性。
+ * @returns {object|null} React 元素。
  */
 export function GenuiCard(props) {
+  const parts = Array.isArray(props.parts) ? props.parts : null;
+  if (props.overflow !== undefined && parts !== null) {
+    return h(CardSequence, { ...props, parts: useWholeSegments(props.overflow, parts) });
+  }
+  const segment = {
+    kind: 'schema',
+    text: typeof props.content === 'string' ? props.content : '',
+    complete: props.isJsonComplete !== false,
+  };
+  return h(CardAt, { segment, className: props.className });
+}
+
+/**
+ * 从第 `props.index` 段起画完（补出来的段都挂在这里）。
+ *
+ * @param {object} props 属性。
+ * @returns {object|null} React 元素。
+ */
+function CardSequence(props) {
+  const index = typeof props.index === 'number' ? props.index : 0;
+  const nodes = [];
+  for (let at = index; at < props.parts.length; at += 1) {
+    const node = h(CardAt, { segment: props.parts[at], className: props.className });
+    if (node === null) continue;
+    nodes.push(h(React.Fragment, { key: at }, node));
+  }
+  if (nodes.length === 0) return null;
+  return h(React.Fragment, null, nodes);
+}
+
+/**
+ * 一张卡片（元素本身）。
+ *
+ * @param {object} props 属性。
+ * @returns {object} React 元素。
+ */
+function CardElement(props) {
   const content = typeof props.content === 'string' ? props.content : '';
   const generating = props.generating === true;
   const complete = props.isJsonComplete !== false;

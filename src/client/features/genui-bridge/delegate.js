@@ -24,6 +24,7 @@ import { React, h } from '../../runtime.js';
 import { splitSchema } from './split.js';
 import { GenuiCard } from './card.js';
 import { Styles } from './styles.js';
+import { hasFence, isFoldSeam, previewOf } from './preview.js';
 
 /** 槽位名。 */
 const SLOT = 'conversation.chat.node';
@@ -173,6 +174,10 @@ function stillRegistered(ctx) {
  * 判据复用切分器（genui-check 里有 20 多项断言守着）：只要有一块正文能切出真卡片，
  * 这一行就交给 genui。
  *
+ * 被 ds-bot 折叠过的正文要另判：围栏语言可能已经被切掉、JSON 也不完整，切分器
+ * 认不出来（实测：含卡片的 2 万字符回答被折后，切分器一张都切不出）。那种情况下
+ * 围栏本身就是「这里有卡片」的证据。
+ *
  * @param {object} node Chat 节点。
  * @returns {boolean} 是否含卡片。
  */
@@ -183,8 +188,50 @@ export function nodeHasCards(node) {
     if (block === null || block === undefined || block.kind !== 'text') continue;
     if (typeof block.text !== 'string') continue;
     if (splitSchema(block.text).hasSchema) return true;
+    if (hasFence(block.text) && isCutBlock(node, block.text)) return true;
   }
   return false;
+}
+
+/**
+ * 节点带来的「整段回答」读取口（ds-bot 的 useFold 挂在 props 上，形如
+ * `{length, load}`）。没有（历史消息只留了开头、或别的渲染器）就返回 undefined。
+ *
+ * @param {object} props 槽位交给我们的 owner props。
+ * @returns {{load: () => Promise<{text?: string}|undefined>}|undefined} 读取口。
+ */
+function wholeOf(props) {
+  const whole = props === null || props === undefined ? undefined : props.whole;
+  if (whole === null || typeof whole !== 'object' || typeof whole.load !== 'function') return undefined;
+  return { load: () => whole.load() };
+}
+
+/**
+ * 一块正文是「ds-bot 折叠后的开头」吗。
+ *
+ * 条件：这一行不在流式输出、正文里有围栏、这一块已经短到不会再折，且末行是
+ * ds-bot 折叠后留下的接缝（见 preview.isFoldSeam）。命中就意味着渲染器只拿到了
+ * 开头，后面的卡与文字都在气泡外面。
+ *
+ * @param {object|undefined} node Chat 节点。
+ * @param {string} text 这一块正文。
+ * @returns {boolean} 是否被折叠。
+ */
+export function isCutBlock(node, text) {
+  if (node === null || node === undefined) return false;
+  const data = node.data;
+  // 正在流式输出时不判（那时还没有折叠）。
+  if (data === null || typeof data !== 'object' || data.status === 'running') return false;
+  // 不能拿「有没有 schemaJson」当判据：被切开的围栏语言已经没了，预览里只剩裸标记。
+  if (!hasFence(text)) return false;
+  // 判据：这一块已经短到不再折，但围栏还撑着。正常的卡片消息不会命中 ——
+  // 围栏里本来就有换行，整段远不到阈值时 previewOf 返回 null，而它的围栏是成对的。
+  // 被 ds-bot 折过的开头同样很短、而且末行一定还带着围栏（实测两种：围栏带语言，
+  // 或去掉语言后的裸标记 + 空行 + 闭合标记）。
+  // 前缀比对在这里用不了：折过的开头不足以重新算出同一份预览（围栏语言已丢）。
+  if (previewOf(text) !== null) return false;
+  const lines = text.split('\n');
+  return hasFence(text) && isFoldSeam(lines.slice(-3));
 }
 
 /**
@@ -194,10 +241,14 @@ export function nodeHasCards(node) {
  * 页面上仍是代码块）。而它的 markdown 渲染、标签、图片这些又确实好用 —— 于是分工：
  * 剥掉 schema 围栏后的正文继续交给它渲染，卡片由我们自己挂（`<dsh-genui-card>`）。
  *
+ * `overflow` 出现在「正文本就是 ds-bot 折叠后的开头」时：卡片拿到读全文的 `load()`
+ * 与完整的段列表，由它把前缀之后的卡与文字补出来（见 card.js 的 useWholeSegments）。
+ *
  * @param {object} node Chat 节点。
- * @returns {{proseBlocks: Array<object>, cards: Array<{text: string, complete: boolean}>}} 拆分结果。
+ * @param {object} [load] {load: () => Promise<{text?: string}|undefined>}，节点带着 whole 时才有。
+ * @returns {{proseBlocks: Array<object>, cards: Array<{text: string, complete: boolean, overflow?: object, parts?: Array<object>, index?: number}>}} 拆分结果。
  */
-export function splitNode(node) {
+export function splitNode(node, load) {
   const blocks = node === null || node === undefined ? undefined : node.data?.blocks;
   if (!Array.isArray(blocks)) return { proseBlocks: [], cards: [] };
 
@@ -209,15 +260,29 @@ export function splitNode(node) {
       continue;
     }
     const result = splitSchema(block.text);
-    if (!result.hasSchema) {
+    // 被折叠：整行由卡片接着画（卡片不能重排到 prefix 之前，否则就是凭空插了一段）。
+    // 判它要放在切分之前：围栏语言早被切掉，切分器什么都切不出来。
+    const overflow = load !== undefined && isCutBlock(node, block.text) ? load : undefined;
+    if (!result.hasSchema && overflow === undefined) {
       proseBlocks.push(block);
       continue;
     }
     const prose = result.segments.filter((segment) => segment.kind === 'text').map((segment) => segment.text).join('\n\n');
-    if (prose.trim() !== '') proseBlocks.push({ ...block, text: prose });
-    for (const segment of result.segments) {
-      if (segment.kind === 'schema') cards.push({ text: segment.text, complete: segment.complete });
+    // 被折叠时，这块正文的每一段都挂在卡片后面（由它按顺序画完），不能再给 genui
+    // 渲染一遍 —— 否则同一段文字会出现两次。
+    if (prose.trim() !== '' && overflow === undefined) proseBlocks.push({ ...block, text: prose });
+    const parts = result.segments.map((segment) => ({ kind: segment.kind, text: segment.text, complete: segment.complete }));
+    // 被折叠的开头常常切不出一张「真卡片」（围栏语言没了、JSON 也不完整），但它是卡片
+    // 的证据：这一行仍要交给卡片渲染，由它读回全文补出完整的卡。
+    if (overflow !== undefined && !cards.some((card) => card.overflow === overflow)) {
+      cards.push({ text: '', complete: false, overflow, parts, index: 0 });
     }
+    result.segments.forEach((segment, index) => {
+      if (segment.kind !== 'schema') return;
+      cards.push(overflow === undefined
+        ? { text: segment.text, complete: segment.complete }
+        : { text: segment.text, complete: segment.complete, overflow, parts, index });
+    });
   }
   return { proseBlocks, cards };
 }
@@ -247,7 +312,7 @@ function createDelegateComponent(ctx) {
 
     React.useEffect(() => {
       if (wantsCards) {
-        console.info('[dsh-usage-aggregator/genui-bridge] rendered card row → ' + (genui !== null ? 'genui' : (dsbot !== null ? 'ds-bot' : 'fallback')));
+        console.info('[dsh-usage-aggregator/genui-bridge] rendered card row → ' + (genui !== null ? 'genui' : (winner !== null ? describe(winner) : 'fallback')));
       }
       state.hasGenui = genui !== null;
       state.hasDsbot = pick(entries, DSBOT_PRIORITY) !== null;
@@ -260,7 +325,8 @@ function createDelegateComponent(ctx) {
 
     // 含卡片：正文交 genui（它擅长 markdown/标签/图片），卡片由我们自己挂。
     if (wantsCards && target !== null) {
-      const { proseBlocks, cards } = splitNode(node);
+      // ds-bot 把整段回答挂在节点上（whole）：被折叠时卡片靠它读回全文，把后面的卡补出来。
+      const { proseBlocks, cards } = splitNode(node, wholeOf(props));
       const nodes = [];
       if (proseBlocks.length > 0) {
         const proseNode = {
@@ -276,6 +342,7 @@ function createDelegateComponent(ctx) {
           content: cards[at].text,
           generating: cards[at].complete !== true,
           isJsonComplete: cards[at].complete === true,
+          ...(cards[at].overflow === undefined ? {} : { overflow: cards[at].overflow, parts: cards[at].parts, index: cards[at].index }),
         }));
       }
       // ⚠️ 样式表必须随卡片一起挂进会话 —— 之前只挂在设置页里，

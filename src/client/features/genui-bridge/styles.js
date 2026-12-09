@@ -64,6 +64,8 @@ const CSS = [
     + '--tr-bubble-gap:8px;'
     + '--tr-bubble-list-gap:8px;}',
   '.dgb-plain-fallback{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;}',
+  // 被折叠的正文补出来的那几段（在卡片之后，见 card.js 的 CardSequence）。
+  '.dgb-card-text{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:inherit;line-height:inherit;color:inherit;}',
   '.dgb-trace{font-size:11px;line-height:1.4;color:var(--dsw-alias-state-warn-primary);opacity:.75;margin-bottom:2px;}',
 ].join('\n');
 

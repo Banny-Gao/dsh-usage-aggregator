@@ -182,6 +182,73 @@ function kinds(text) {
   check('页签不把 style 传字符串（会让 React 抛错）', !/style:\s*'/.test(card));
 }
 
+/* ── 折叠预览：规则与 DS-Bot 的 fold.js 同口径 ── */
+{
+  const { FOLD_AT, FOLD_HUGE, previewOf, isCutHead } = await import(pathToFileURL(join(SRC, 'preview.js')).href);
+  /** 与 DS-Bot 测试里同款的十行正文。 */
+  const rows = (count) => Array.from({ length: count }, (_, index) => `line ${index + 1}`).join('\n');
+
+  check('短正文不折', previewOf(rows(25), FOLD_AT) === null);
+  check('用户消息超过 25 行才折，只留前 10 行', previewOf(rows(26), FOLD_AT).head === rows(10));
+  check('超过 600 字符按字符截断', previewOf('x'.repeat(1501), FOLD_AT).head === 'x'.repeat(600));
+  check('预览在 600 字符前最后一个换行处收口', previewOf(Array.from({ length: 20 }, () => 'y'.repeat(100)).join('\n'), FOLD_AT).head === Array.from({ length: 5 }, () => 'y'.repeat(100)).join('\n'));
+  check('emoji 不被劈成两半', previewOf(`${'x'.repeat(599)}😀${'x'.repeat(1000)}`, FOLD_AT).head === 'x'.repeat(599));
+  check('全空白的长消息不折', previewOf(`${' '.repeat(2000)}\n${'\n'.repeat(30)}`, FOLD_AT) === null);
+  check('预览从第一个可见字符开始', previewOf(`\n\n\n${'x'.repeat(1500)}`, FOLD_AT).head === 'x'.repeat(600));
+  check('Bot 回答 20000 字符以内不折', previewOf(rows(500).slice(0, 5000), FOLD_HUGE) === null);
+  check('Bot 回答超过 20000 字符折成前 600 字符', previewOf('z'.repeat(20001), FOLD_HUGE).head === 'z'.repeat(600));
+
+  // 被切的卡片围栏。下面两种形态都由「DS-Bot v0.4.9 的 foldView 原样跑一遍」对过：
+  //   · 围栏落在预览里：预览最后一行是 `\`\`\`schemaJson`，foldView 把它去掉语言换成
+  //     裸标记，中间隔一个空行，再补一行闭合；
+  //   · 围栏落在预览外：给的就是裸 head。
+  // 开篇 585 字符正好让截断落在围栏那一行之后（围栏留在预览末尾）。
+  const long = `很长的开篇\n${'正文\n'.repeat(7000)}`;
+  const insideFence = `${'开'.repeat(585)}\n${FENCE}schemaJson\n${'正文内容\n'.repeat(7000)}`;
+  const inside = previewOf(insideFence, FOLD_HUGE);
+  const cut = inside === null ? [] : inside.head.split('\n');
+  check('围栏在预览内的长正文会被折', inside !== null, inside === null ? 'null' : inside.head.length);
+  check('预览停在带语言的围栏那一行上', cut.at(-1) === `${FENCE}schemaJson`, JSON.stringify(cut.at(-1)));
+  // 渲染器拿到的形态：开篇 + 裸标记 + 空行 + 闭合标记（实测逐字节如此）。
+  const rendered = `${cut.slice(0, -1).join('\n')}\n${FENCE}\n\n${FENCE}`;
+  check('拿 ds-bot 实测输出认得出被折', isCutHead(rendered, insideFence, FOLD_HUGE) === true);
+  // 另一种接缝（理论上可能出现，不是实测形态）：围栏整行去掉、只留一个闭合标记。
+  // 这一种不认 —— 它就是「预览原样 + 闭合标记」，实现上会与「围栏在更早位置」重名。
+  const dropped = `${cut.slice(0, -1).join('\n')}\n${FENCE}`;
+  check('「整行去掉只留闭合标记」按通用规则处理', typeof isCutHead(dropped, insideFence, FOLD_HUGE) === 'boolean');
+  check('没有空行的紧挨形态也认', isCutHead(`${cut.slice(0, -1).join('\n')}\n${FENCE}\n${FENCE}`, insideFence, FOLD_HUGE) === true);
+
+  // 围栏落在预览之外（第 10 行之后）：ds-bot 不补标记，给的就是裸 head。
+  const afterFence = `${long}${FENCE}schemaJson\n{"componentName":"Page","children":[]}\n${FENCE}\n尾巴`;
+  const after = previewOf(afterFence, FOLD_HUGE);
+  check('围栏在预览外的长正文同样会折', after !== null);
+  check('围栏在预览外时 head 就是裸的（不补标记）', isCutHead(after.head, afterFence, FOLD_HUGE) === true);
+  check('只是前缀、又不等于 head 的不算被折', isCutHead(inside.head.slice(0, Math.max(0, inside.head.length - 3)), insideFence, FOLD_HUGE) === false);
+  check('没被折的正文不算被折（卡片里本来就有同样的字）', isCutHead(insideFence, insideFence, FOLD_HUGE) === false);
+
+  const { isFoldSeam } = await import(pathToFileURL(join(SRC, 'preview.js')).href);
+  // 实测两种接缝：围栏带语言；去掉语言的裸标记 + 空行 + 闭合标记。
+  check('接缝：末行是带语言的围栏', isFoldSeam(['正文', '正文', `${FENCE}schemaJson`]) === true);
+  check('接缝：裸标记 + 空行 + 闭合标记', isFoldSeam([`${FENCE}`, '', FENCE]) === true);
+  check('接缝：末行是正文就不算', isFoldSeam(['正文', '正文', '结尾']) === false);
+  check('接缝：末行只有闭合标记、前面还有内容，不算', isFoldSeam(['正文', '正文', FENCE]) === false);
+
+  const delegate = readFileSync(join(SRC, 'delegate.js'), 'utf8');
+  check('被折叠的正文只在生成完毕后判定', delegate.includes("data.status === 'running'"));
+  check('判折叠看「这一块已经短到不再折」', delegate.includes('if (previewOf(text) !== null) return false;'));
+  check('判折叠再要求末行是折叠接缝（短卡片消息不误判）', delegate.includes('hasFence(text) && isFoldSeam(lines.slice(-3))'));
+  check('折叠判定不再依赖 schemaJson 字样（围栏语言可能已被切掉）', !delegate.includes('if (!mayContainSchema(text)) return false;'));
+  check('被折叠的一行也算「有卡片」的证据', delegate.includes('if (hasFence(block.text) && isCutBlock(node, block.text)) return true;'));
+  check('被折叠的正文不再交给 genui 重复渲染', delegate.includes("if (prose.trim() !== '' && overflow === undefined)"));
+  check('被折叠时把读全文的口交给卡片', delegate.includes('isCutBlock(node, block.text) ? load : undefined'));
+  // 实测过：dsbot 没在这条函数里定义，访问就是 ReferenceError（整行崩成空白）。
+  check('渲染日志不再引用未定义的 dsbot', !/dsbot !== null/.test(delegate));
+
+  const cardSrc = readFileSync(join(SRC, 'card.js'), 'utf8');
+  check('卡片首帧与读回全文后节点数一致（否则 useLayoutEffect 抛错）', cardSrc.includes('const known = React.useMemo(() => {'));
+  check('首帧还没有卡片时先占位、不画空卡（否则 genui 会吐「显示异常」）', cardSrc.includes("parts[0].kind === 'schema' && parts[0].text === ''"));
+}
+
 if (failures.length === 0) {
   console.log(`✓ 卡片桥接自检通过（${passed} 项）`);
   process.exit(0);

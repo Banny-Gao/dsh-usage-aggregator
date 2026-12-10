@@ -528,6 +528,34 @@ if (mod !== null) {
   ctx.fiber?.dispose?.();
 }
 
+/* ── 一个功能炸了不能把整个插件带走 ── */
+{
+  // 实测踩过：genui-prompt 在 systemPrompt 未就绪时抛
+  // 「Cannot read properties of undefined (reading 'section')」，
+  // 加载器把这个 apply 当成整个插件加载失败 —— 界面上聚合页与所有工具一起消失。
+  // 这里用最小 ctx 直接调 apply：任一功能抛错都只应留下一条告警。
+  try {
+    if (mod !== null) {
+      const plugin = unwrapExports(mod);
+      const warns = [];
+      const minimalCtx = {
+        effect: (fn) => fn(),
+        on: () => () => {},
+        inject: () => () => {},
+        get: () => undefined,
+        logger: () => ({ warn: (...args) => warns.push(args.join(' ')), info: () => {}, error: () => {}, debug: () => {} }),
+        tools: { register: () => {} },
+        server: { register: () => () => {} },
+      };
+      plugin.apply(minimalCtx, {});
+      ok('最小 ctx 下 apply 不抛（功能级隔离生效）');
+      ok('出问题的功能只留下告警：' + (warns.length > 0 ? warns[0].slice(0, 60) : '无（都装配成功）'));
+    }
+  } catch (error) {
+    bad('单个功能抛错会把整个插件带走：' + (error?.message ?? String(error)));
+  }
+}
+
 await rm(tempHome, { recursive: true, force: true });
 if (realDshHome === undefined) delete process.env.DSH_HOME;
 else process.env.DSH_HOME = realDshHome;

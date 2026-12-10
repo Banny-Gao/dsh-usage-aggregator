@@ -27,7 +27,7 @@ import { join } from 'node:path';
 import * as git from './git.js';
 import { collectSourceCwds, derivePathMap, mergePathMap } from './analyze.js';
 import { expandHome } from './paths.js';
-import { cleanedCopy, exportSnapshot, forgetCleanCopies, scanRepoHistory } from './snapshot.js';
+import { SNAPSHOT_DIR, cleanedCopy, exportSnapshot, scanRepoHistory } from './snapshot.js';
 import { restoreSnapshot } from './restore.js';
 import { mergeTeamFromRepo } from './team-runtime.js';
 import { normalizeSettings } from './settings.js';

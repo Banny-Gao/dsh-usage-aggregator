@@ -42,6 +42,20 @@ export const inject = ['tools', 'systemPrompt'];
 export function apply(ctx, config = {}) {
   const shared = createShared(config);
   for (const feature of features) {
-    feature.apply(ctx, shared.configOf(feature.id), shared);
+    // 一个功能炸了不能把整个插件带走：加载器眼里「apply 抛错」= 这个插件加载失败，
+    // 界面上的表现是**整个聚合页与所有工具一起消失**（实测踩过：卡片提示词那段在
+    // systemPrompt 未就绪时抛错，用户只看到插件不见了）。这里逐个兜住，坏的那块
+    // 自己报错，其余照常装配。
+    try {
+      feature.apply(ctx, shared.configOf(feature.id), shared);
+    } catch (error) {
+      const message = '[dsh-usage-aggregator] 功能 ' + feature.id + ' 装配失败，其余照常：' + (error?.message ?? error);
+      try {
+        ctx.logger('dsh-usage-aggregator').warn('%s', message);
+      } catch {
+        // 连 logger 都没有（最小 ctx / 测试）：退回控制台，绝不再抛。
+        console.warn(message);
+      }
+    }
   }
 }

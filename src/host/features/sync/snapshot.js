@@ -167,7 +167,7 @@ export async function exportSnapshot(options) {
     const cleaned = redactAlreadyPushed(item.rel, buf, repoSessions, join(repoDir, SNAPSHOT_DIR), redactions);
     if (cleaned !== null) {
       scanBuffer(item.rel, cleaned, hits);
-      staged.push({ rel: item.rel, buf: cleaned });
+      staged.push({ rel: item.rel, buf: cleaned, cleaned: true });
       bytes += cleaned.length;
       continue;
     }
@@ -298,8 +298,12 @@ export async function exportSnapshot(options) {
 
   let files = 0;
   for (const item of staged) {
-    // 清洗过的内容先写回工作区：这次推送由 cleanCopies 带上，下一次同步起磁盘上就是干净的了。
-    if (replaceLocalCopy(home, item.rel, item.buf)) rememberClean(item.rel, item.buf);
+    // 只有**真的被清洗过**的文件才写回本机，而且绝不碰配置类（bot/state.json 由 Host
+    // 在内存里持有，写回一份脱敏版等于把用户的 IM 配对清空 —— 实测踩过）。
+    // 写回的目的是让下一次同步的源也是干净的，同时让推上去的内容跟着干净。
+    if (item.cleaned === true && isRestorableHistory(item.rel) && replaceLocalCopy(home, item.rel, item.buf)) {
+      rememberClean(item.rel, item.buf);
+    }
     writeIfChanged(join(snapshotRoot, item.rel), item.buf);
     files += 1;
   }
@@ -398,6 +402,21 @@ const MAX_HISTORY_HITS = 20;
 function rememberClean(rel, buf) {
   // 只在写回成功之后调用。这里不碰磁盘，只记内存。
   cleanCopies.set(rel, buf);
+}
+
+/**
+ * 这个路径属于「只被读取/追加写」的历史数据吗。
+ *
+ * 只有它们可以安全地被写回本机：会话日志、群聊账本、记忆流水、分区笔记、附件、
+ * 提示词库。配置类（bot/state.json、profiles 清单、storages）一律不写回 ——
+ * 那些是 Host 运行时的内存副本，改它等于替用户改配置。
+ *
+ * @param {string} rel 相对 $DSH_HOME 的路径。
+ * @return {boolean} 是否可以写回。
+ */
+function isRestorableHistory(rel) {
+  return rel.startsWith('sessions/') || rel.startsWith('bot/ledger/') || rel.startsWith('bot/memory/')
+    || rel.startsWith('bot/segment-notes/') || rel.startsWith('attachments/') || rel.startsWith('prompt-library/');
 }
 
 /**

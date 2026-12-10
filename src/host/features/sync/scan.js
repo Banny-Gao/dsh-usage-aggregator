@@ -21,7 +21,13 @@
  */
 export const PATTERNS = Object.freeze([
   { label: 'GitHub PAT', re: /ghp_[A-Za-z0-9]{36}/ },
-  { label: 'GitHub fine-grained PAT', re: /github_pat_[A-Za-z0-9_]{22,}/ },
+  // fine-grained PAT 的真形状（实测一条真实 token）：github_pat_ 之后是 22 位字母
+  // 数字、一个下划线，再跟 59 位密钥体。
+  //
+  // 为什么不能写成 [A-Za-z0-9_]{22,}：那条规则会把**自己的正则源码**判成凭证 ——
+  // `/github_pat_[A-Za-z0-9_]{22,}/` 里就有一段长度够的字符，实测让整次同步中止。
+  // 要求那段随机段的下划线位置固定，就挡住了这种写法本身。
+  { label: 'GitHub fine-grained PAT', re: /github_pat_[A-Za-z0-9]{22}_[A-Za-z0-9]{20,}/ },
   { label: 'sk- 风格 API Key', re: /\bsk-[A-Za-z0-9_-]{20,}/ },
   { label: 'AWS Access Key', re: /\bAKIA[0-9A-Z]{16}\b/ },
   // 私钥：标记 + **后面真的跟着 base64 密钥体**。
@@ -46,6 +52,32 @@ const TEXT_EXT = /\.(json|jsonl|yml|yaml|md|txt|mjs|js|cjs|csv)$/i;
 
 /** 单次扫描最多返回多少条命中（防止一份巨大的日志把结果撑爆）。 */
 const MAX_HITS = 40;
+
+/**
+ * 命中的位置是不是「代码里的写法」而不是真凭证。
+ *
+ * 为什么需要：这些规则的正则源码会出现在会话里（这次就是），文档与示例里也会写
+ * `ghp_xxx` / `github_pat_` 这类占位。形状再收紧也只是把这一类往后推，所以再补一条
+ * 位置判据：命中前面紧挨着 `re: /` 或行内正则的分隔斜杠、且后面紧跟 `/`、
+ * `[`、`{`、`$`、`*` 这类正则语法字符 —— 那是规则本身，不是凭证。
+ *
+ * 只作用于判定：redactText 照旧会把真形状的凭证洗掉。
+ *
+ * @param {string} text 全文。
+ * @param {number} at 命中起点。
+ * @param {number} end 命中终点（不含）。
+ * @returns {boolean} 是否像代码写法。
+ */
+function looksLikeSource(text, at, end) {
+  const before = text.slice(Math.max(0, at - 24), at);
+  const after = text.slice(end, end + 8);
+  // 行内代码/反引号里的写法（markdown 示例）一律不算凭证。
+  if (/\`$/.test(before) && /^\`/.test(after)) return true;
+  // 命中前面紧挨着正则字面量的开头（`re: /` 或行内 `/...`），后面紧跟正则语法字符。
+  const inRegexLiteral = /re:\s*\/\s*$/.test(before) || /(^|[^A-Za-z0-9_/])\/[^/\n]*$/.test(before);
+  const regexTail = /^\s*(?:\/[a-z]*|[\[{(]|\$|\*|\+)/.test(after);
+  return inRegexLiteral && regexTail;
+}
 
 /**
  * 该文件是否值得扫描。
@@ -99,11 +131,17 @@ export function redactText(text) {
 export function scanText(text, rel, hits) {
   if (hits.length >= MAX_HITS) return;
   for (const pattern of PATTERNS) {
-    const match = text.match(pattern.re);
-    if (match !== null) {
-      // 只报位置和种类，不回报任何片段：命中内容本身就是凭证。
-      hits.push({ file: rel, label: pattern.label });
-      if (hits.length >= MAX_HITS) return;
+    const scanner = new RegExp(pattern.re.source, pattern.re.flags.includes('g') ? pattern.re.flags : pattern.re.flags + 'g');
+    let match = scanner.exec(text);
+    // 同一段文本里可能有多次命中：跳过「代码写法」的那些，继续往后找真凭证。
+    while (match !== null) {
+      if (!looksLikeSource(text, match.index, match.index + match[0].length)) {
+        // 只报位置和种类，不回报任何片段：命中内容本身就是凭证。
+        hits.push({ file: rel, label: pattern.label });
+        if (hits.length >= MAX_HITS) return;
+        break;
+      }
+      match = scanner.exec(text);
     }
   }
   FIELD_PATTERN.lastIndex = 0;

@@ -70,6 +70,13 @@ export function apply(ctx, config = {}) {
     : DEFAULT_TEXT;
   const order = Number.isFinite(settings.order) ? settings.order : 9000;
 
+  // 服务没就绪时不能直接调：ctx.systemPrompt 可能还不存在（实测抛
+  // 「Cannot read properties of undefined (reading 'section')」，整个插件
+  // 会记成加载失败 —— 界面上表现为这个插件整个消失）。
+  if (ctx.systemPrompt === null || ctx.systemPrompt === undefined || typeof ctx.systemPrompt.section !== 'function') {
+    return;
+  }
+
   ctx.effect(() => {
     const dispose = ctx.systemPrompt.section({
       name: 'dsh-usage-aggregator:genui',

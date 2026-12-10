@@ -403,15 +403,11 @@ function ensureRegistered(ctx) {
   // 上下文已经失效（插件被停用或正在重载）：这时候重注册必然抛
   // 「cannot create effect on inactive context」，而且永远不可能成功 ——
   // 直接退出，等下一次真正安装时再注册。实测：停用插件后控制台一直刷这个错。
-  if (typeof ctx?.assertActive === 'function') {
-    try {
-      ctx.assertActive();
-    } catch {
-      return;
-    }
-  }
-  // 认不出是不是失效的环境（老版本没有 assertActive）：先探一下 stillRegistered，
-  // 它内部会碰 slots，抛错同样说明上下文没了。
+  //
+  // ⚠️ 不要探测 `ctx.assertActive` 之类的成员：cordis 的 ctx 是 Proxy，
+  // 读没有在 inject 里声明的属性会直接抛
+  // 「cannot get property "assertActive" without inject」（实测炸过一整轮），
+  // 比原来的问题还严重。只能靠「碰 slots 时抛不抛」来判。
   let present;
   try {
     present = stillRegistered(ctx);
@@ -428,7 +424,12 @@ function ensureRegistered(ctx) {
   }
   reRegistrations += 1;
   console.warn('[dsh-usage-aggregator/genui-bridge] our entry vanished, re-registering (#' + reRegistrations + ')');
-  register(ctx);
+  try {
+    register(ctx);
+  } catch (error) {
+    // 上下文已失效（停用/重载）：补注册不可能成功，安静退出。
+    console.warn('[dsh-usage-aggregator/genui-bridge] re-register skipped: ' + (error?.message ?? error));
+  }
 }
 
 /**
@@ -457,13 +458,6 @@ export function installDelegate(ctx) {
         try {
           ensureRegistered(ctx);
         } catch (error) {
-          if (typeof ctx?.assertActive === 'function') {
-            try {
-              ctx.assertActive();
-            } catch {
-              return;
-            }
-          }
           console.warn('[dsh-usage-aggregator/genui-bridge] re-register skipped: ' + (error?.message ?? error));
         }
       });

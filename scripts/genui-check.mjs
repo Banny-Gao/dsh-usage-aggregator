@@ -245,7 +245,8 @@ function kinds(text) {
   check('渲染日志不再引用未定义的 dsbot', !/dsbot !== null/.test(delegate));
   // 停用/重载插件后，这条注册还会渲染最后几帧：ctx 已失效，绝不能抛。
   check('取注册项失败时渲染不抛（失效上下文）', delegate.includes('entries = EMPTY_ENTRIES;'));
-  check('守卫先判上下文是否还活着（不抛失败日志）', delegate.includes('ctx.assertActive()') && delegate.includes('re-register skipped'));
+  check('守卫不探测 ctx 上未 inject 的成员（cordis Proxy 会抛）', !/typeof ctx\?\.assertActive/.test(delegate));
+  check('补注册失败时安静退出（不再刷错误日志）', delegate.includes('re-register skipped'));
 
   const cardSrc = readFileSync(join(SRC, 'card.js'), 'utf8');
   check('卡片首帧与读回全文后节点数一致（否则 useLayoutEffect 抛错）', cardSrc.includes('const known = React.useMemo(() => {'));

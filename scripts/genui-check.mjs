@@ -243,6 +243,9 @@ function kinds(text) {
   check('被折叠时把读全文的口交给卡片', delegate.includes('isCutBlock(node, block.text) ? load : undefined'));
   // 实测过：dsbot 没在这条函数里定义，访问就是 ReferenceError（整行崩成空白）。
   check('渲染日志不再引用未定义的 dsbot', !/dsbot !== null/.test(delegate));
+  // 停用/重载插件后，这条注册还会渲染最后几帧：ctx 已失效，绝不能抛。
+  check('取注册项失败时渲染不抛（失效上下文）', delegate.includes('entries = EMPTY_ENTRIES;'));
+  check('守卫先判上下文是否还活着（不抛失败日志）', delegate.includes('ctx.assertActive()') && delegate.includes('re-register skipped'));
 
   const cardSrc = readFileSync(join(SRC, 'card.js'), 'utf8');
   check('卡片首帧与读回全文后节点数一致（否则 useLayoutEffect 抛错）', cardSrc.includes('const known = React.useMemo(() => {'));

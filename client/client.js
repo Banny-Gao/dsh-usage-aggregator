@@ -3893,7 +3893,7 @@ var dshUsageAggregator = (function(exports) {
 	* @see src/client/index.js —— 聚合入口用同一套 define，聚合页自己也会显示构建时间。
 	*/
 	var BUILD_AT$1 = (function() {
-		return "2026-12-10 13:40:47";
+		return "2026-12-10 14:25:49";
 	})();
 	/**
 	* 根面板：接口列表 + 详情 + 接入。
@@ -11636,6 +11636,8 @@ var dshUsageAggregator = (function(exports) {
 	// src/client/features/genui-bridge/delegate.js
 	/** 槽位名。 */
 	var SLOT = "conversation.chat.node";
+	/** 取不到注册项时用的空表（同一份引用，避免每次渲染都新建数组）。 */
+	var EMPTY_ENTRIES = Object.freeze([]);
 	/** 我们自己的优先级（比 ds-bot 的 -100 更低才能成为赢家）。 */
 	var OUR_PRIORITY = -200;
 	/** 各家的优先级。 */
@@ -11692,9 +11694,9 @@ var dshUsageAggregator = (function(exports) {
 	function entriesOf(ctx) {
 		try {
 			const list = ctx.slots.entries?.(SLOT);
-			return Array.isArray(list) ? list : [];
+			return Array.isArray(list) ? list : EMPTY_ENTRIES;
 		} catch {
-			return [];
+			return EMPTY_ENTRIES;
 		}
 	}
 	/**
@@ -11899,7 +11901,12 @@ var dshUsageAggregator = (function(exports) {
 		* @returns {object|null} React 元素。
 		*/
 		return function AssistantStepDelegate(props) {
-			const entries = entriesOf(ctx);
+			let entries = EMPTY_ENTRIES;
+			try {
+				entries = entriesOf(ctx);
+			} catch {
+				entries = EMPTY_ENTRIES;
+			}
 			const genui = pick(entries, GENUI_PRIORITY);
 			const winner = pickWinner(entries);
 			const node = props === null || props === void 0 ? void 0 : props.node;
@@ -11980,7 +11987,18 @@ var dshUsageAggregator = (function(exports) {
 	function ensureRegistered(ctx) {
 		if (ourComponent === null) return;
 		if (state$1.status !== "installed") return;
-		if (stillRegistered(ctx)) return;
+		if (typeof ctx?.assertActive === "function") try {
+			ctx.assertActive();
+		} catch {
+			return;
+		}
+		let present;
+		try {
+			present = stillRegistered(ctx);
+		} catch {
+			return;
+		}
+		if (present) return;
 		if (typeof disposeRegistration === "function") try {
 			disposeRegistration();
 		} catch {}
@@ -12018,7 +12036,12 @@ var dshUsageAggregator = (function(exports) {
 				try {
 					ensureRegistered(ctx);
 				} catch (error) {
-					console.error("[dsh-usage-aggregator/genui-bridge] re-register failed", error);
+					if (typeof ctx?.assertActive === "function") try {
+						ctx.assertActive();
+					} catch {
+						return;
+					}
+					console.warn("[dsh-usage-aggregator/genui-bridge] re-register skipped: " + (error?.message ?? error));
 				}
 			});
 			state$1 = {
@@ -12596,7 +12619,7 @@ var dshUsageAggregator = (function(exports) {
 	* 由 vite 的 define 注入。页面上显示它，是为了回答「我改了代码，怎么没生效」——
 	* 看到旧时间戳就知道进程里的还是旧产物。
 	*/
-	var BUILD_AT = "2026-12-10 13:40:47";
+	var BUILD_AT = "2026-12-10 14:25:49";
 	/**
 	* 声明要等的服务。
 	*

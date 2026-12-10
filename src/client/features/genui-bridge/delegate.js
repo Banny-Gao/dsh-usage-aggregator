@@ -29,6 +29,9 @@ import { hasFence, isFoldSeam, previewOf } from './preview.js';
 /** 槽位名。 */
 const SLOT = 'conversation.chat.node';
 
+/** 取不到注册项时用的空表（同一份引用，避免每次渲染都新建数组）。 */
+const EMPTY_ENTRIES = Object.freeze([]);
+
 /** 我们自己的优先级（比 ds-bot 的 -100 更低才能成为赢家）。 */
 export const OUR_PRIORITY = -200;
 
@@ -95,9 +98,9 @@ export function delegateState() {
 function entriesOf(ctx) {
   try {
     const list = ctx.slots.entries?.(SLOT);
-    return Array.isArray(list) ? list : [];
+    return Array.isArray(list) ? list : EMPTY_ENTRIES;
   } catch {
-    return [];
+    return EMPTY_ENTRIES;
   }
 }
 
@@ -301,7 +304,15 @@ function createDelegateComponent(ctx) {
    * @returns {object|null} React 元素。
    */
   return function AssistantStepDelegate(props) {
-    const entries = entriesOf(ctx);
+    // 插件被停用/重载后，这条注册可能还在渲染最后几帧 —— 此时 ctx 已经失效，
+    // slots.entries 会抛（实测：cannot create effect on inactive context）。
+    // 渲染函数绝不能抛：抛了就是整行空白，比「这次不接管」严重得多。
+    let entries = EMPTY_ENTRIES;
+    try {
+      entries = entriesOf(ctx);
+    } catch {
+      entries = EMPTY_ENTRIES;
+    }
     const genui = pick(entries, GENUI_PRIORITY);
     // 没有我们时这条槽位本来会渲染谁：ds-bot（-100）、genui（-1）或官方（无 priority）。
     const winner = pickWinner(entries);
@@ -389,7 +400,25 @@ function register(ctx) {
 function ensureRegistered(ctx) {
   if (ourComponent === null) return;
   if (state.status !== 'installed') return;
-  if (stillRegistered(ctx)) return;
+  // 上下文已经失效（插件被停用或正在重载）：这时候重注册必然抛
+  // 「cannot create effect on inactive context」，而且永远不可能成功 ——
+  // 直接退出，等下一次真正安装时再注册。实测：停用插件后控制台一直刷这个错。
+  if (typeof ctx?.assertActive === 'function') {
+    try {
+      ctx.assertActive();
+    } catch {
+      return;
+    }
+  }
+  // 认不出是不是失效的环境（老版本没有 assertActive）：先探一下 stillRegistered，
+  // 它内部会碰 slots，抛错同样说明上下文没了。
+  let present;
+  try {
+    present = stillRegistered(ctx);
+  } catch {
+    return;
+  }
+  if (present) return;
   if (typeof disposeRegistration === 'function') {
     try {
       disposeRegistration();
@@ -423,10 +452,19 @@ export function installDelegate(ctx) {
     register(ctx);
     if (typeof ctx.slots.subscribe === 'function') {
       disposeWatch = ctx.slots.subscribe(SLOT, () => {
+        // 订阅回调会在插件停用之后继续被调用几次：ensureRegistered 里已经把
+        // 「上下文失效」判掉了，这里再兜一层，最后一行日志都不要变成报错。
         try {
           ensureRegistered(ctx);
         } catch (error) {
-          console.error('[dsh-usage-aggregator/genui-bridge] re-register failed', error);
+          if (typeof ctx?.assertActive === 'function') {
+            try {
+              ctx.assertActive();
+            } catch {
+              return;
+            }
+          }
+          console.warn('[dsh-usage-aggregator/genui-bridge] re-register skipped: ' + (error?.message ?? error));
         }
       });
     }

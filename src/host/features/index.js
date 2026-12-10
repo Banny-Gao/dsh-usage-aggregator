@@ -24,6 +24,7 @@ import * as dingtalk from './dingtalk/index.js';
 import * as effort from './effort/index.js';
 import * as sync from './sync/index.js';
 import * as genuiPrompt from './genui-prompt/index.js';
+import * as dsbotNoFold from './dsbot-nofold/index.js';
 
 /** 全部 Host 功能。 */
-export const features = [theme, usage, expander, boost, autocomplete, dingtalk, effort, sync, genuiPrompt];
+export const features = [theme, usage, expander, boost, autocomplete, dingtalk, effort, sync, genuiPrompt, dsbotNoFold];

@@ -23,6 +23,7 @@ const STAGE_LABEL = {
   pull: 'stagePull',
   export: 'stageExport',
   push: 'stagePush',
+  rebuild: 'stageRebuild',
   apply: 'stageApply',
   done: 'stageDone',
 };
@@ -34,7 +35,8 @@ const api = {
   status: () => callApi('GET', `${SYNC_ENDPOINT}/status`),
   settings: () => callApi('GET', `${SYNC_ENDPOINT}/settings`),
   save: (patch) => callApi('POST', `${SYNC_ENDPOINT}/settings/save`, patch),
-  run: (action) => callApi('POST', `${SYNC_ENDPOINT}/run`, { action: action }),
+  run: (action, options) => callApi('POST', `${SYNC_ENDPOINT}/run`, { action: action, ...(options ?? {}) }),
+  scope: () => callApi('GET', `${SYNC_ENDPOINT}/scope`),
   analyzePaths: () => callApi('POST', `${SYNC_ENDPOINT}/paths/analyze`, {}),
   applyPaths: (pathMap) => callApi('POST', `${SYNC_ENDPOINT}/paths/apply`, { pathMap: pathMap }),
 };
@@ -55,9 +57,23 @@ function draftOf(settings) {
     branch: typeof source.branch === 'string' ? source.branch : 'main',
     machine: typeof source.machine === 'string' ? source.machine : '',
     history: {},
+    retentionDays: typeof source.retentionDays === 'number' ? source.retentionDays : 30,
+    groups: [],
+    bots: [],
+    pushTimeout: source.pushTimeout === 'fixed' ? 'fixed' : 'adaptive',
     pathMap: [],
   };
   for (const key of HISTORY_KEYS) draft.history[key] = history[key] !== false;
+  if (Array.isArray(source.groups)) {
+    for (const id of source.groups) {
+      if (typeof id === 'string' && id !== '') draft.groups.push(id);
+    }
+  }
+  if (Array.isArray(source.bots)) {
+    for (const id of source.bots) {
+      if (typeof id === 'string' && id !== '') draft.bots.push(id);
+    }
+  }
   if (Array.isArray(source.pathMap)) {
     for (const rule of source.pathMap) {
       if (rule === null || typeof rule !== 'object') continue;
@@ -157,6 +173,24 @@ export function SyncPanel(props) {
   }
 
   /**
+   * 改一类 id 的勾选（群 / Bot）。
+   *
+   * @param {'groups'|'bots'} kind 哪一类。
+   * @param {string} id id。
+   * @param {boolean} checked 是否勾上。
+   * @returns {void}
+   */
+  function setPicked(kind, id, checked) {
+    touchedRef.current = true;
+    setDraft(function (current) {
+      if (current === null) return current;
+      const next = current[kind].filter((item) => item !== id);
+      if (checked === true) next.push(id);
+      return { ...current, [kind]: next };
+    });
+  }
+
+  /**
    * 改一条路径映射。
    *
    * @param {number} index 行号。
@@ -216,6 +250,10 @@ export function SyncPanel(props) {
       branch: draft.branch.trim() === '' ? 'main' : draft.branch.trim(),
       machine: draft.machine.trim(),
       history: draft.history,
+      retentionDays: draft.retentionDays,
+      groups: draft.groups,
+      bots: draft.bots,
+      pushTimeout: draft.pushTimeout,
       pathMap: draft.pathMap.filter(function (rule) {
         return rule.from.trim() !== '' && rule.to.trim() !== '';
       }),
@@ -247,6 +285,29 @@ export function SyncPanel(props) {
     save().then(function (saved) {
       if (saved !== true) return null;
       return api.run(action).then(function () {
+        setBusy(false);
+        return load();
+      });
+    }).catch(function (failure) {
+      setBusy(false);
+      setError(t('startFailed', { error: String(failure.message || failure) }));
+    });
+  }
+
+  /**
+   * 重建仓库历史（会强推远端，所以走「先保存 → 再确认」的流程）。
+   *
+   * @param {boolean} backup 是否在远端留备份分支。
+   * @returns {void}
+   */
+  function rebuild(backup) {
+    if (busy || running) return;
+    setNotice('');
+    setError('');
+    setBusy(true);
+    save().then(function (saved) {
+      if (saved !== true) return null;
+      return api.run('rebuild', { backupRemote: backup }).then(function () {
         setBusy(false);
         return load();
       });
@@ -294,6 +355,8 @@ export function SyncPanel(props) {
     h(StageList, { t: t, job: job }),
     h(SettingsCard, { t: t, draft: current, setField: setField, disabled: busy }),
     h(HistoryCard, { t: t, draft: current, setHistory: setHistory }),
+    h(ScopeCard, { t: t, draft: current, setField: setField, setPicked: setPicked }),
+    h(MaintenanceCard, { t: t, status: status, onRebuild: rebuild, disabled: busy || running }),
     h(PathCard, {
       t: t,
       draft: current,
@@ -481,6 +544,179 @@ function HistoryCard(props) {
     h('div', { className: 'dps-checks' }, items),
     h('p', { className: 'dps-card-hint' }, t('historyHint'))
   );
+}
+
+/**
+ * 范围卡：保留期 + 群 / Bot 勾选。
+ *
+ * 为什么要有这两样：同步范围以前只有「按类别全开 / 全关」，而会话历史是仓库
+ * 体积的大头（一周就 95 MB），全开就传不上去。按群 / Bot 挑、按时间截，是把
+ * 体积压下来的两个正交旋钮。
+ *
+ * @param {object} props 属性。
+ * @returns {object|null} React 元素。
+ */
+function ScopeCard(props) {
+  const t = props.t;
+  const draft = props.draft;
+  const [options, setOptions] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(function () {
+    let alive = true;
+    api.scope().then(function (result) {
+      if (alive !== true) return;
+      setOptions(result);
+    }).catch(function (failure) {
+      if (alive !== true) return;
+      setError(String(failure.message || failure));
+    });
+    return function () { alive = false; };
+  }, []);
+
+  if (draft === null) return null;
+
+  const rooms = options !== null && options !== undefined && Array.isArray(options.rooms) ? options.rooms : [];
+  const bots = options !== null && options !== undefined && Array.isArray(options.bots) ? options.bots : [];
+  const all = draft.groups.length === 0 && draft.bots.length === 0;
+
+  const retentionOptions = [
+    { value: '7', label: t('retention7') },
+    { value: '30', label: t('retention30') },
+    { value: '90', label: t('retention90') },
+    { value: '0', label: t('retentionAll') },
+  ];
+
+  const roomChecks = rooms.map(function (room) {
+    return h('label', { key: 'room:' + room.id, className: 'dps-check' },
+      h('input', {
+        type: 'checkbox',
+        checked: draft.groups.includes(room.id),
+        onChange: function (event) { props.setPicked('groups', room.id, event.target.checked); }
+      }),
+      room.name + ' · ' + room.files + ' 个文件'
+    );
+  });
+
+  const botChecks = bots.map(function (bot) {
+    return h('label', { key: 'bot:' + bot.id, className: 'dps-check' },
+      h('input', {
+        type: 'checkbox',
+        checked: draft.bots.includes(bot.id),
+        onChange: function (event) { props.setPicked('bots', bot.id, event.target.checked); }
+      }),
+      bot.name + ' · ' + bot.files + ' 个文件'
+    );
+  });
+
+  return h('div', { className: 'dps-card' },
+    h('h4', { className: 'dps-card-title' }, t('scopeTitle')),
+    h('p', { className: 'dps-card-hint' }, t('scopeHint')),
+    error === '' ? null : h('div', { className: 'dps-banner is-error' }, h('span', { className: 'dps-banner-text' }, error)),
+
+    h('label', { className: 'dps-field' },
+      h('span', { className: 'dps-label' }, t('retentionLabel')),
+      h('select', {
+        className: 'dps-input',
+        value: String(draft.retentionDays),
+        onChange: function (event) { props.setField('retentionDays', Number.parseInt(event.target.value, 10) || 0); }
+      }, retentionOptions.map(function (item) {
+        return h('option', { key: item.value, value: item.value }, item.label);
+      }))
+    ),
+
+    h('div', { className: 'dps-field' },
+      h('span', { className: 'dps-label' }, t('groupsLabel')),
+      rooms.length === 0
+        ? h('span', { className: 'dps-card-hint' }, t('scopeEmpty'))
+        : h('div', { className: 'dps-checks' }, roomChecks)
+    ),
+    h('div', { className: 'dps-field' },
+      h('span', { className: 'dps-label' }, t('botsLabel')),
+      bots.length === 0
+        ? h('span', { className: 'dps-card-hint' }, t('scopeEmpty'))
+        : h('div', { className: 'dps-checks' }, botChecks)
+    ),
+    h('p', { className: 'dps-card-hint' }, all === true ? t('scopeAllHint') : t('scopePickedHint'))
+  );
+}
+
+/**
+ * 维护卡：重建仓库历史。
+ *
+ * 为什么需要单独一个入口：会话是追加写的，每同步一次就在 git 历史里多留一份
+ * 全量快照，仓库只会越来越大，而且旧快照删不掉 —— 只有把历史压成一次提交才
+ * 能真正瘦身。这个动作会强推远端，所以做成两次点击确认。
+ *
+ * @param {object} props 属性。
+ * @returns {object|null} React 元素。
+ */
+function MaintenanceCard(props) {
+  const t = props.t;
+  const status = props.status;
+  const [confirming, setConfirming] = useState(false);
+  const [backup, setBackup] = useState(true);
+
+  useEffect(function () {
+    setConfirming(false);
+  }, [status === null || status === undefined ? 0 : (status.head ? status.head.sha : '')]);
+
+  const size = status !== null && status !== undefined ? status.repoSize : null;
+  const exists = status !== null && status !== undefined && status.exists === true;
+
+  return h('div', { className: 'dps-card' },
+    h('h4', { className: 'dps-card-title' }, t('maintenanceTitle')),
+    h('p', { className: 'dps-card-hint' }, t('maintenanceHint')),
+    exists === true && size !== null && size !== undefined && typeof size.bytes === 'number'
+      ? h('div', { className: 'dps-kv' },
+        h('span', { key: 'size' }, t('repoSize', { size: formatBytes(size.bytes) })),
+        h('span', { key: 'loose' }, t('repoLoose', { size: formatBytes(size.loose) })))
+      : null,
+    h('label', { className: 'dps-check' },
+      h('input', {
+        type: 'checkbox',
+        checked: backup === true,
+        onChange: function (event) { setBackup(event.target.checked); }
+      }),
+      t('rebuildBackup')
+    ),
+    h('div', { className: 'dps-row' },
+      h('button', {
+        type: 'button',
+        className: 'dps-btn' + (confirming === true ? ' is-primary' : ''),
+        disabled: props.disabled === true || exists !== true,
+        onClick: function () {
+          if (confirming !== true) {
+            setConfirming(true);
+            return;
+          }
+          setConfirming(false);
+          props.onRebuild(backup);
+        }
+      }, confirming === true ? t('rebuildConfirm') : t('rebuild')),
+      confirming === true
+        ? h('button', { type: 'button', className: 'dps-btn is-quiet', onClick: function () { setConfirming(false); } }, t('rebuildCancel'))
+        : null
+    )
+  );
+}
+
+/**
+ * 把字节数说成人话。
+ *
+ * @param {number} bytes 字节数。
+ * @returns {string} 例如「40.1 MiB」。
+ */
+function formatBytes(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  const units = ['B', 'KiB', 'MiB', 'GiB'];
+  let value = bytes;
+  let index = 0;
+  while (value >= 1024 && index < units.length - 1) {
+    value /= 1024;
+    index += 1;
+  }
+  return `${value.toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
 }
 
 /**

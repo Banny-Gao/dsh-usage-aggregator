@@ -22,6 +22,38 @@ import { runProcess } from '../../shared/cmd.js';
 const DEFAULT_TIMEOUT_MS = 120000;
 
 /**
+ * 推送超时的档位：按待推体积选，越大给越久。
+ *
+ * 为什么不能再是一刀 120 秒：待推 89 MB 时，120 秒只够握手 + 打包，上传根本传
+ * 不完，于是每次都「推送失败」，而面板上又看不到原因（超时时 stderr 是空的）。
+ * 现在按体积给档：小体积几分钟就够，大体积给到半小时。
+ */
+const PUSH_TIMEOUT_TIERS = Object.freeze([
+  { maxBytes: 10 * 1024 * 1024, timeoutMs: 5 * 60 * 1000 },
+  { maxBytes: 50 * 1024 * 1024, timeoutMs: 15 * 60 * 1000 },
+  { maxBytes: Number.POSITIVE_INFINITY, timeoutMs: 30 * 60 * 1000 },
+]);
+
+/** 固定档的推送超时（毫秒）。 */
+const FIXED_PUSH_TIMEOUT_MS = 30 * 60 * 1000;
+
+/**
+ * 推送该给多少超时。
+ *
+ * @param {number} bytes 待推体积（字节）。
+ * @param {string} mode 策略：adaptive / fixed。
+ * @returns {number} 超时毫秒。
+ */
+export function pushTimeoutMs(bytes, mode) {
+  if (mode === 'fixed') return FIXED_PUSH_TIMEOUT_MS;
+  const size = Number.isFinite(bytes) && bytes > 0 ? bytes : 0;
+  for (const tier of PUSH_TIMEOUT_TIERS) {
+    if (size <= tier.maxBytes) return tier.timeoutMs;
+  }
+  return FIXED_PUSH_TIMEOUT_MS;
+}
+
+/**
  * 跑一条 git 命令。
  *
  * @param {string[]} args 参数。
@@ -234,15 +266,134 @@ export async function updateIndex(dir, mode, sha, rel) {
 /**
  * 推送。
  *
+ * 超时与失败要分开说：超时是最常见的一种（仓库大、网慢），报「推送超时」用户
+ * 知道该等还是该缩小范围；报「git push 失败」用户只能干瞪眼。
+ *
  * @param {string} dir 工作区。
  * @param {string} remote 远端名。
  * @param {string} branch 分支。
+ * @param {{timeoutMs?: number}} [options] 选项。
+ * @returns {Promise<{ok: boolean, error: string, timedOut: boolean}>} 结果。
+ */
+export async function push(dir, remote, branch, options = {}) {
+  const timeoutMs = typeof options.timeoutMs === 'number' && options.timeoutMs > 0
+    ? options.timeoutMs
+    : pushTimeoutMs(0, 'adaptive');
+  const result = await git(['push', '-u', remote, branch], { cwd: dir, timeoutMs });
+  if (result.ok) return { ok: true, error: '', timedOut: false };
+  if (result.timedOut) {
+    return {
+      ok: false,
+      timedOut: true,
+      error: `推送超时（${Math.round(timeoutMs / 1000)} 秒没传完）：可以缩小同步范围、缩短保留期，或直接重建仓库`,
+    };
+  }
+  return { ok: false, error: firstLine(result.stderr) || 'git push 失败', timedOut: false };
+}
+
+/**
+ * 压缩仓库（把松散对象打包、剪掉不可达对象）。
+ *
+ * 为什么需要：本机的历史仓库攒到 267 MB 时全是 1620 个松散对象（pack 只有
+ * 1.98 KB），每次推送都要重新打包一遍 —— 打包本身就要十几秒，还占着 CPU。
+ *
+ * 失败不算事：压缩只是优化，压不动就还是老样子。
+ *
+ * @param {string} dir 工作区。
  * @returns {Promise<{ok: boolean, error: string}>} 结果。
  */
-export async function push(dir, remote, branch) {
-  const result = await git(['push', '-u', remote, branch], { cwd: dir });
-  if (result.ok) return { ok: true, error: '' };
-  return { ok: false, error: firstLine(result.stderr) || 'git push 失败' };
+export async function gc(dir) {
+  const result = await git(['gc', '--prune=now', '--quiet'], { cwd: dir, timeoutMs: 20 * 60 * 1000 });
+  return { ok: result.ok, error: result.ok ? '' : (firstLine(result.stderr) || 'git gc 失败') };
+}
+
+/**
+ * 仓库的体积构成（松散对象 / 已打包）。
+ *
+ * @param {string} dir 工作区。
+ * @returns {Promise<{bytes: number, loose: number, packed: number}>} 体积。
+ */
+export async function repoSize(dir) {
+  const result = await git(['count-objects', '-v'], { cwd: dir, timeoutMs: 30000 });
+  const sizes = { bytes: 0, loose: 0, packed: 0 };
+  if (result.ok !== true) return sizes;
+  for (const line of result.stdout.split('\n')) {
+    const matched = /^([a-z-]+):\s+(\d+)$/.exec(line.trim());
+    if (matched === null) continue;
+    const value = Number.parseInt(matched[2], 10) * 1024;
+    if (matched[1] === 'size') sizes.loose = value;
+    if (matched[1] === 'size-pack') sizes.packed = value;
+  }
+  sizes.bytes = sizes.loose + sizes.packed;
+  return sizes;
+}
+
+/**
+ * 把当前索引写成树对象（不产生提交）。
+ *
+ * @param {string} dir 仓库。
+ * @returns {Promise<{ok: boolean, tree: string, error: string}>} 结果。
+ */
+export async function writeTree(dir) {
+  const result = await git(['write-tree'], { cwd: dir, timeoutMs: 60000 });
+  const tree = result.stdout.trim();
+  if (!result.ok || tree === '') return { ok: false, tree: '', error: firstLine(result.stderr) || 'git write-tree 失败' };
+  return { ok: true, tree: tree, error: '' };
+}
+
+/**
+ * 用一棵树造一个**没有父提交**的新提交。
+ *
+ * 这是「压历史」的底座：没有父提交，历史里就只剩这一份快照，而不是 N 份全量。
+ * 用 commit-tree 而不是 checkout --orphan + commit，是为了**不动工作区** ——
+ * 孤儿分支那套要切分支、要再切回来，中间任何一步失败都会把工作副本弄成半截状态。
+ *
+ * @param {string} dir 仓库。
+ * @param {string} message 提交信息。
+ * @returns {Promise<{ok: boolean, sha: string, error: string}>} 结果。
+ */
+export async function commitTree(dir, message) {
+  const tree = await writeTree(dir);
+  if (tree.ok !== true) return { ok: false, sha: '', error: tree.error };
+  const result = await git(['commit-tree', tree.tree, '-m', message], { cwd: dir, timeoutMs: 60000 });
+  const sha = result.stdout.trim();
+  if (!result.ok || sha === '') return { ok: false, sha: '', error: firstLine(result.stderr) || 'git commit-tree 失败' };
+  return { ok: true, sha: sha, error: '' };
+}
+
+/**
+ * 把一个引用指到某个提交。
+ *
+ * @param {string} dir 仓库。
+ * @param {string} ref 引用（refs/heads/main）。
+ * @param {string} sha 提交号。
+ * @returns {Promise<{ok: boolean, error: string}>} 结果。
+ */
+export async function updateRef(dir, ref, sha) {
+  const result = await git(['update-ref', ref, sha], { cwd: dir, timeoutMs: 30000 });
+  return { ok: result.ok, error: result.ok ? '' : (firstLine(result.stderr) || 'git update-ref 失败') };
+}
+
+/**
+ * 推一个引用到远端（可强制）。
+ *
+ * @param {string} dir 仓库。
+ * @param {string} remote 远端名。
+ * @param {string} refspec 引用规格（例如 refs/heads/main:refs/heads/main）。
+ * @param {boolean} force 是否强制推送。
+ * @param {number} [timeoutMs] 超时。
+ * @returns {Promise<{ok: boolean, error: string, timedOut: boolean}>} 结果。
+ */
+export async function pushRef(dir, remote, refspec, force, timeoutMs) {
+  const args = ['push'];
+  if (force === true) args.push('--force');
+  args.push(remote, refspec);
+  const result = await git(args, { cwd: dir, timeoutMs: timeoutMs ?? FIXED_PUSH_TIMEOUT_MS });
+  if (result.ok) return { ok: true, error: '', timedOut: false };
+  if (result.timedOut) {
+    return { ok: false, timedOut: true, error: `推送超时（${Math.round((timeoutMs ?? FIXED_PUSH_TIMEOUT_MS) / 1000)} 秒没传完）` };
+  }
+  return { ok: false, error: firstLine(result.stderr) || 'git push 失败', timedOut: false };
 }
 
 /**

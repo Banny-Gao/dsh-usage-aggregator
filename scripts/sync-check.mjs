@@ -57,6 +57,8 @@ const { createSyncTool } = await load('tool.js');
 const { extractTeam, digest, mergeTeam, applyTeamToState } = await load('team.js');
 const { applyPendingTeam, mergeTeamFromRepo } = await load('team-runtime.js');
 const { compareAppendLog, isAppendLog, mergeAppendLog } = await load('append-log.js');
+const { buildFilter, inScope, ownerOf, parseLedgerName, pruneAppendLog, sessionCreatedAt } = await load('scope.js');
+const { pushTimeoutMs } = await load('git.js');
 
 /* ── 脱敏 ── */
 {
@@ -788,6 +790,148 @@ const { compareAppendLog, isAppendLog, mergeAppendLog } = await load('append-log
   put(dsh, freshRel, secretLog);
   const refused = await exportSnapshot({ home: dsh, repoDir: repoDir, profile: 'web', history: history, restorableOnly: true });
   check('仓库里没有的凭证仍然中止导出', refused.aborted === true && refused.hits.length > 0, JSON.stringify(refused.hits));
+
+  rmSync(root, { recursive: true, force: true });
+}
+
+/* ── 范围（群 / Bot）与保留期 ── */
+{
+  const group = parseLedgerName('group-session-g1.jsonl');
+  check('群账本文件名解析出群 id', group.kind === 'group' && group.roomId === 'session-g1', JSON.stringify(group));
+  const pair = parseLedgerName('pair-session-b0b-session-s9.jsonl');
+  check('私聊账本解析出 bot id 与会话 id', pair.kind === 'pair' && pair.botId === 'session-b0b' && pair.sessionId === 'session-s9', JSON.stringify(pair));
+  const mentions = parseLedgerName('mentions-session-s9.jsonl');
+  check('@ 记录解析出会话 id', mentions.kind === 'mentions' && mentions.sessionId === 'session-s9', JSON.stringify(mentions));
+  check('不认识的文件名不硬猜', parseLedgerName('random.jsonl').kind === '');
+
+  check('群记忆目录归到群', ownerOf('bot/memory/groups/session-g1/MEMORY.md').roomId === 'session-g1');
+  check('Bot 记忆目录归到 Bot', ownerOf('bot/memory/bots/session-b0b/MEMORY.md').botId === 'session-b0b');
+  check('会话目录归到会话', ownerOf('sessions/proj/session-dead/session.v4.jsonl.zstd').sessionId === 'session-dead');
+  check('认不出来的路径不乱归', ownerOf('prompt-library/a.md').kind === '');
+
+  const filter = buildFilter({ groups: ['session-g1'], bots: ['session-b0b'] });
+  check('白名单非空才生效', filter.active === true && buildFilter({}).active === false);
+  check('选中的群在范围内', inScope(filter, 'bot/ledger/group-session-g1.jsonl') === true);
+  check('没选中的群不在范围内', inScope(filter, 'bot/ledger/group-session-g2.jsonl') === false);
+  check('选中的 Bot 在范围内', inScope(filter, 'bot/ledger/pair-session-b0b-session-s9.jsonl') === true);
+  check('没选中的 Bot 不在范围内', inScope(filter, 'bot/ledger/pair-session-b0b2-session-s9.jsonl') === false);
+  check('选中群的会话在范围内', inScope(filter, 'sessions/p/session-g1/session.v4.jsonl.zstd') === true);
+  check('白名单模式下普通会话不同步', inScope(filter, 'sessions/p/session-dead/session.v4.jsonl.zstd') === false);
+  check('提示词库不受范围限制', inScope(filter, 'prompt-library/a.md') === true);
+  check('空白名单 = 全部', inScope(buildFilter({}), 'bot/ledger/group-session-g2.jsonl') === true);
+
+  const rows = [
+    { time: 1000, scope: 'group:session-g1' },
+    { time: 5000, scope: 'group:session-g1' },
+    { time: 9000, scope: 'group:session-g2' },
+    { time: 9500, scope: 'team' },
+  ];
+  const text = rows.map((row) => JSON.stringify(row)).join('\n') + '\n';
+  const pruned = pruneAppendLog(Buffer.from(text, 'utf8'), buildFilter({ groups: ['session-g1'] }), 4000);
+  const kept = pruned.buf.toString('utf8').trim().split('\n').map((line) => JSON.parse(line));
+  check('范围外的行被裁掉', kept.every((row) => row.scope !== 'group:session-g2'), JSON.stringify(kept));
+  check('保留期前的行被裁掉', kept.every((row) => row.time >= 4000), JSON.stringify(kept));
+  check('团队级记录留着', kept.some((row) => row.scope === 'team'), JSON.stringify(kept));
+  check('裁剪后末尾仍是完整行', pruned.buf.toString('utf8').endsWith('\n'));
+  check('裁掉的行数对得上', pruned.dropped === 2, String(pruned.dropped));
+
+  const head = JSON.stringify({ type: 'session', version: 4, id: 'session-x', cwd: '/tmp/x', createdAt: 1700000000000 });
+  const packed = zstdCompressSync(Buffer.from(`${head}\n`, 'utf8'));
+  check('读得出会话创建时刻', sessionCreatedAt(packed, 'session.v4.jsonl.zstd') === 1700000000000);
+  check('读不出时返回 NaN', Number.isNaN(sessionCreatedAt(Buffer.from('x'), 'x.bin')));
+
+  check('小体积推送给 5 分钟', pushTimeoutMs(1024, 'adaptive') === 5 * 60 * 1000);
+  check('中体积推送给 15 分钟', pushTimeoutMs(30 * 1024 * 1024, 'adaptive') === 15 * 60 * 1000);
+  check('大体积推送给 30 分钟', pushTimeoutMs(200 * 1024 * 1024, 'adaptive') === 30 * 60 * 1000);
+  check('固定档一律 30 分钟', pushTimeoutMs(1024, 'fixed') === 30 * 60 * 1000);
+}
+
+/* ── 导出：范围过滤 / 保留期 / 仓库瘦身 ── */
+{
+  const root = mkdtempSync(join(tmpdir(), 'dsh-sync-scope-'));
+  const dsh = join(root, 'dsh');
+  const repoKeep = join(root, 'repo-keep');
+  const repoScope = join(root, 'repo-scope');
+  const slug = projectSlug('/tmp/work');
+  const put = (base, r, buf) => {
+    mkdirSync(dirname(join(base, r)), { recursive: true });
+    writeFileSync(join(base, r), buf);
+  };
+  const history = { sessions: true, ledger: true, memory: false, attachments: false, promptLibrary: false, profileConfig: false };
+  const now = Date.now();
+  const day = 24 * 60 * 60 * 1000;
+  const old = now - 90 * day;
+  const recent = now - 2 * day;
+  const log = (id, createdAt) => zstdCompressSync(Buffer.from(
+    `${JSON.stringify({ type: 'session', version: 4, id: id, cwd: '/tmp/work', createdAt: createdAt })}\n`, 'utf8',
+  ));
+  const groupId = 'session-a1a1a1a1-1111-2222-3333-444455556666';
+  const otherId = 'session-b2b2b2b2-1111-2222-3333-444455556666';
+  const keepRel = `sessions/${slug}/session-keep/session.v4.jsonl.zstd`;
+  const dropRel = `sessions/${slug}/session-drop/session.v4.jsonl.zstd`;
+  const groupRel = `sessions/${slug}/${groupId}/session.v4.jsonl.zstd`;
+  const groupLedger = `bot/ledger/group-${groupId}.jsonl`;
+  const otherLedger = `bot/ledger/group-${otherId}.jsonl`;
+
+  put(dsh, keepRel, log('session-keep', recent));
+  put(dsh, dropRel, log('session-drop', old));
+  put(dsh, groupRel, log(groupId, recent));
+  put(dsh, groupLedger, Buffer.from(`${JSON.stringify({ time: recent, who: 'User' })}\n`, 'utf8'));
+  put(dsh, otherLedger, Buffer.from(`${JSON.stringify({ time: recent, who: 'User' })}\n`, 'utf8'));
+
+  // 一、保留期：不设白名单，只看时间。
+  const kept = await exportSnapshot({
+    home: dsh,
+    repoDir: repoKeep,
+    profile: 'web',
+    history: history,
+    scope: buildFilter({}),
+    cutoffMs: now - 30 * day,
+    previousFiles: [],
+    restorableOnly: true,
+  });
+  check('保留期内的会话导出了', existsSync(join(repoKeep, 'home', keepRel)));
+  check('超期的会话没导出', !existsSync(join(repoKeep, 'home', dropRel)));
+  check('超期的会话被计数', kept.expired === 1, String(kept.expired));
+
+  // 二、范围：只同步一个群。
+  const scoped = await exportSnapshot({
+    home: dsh,
+    repoDir: repoScope,
+    profile: 'web',
+    history: history,
+    scope: buildFilter({ groups: [groupId] }),
+    cutoffMs: now - 30 * day,
+    previousFiles: [],
+    restorableOnly: true,
+  });
+  check('选中的群账本导出了', existsSync(join(repoScope, 'home', groupLedger)));
+  check('没选中的群账本没导出', !existsSync(join(repoScope, 'home', otherLedger)));
+  check('选中群的会话在范围内', existsSync(join(repoScope, 'home', groupRel)));
+  check('范围外的普通会话不同步', !existsSync(join(repoScope, 'home', keepRel)));
+  check('范围外的文件被计数', scoped.skippedScope >= 2, String(scoped.skippedScope));
+
+  // 三、仓库瘦身：把会话这一类关掉后，仓库里已有的会话文件要删掉。
+  put(repoScope, join('home', keepRel), log('session-keep', recent));
+  put(repoScope, join('home', dropRel), log('session-drop', old));
+  const slim = await exportSnapshot({
+    home: dsh,
+    repoDir: repoScope,
+    profile: 'web',
+    history: { ...history, sessions: false },
+    scope: buildFilter({ groups: [groupId] }),
+    cutoffMs: now - 30 * day,
+    previousFiles: [keepRel, dropRel, groupRel],
+    restorableOnly: true,
+  });
+  check('关掉会话后仓库里的会话文件被删掉',
+    !existsSync(join(repoScope, 'home', keepRel))
+    && !existsSync(join(repoScope, 'home', dropRel))
+    && !existsSync(join(repoScope, 'home', groupRel)));
+  check('删了几个文件被报出来', slim.removedFiles === 3, String(slim.removedFiles));
+  check('基线里不再有被删的文件',
+    slim.managedFiles.every((rel) => rel !== keepRel && rel !== dropRel && rel !== groupRel), JSON.stringify(slim.managedFiles));
+  check('群账本还在', existsSync(join(repoScope, 'home', groupLedger)));
 
   rmSync(root, { recursive: true, force: true });
 }

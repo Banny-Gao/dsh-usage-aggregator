@@ -193,6 +193,34 @@ export function readSessionCwd(buf, file) {
 }
 
 /**
+ * 读出会话的创建时刻。
+ *
+ * 与 readSessionCwd 走同一条路（只解第一帧，取首行 JSON 的 createdAt）：保留期
+ * 判定要的就是这个时刻，而把每个会话整份解压一遍太贵。
+ *
+ * @param {Buffer} buf 文件内容。
+ * @param {string} file 文件名。
+ * @returns {number|null} 毫秒时刻；读不出来时返回 null。
+ */
+export function readSessionCreatedAt(buf, file) {
+  let head;
+  try {
+    head = splitHead(isZstd(file) ? decodeFirstFrame(buf) : buf).head.toString('utf8');
+  } catch {
+    return null;
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(head);
+  } catch {
+    return null;
+  }
+  if (parsed === null || typeof parsed !== 'object' || parsed.type !== 'session') return null;
+  const created = parsed.createdAt;
+  return typeof created === 'number' && Number.isFinite(created) ? created : null;
+}
+
+/**
  * 把会话首行的 cwd 改成指定值。
  *
  * @param {Buffer} buf 文件内容。

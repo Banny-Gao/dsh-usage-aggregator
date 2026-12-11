@@ -3,7 +3,8 @@
 // 浏览器侧入口：同步的 HTTP 路由。
 //
 // 四条路由：
-//   GET  <base>/status         —— 概览（仓库位置、领先落后、上次同步、当前任务）
+//   GET  <base>/status         —— 概览（仓库位置、领先落后、仓库体积、上次同步、当前任务）
+//   GET  <base>/scope          —— 可选的群与 Bot 清单（面板勾选用）
 //   GET  <base>/settings       —— 读设置（面板初始化）
 //   POST <base>/settings/save  —— 存设置
 //   POST <base>/run            —— 起一次同步（body.action）
@@ -21,7 +22,7 @@
 export const ROUTE_PREFIX = 'sync';
 
 /** 允许的动作。 */
-const ACTIONS = ['run', 'pull', 'push', 'export', 'apply'];
+const ACTIONS = ['run', 'pull', 'push', 'export', 'apply', 'rebuild'];
 
 /**
  * 允许从面板写进来的映射键。
@@ -57,7 +58,10 @@ export function createRouteSpecs(options) {
     const input = body !== null && typeof body === 'object' ? body : {};
     const action = typeof input.action === 'string' ? input.action : 'run';
     if (!ACTIONS.includes(action)) return { ok: false, error: `不支持的动作：${action}` };
-    const started = await ops.start(action);
+    const started = await ops.start(action, {
+      // 重建时是否在远端留备份分支。默认留 —— 强推会改写远端历史。
+      backupRemote: input.backupRemote !== false,
+    });
     if (started.ok !== true) return { ok: false, error: started.error };
     return { ok: true, job: started.job };
   };
@@ -75,6 +79,7 @@ export function createRouteSpecs(options) {
 
   return [
     { method: 'GET', path: `${prefix}/status`, run: () => ops.status() },
+    { method: 'GET', path: `${prefix}/scope`, run: async () => ops.scopeOptions() },
     { method: 'POST', path: `${prefix}/paths/analyze`, run: analyzePaths },
     { method: 'POST', path: `${prefix}/paths/apply`, run: applyPaths },
     { method: 'GET', path: `${prefix}/settings`, run: async () => ({ ok: true, ...(await ops.settings()) }) },

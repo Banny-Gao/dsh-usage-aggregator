@@ -115,6 +115,10 @@ const fixture = {
     branch: 'main',
     machine: 'mac-mini',
     history: { sessions: true, ledger: true, memory: false, attachments: true, promptLibrary: true, profileConfig: true },
+    retentionDays: 30,
+    groups: ['session-a1a1a1a1-1111-2222-3333-444455556666'],
+    bots: [],
+    pushTimeout: 'adaptive',
     pathMap: [{ from: '/Users/gaozhipeng/Desktop/work', to: 'C:/Users/gaozhipeng/Desktop/work' }],
   },
   repoPath: '/Users/gaozhipeng/.dsh/dsh-usage-aggregator/sync/repo',
@@ -123,6 +127,7 @@ const fixture = {
   ahead: 2,
   behind: 1,
   changeCount: 3,
+  repoSize: { bytes: 278000000, loose: 276000000, packed: 2048 },
   head: { sha: 'abc1234', subject: 'sync: mac-mini' },
   lastRun: { at: '2026-12-07T08:00:00.000Z', action: 'run' },
   job: {
@@ -212,6 +217,31 @@ check('画出重启提示', function () {
 check('一键同步按钮在（未禁用）', function () {
   const tag = buttonTagOf(html, zh.run);
   assert.ok(!tag.includes('disabled'), '总开关开着时按钮不该禁用');
+});
+
+/* ── 保留期 / 群 Bot / 仓库维护 ── */
+check('画出保留期下拉并选中当前值', function () {
+  assert.ok(html.includes(zh.retentionLabel), '缺保留期标签');
+  assert.ok(html.includes('>30<' + '</option>') || html.includes('value="30"'), '保留期下拉没有选中 30 天');
+  for (const option of [zh.retention7, zh.retention30, zh.retention90, zh.retentionAll]) {
+    assert.ok(html.includes(option), `缺保留期选项：${option}`);
+  }
+});
+check('画出群与 Bot 的选择区', function () {
+  assert.ok(html.includes(zh.groupsLabel), '缺群的标签');
+  assert.ok(html.includes(zh.botsLabel), '缺 Bot 的标签');
+  // 清单要向 Host 现取，离线渲染时拿不到 —— 应当有「没有可选项」的说明，而不是空白。
+  assert.ok(html.includes(zh.scopeEmpty), '缺空清单提示');
+});
+check('画出仓库维护区与重建按钮', function () {
+  assert.ok(html.includes(zh.maintenanceTitle), '缺维护区标题');
+  const tag = buttonTagOf(html, zh.rebuild);
+  assert.ok(!tag.includes('disabled'), '工作副本在时重建按钮不该禁用');
+  assert.ok(html.includes(zh.rebuildBackup), '缺备份分支说明');
+});
+check('画出仓库历史体积', function () {
+  assert.ok(html.includes(zh.repoSize.split('{size}')[0]), '缺体积标签');
+  assert.ok(html.includes('265.4 MiB') || html.includes('MiB'), '缺体积数值');
 });
 
 /* ── 关闭状态下按钮禁用 ── */

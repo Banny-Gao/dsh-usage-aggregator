@@ -23,6 +23,8 @@ const ACTION_LABEL = Object.freeze({
   push: '导出并推送',
   export: '只导出到本地仓库',
   apply: '从仓库还原到本机',
+  rebuild: '重建仓库历史',
+  scope: '同步范围',
   status: '查看同步状态',
 });
 
@@ -54,6 +56,10 @@ export function createSyncTool(deps) {
       'action=paths 用于**推导并写入路径映射**：读仓库里每个会话头记的源机器工作目录，',
       '对照本机真实目录算出「用户根 → 用户根」的映射并落盘。跨系统还原会话时必须有它，',
       '用户问「历史里项目路径对不上 / 会话找不到工作目录」时用它，不要让用户手填。',
+      'action=scope 用于**看与改同步范围**：列出本机可选的群与 Bot，并可同时写入保留期（retentionDays，天；0 = 不限）',
+      '与所选群 / Bot（groups / bots 传 id 数组）。仓库传不上去、越攒越大时，先用 action=scope 缩小范围或缩短保留期。',
+      'action=rebuild 用于**把仓库历史压成一次提交**：会话是追加写的，每同步一次就多一份全量快照，',
+      '历史攒大了既传得慢又占空间；重建会强推远端（默认先在远端留一个 archive/ 备份分支）。',
       '用户说「同步一下 dsbot / 把历史和配置同步到另一台 / 拉一下远端历史」时用它。',
       '只是看看状态就用 action=status，不要为了看一眼就跑 run。',
     ].join(''),
@@ -63,8 +69,26 @@ export function createSyncTool(deps) {
       properties: {
         action: {
           type: 'string',
-          enum: ['status', 'run', 'pull', 'push', 'export', 'apply', 'paths'],
+          enum: ['status', 'run', 'pull', 'push', 'export', 'apply', 'paths', 'scope', 'rebuild'],
           description: '要做什么。默认 status（只看不动）。',
+        },
+        retentionDays: {
+          type: 'number',
+          description: '历史保留期（天）：只同步最近这么多天的历史，0 = 不限。只在 action=scope 时生效。',
+        },
+        groups: {
+          type: 'array',
+          items: { type: 'string' },
+          description: '只同步这些群（id 形如 session-<uuid>）；空数组 = 全部。只在 action=scope 时生效。',
+        },
+        bots: {
+          type: 'array',
+          items: { type: 'string' },
+          description: '只同步这些 Bot（id 形如 session-<uuid>）；空数组 = 全部。只在 action=scope 时生效。',
+        },
+        backupRemote: {
+          type: 'boolean',
+          description: 'action=rebuild 时是否在远端留一个 archive/ 备份分支（默认 true）。',
         },
       },
     },
@@ -103,7 +127,20 @@ export function createSyncTool(deps) {
         return { ok: true, text: describePaths(analysis) };
       }
 
-      const started = await ops.start(action, { currentSessionId: currentSessionId });
+      if (action === 'scope') {
+        const patch = {};
+        if (typeof input.retentionDays === 'number') patch.retentionDays = input.retentionDays;
+        if (Array.isArray(input.groups)) patch.groups = input.groups;
+        if (Array.isArray(input.bots)) patch.bots = input.bots;
+        if (Object.keys(patch).length > 0) await ops.saveSettings(patch);
+        const options = await ops.scopeOptions();
+        return { ok: true, text: describeScope(options) };
+      }
+
+      const started = await ops.start(action, {
+        currentSessionId: currentSessionId,
+        backupRemote: input.backupRemote !== false,
+      });
       if (started.ok !== true) return { ok: false, error: started.error, text: `同步没能开始：${started.error}` };
 
       const finished = await waitForJob(ops);
@@ -190,6 +227,35 @@ function describePaths(analysis) {
 }
 
 /**
+ * 把范围清单说成人话。
+ *
+ * @param {object} options ops.scopeOptions() 的结果。
+ * @returns {string} 回执。
+ */
+function describeScope(options) {
+  const lines = [];
+  const days = typeof options.retentionDays === 'number' ? options.retentionDays : 0;
+  lines.push(`历史保留期：${days > 0 ? `最近 ${days} 天` : '不限'}`);
+  const rooms = Array.isArray(options.rooms) ? options.rooms : [];
+  const bots = Array.isArray(options.bots) ? options.bots : [];
+  const pickedGroups = new Set(Array.isArray(options.selectedGroups) ? options.selectedGroups : []);
+  const pickedBots = new Set(Array.isArray(options.selectedBots) ? options.selectedBots : []);
+  const all = pickedGroups.size === 0 && pickedBots.size === 0;
+  lines.push(`群（${rooms.length} 个可选）：${all ? '全部同步' : `已选 ${pickedGroups.size} 个`}`);
+  for (const room of rooms.slice(0, 20)) {
+    const mark = all || pickedGroups.has(room.id) ? '✓' : '·';
+    lines.push(`  ${mark} ${room.name}（${room.id}）· ${room.files} 个文件`);
+  }
+  lines.push(`Bot（${bots.length} 个可选）：${all ? '全部同步' : `已选 ${pickedBots.size} 个`}`);
+  for (const bot of bots.slice(0, 20)) {
+    const mark = all || pickedBots.has(bot.id) ? '✓' : '·';
+    lines.push(`  ${mark} ${bot.name}（${bot.id}）· ${bot.files} 个文件`);
+  }
+  lines.push('范围与保留期只影响**导出的内容**；不勾选任何群 / Bot 就是全量同步。');
+  return lines.join('\n');
+}
+
+/**
  * 把概览说成人话。
  *
  * @param {object} overview ops.status() 的结果。
@@ -204,10 +270,22 @@ function describeStatus(overview) {
     lines.push(`分支：${overview.branch === '' ? '（游离头）' : overview.branch} · 与远端相比 领先 ${overview.ahead} / 落后 ${overview.behind}`);
     lines.push(`最近提交：${overview.head.sha === '' ? '（无）' : `${overview.head.sha} ${overview.head.subject}`}`);
     lines.push(`未提交改动：${overview.changeCount ?? 0} 项`);
+    const size = overview.repoSize;
+    if (size !== null && size !== undefined && typeof size.bytes === 'number' && size.bytes > 0) {
+      lines.push(`仓库历史体积：${formatBytes(size.bytes)}（松散 ${formatBytes(size.loose)} / 已打包 ${formatBytes(size.packed)}）`);
+      if (size.bytes > 200 * 1024 * 1024) {
+        lines.push('历史已经很大：会话是追加写的，每同步一次就多一份全量快照。用 action=rebuild 压成一次提交能立刻瘦身。');
+      }
+    }
   }
   const history = overview.settings.history;
   const on = Object.keys(history).filter((key) => history[key] === true);
   lines.push(`同步范围：${on.length === 0 ? '（全关，导不出东西）' : on.join('、')}`);
+  const days = typeof overview.settings.retentionDays === 'number' ? overview.settings.retentionDays : 0;
+  lines.push(`保留期：${days > 0 ? `最近 ${days} 天` : '不限'}`);
+  const groups = Array.isArray(overview.settings.groups) ? overview.settings.groups : [];
+  const bots = Array.isArray(overview.settings.bots) ? overview.settings.bots : [];
+  lines.push(`群 / Bot：${groups.length === 0 && bots.length === 0 ? '全部' : `群 ${groups.length} 个、Bot ${bots.length} 个`}`);
   if (Array.isArray(overview.settings.pathMap) && overview.settings.pathMap.length > 0) {
     lines.push(`路径映射：${overview.settings.pathMap.length} 条`);
   } else {
@@ -222,4 +300,22 @@ function describeStatus(overview) {
     lines.push(`进行中：${ACTION_LABEL[done.action] ?? done.action} · ${done.stage}`);
   }
   return lines.join('\n');
+}
+
+/**
+ * 把字节数说成人话（与 Host 侧 ops.formatBytes 同一套口径）。
+ *
+ * @param {number} bytes 字节数。
+ * @returns {string} 例如「40.1 MiB」。
+ */
+function formatBytes(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  const units = ['B', 'KiB', 'MiB', 'GiB'];
+  let value = bytes;
+  let index = 0;
+  while (value >= 1024 && index < units.length - 1) {
+    value /= 1024;
+    index += 1;
+  }
+  return `${value.toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
 }

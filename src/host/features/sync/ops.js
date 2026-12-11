@@ -27,14 +27,18 @@ import { join } from 'node:path';
 import * as git from './git.js';
 import { collectSourceCwds, derivePathMap, mergePathMap } from './analyze.js';
 import { expandHome } from './paths.js';
-import { SNAPSHOT_DIR, cleanedCopy, exportSnapshot, scanRepoHistory } from './snapshot.js';
+import { SNAPSHOT_DIR, cleanedCopy, exportSnapshot, listManagedFiles, pruneToScope, scanRepoHistory } from './snapshot.js';
 import { restoreSnapshot } from './restore.js';
 import { mergeTeamFromRepo } from './team-runtime.js';
 import { normalizeSettings } from './settings.js';
-import { defaultRepoPath, dataDir, readOverrides, resolveDshHome, writeOverrides } from './store.js';
+import { buildFilter, collectScopeOptions, readBotState } from './scope.js';
+import { defaultRepoPath, dataDir, readBaseline, readOverrides, resolveDshHome, writeBaseline, writeOverrides } from './store.js';
 
 /** 一次任务最多保留多少个阶段记录。 */
 const MAX_STAGES = 8;
+
+/** 一天的毫秒数。 */
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * 造门面。
@@ -70,12 +74,17 @@ export function createOps(deps) {
   async function saveSettings(patch) {
     const current = await readOverrides(env);
     const merged = { ...current };
-    for (const key of ['enabled', 'repo', 'localPath', 'branch', 'remote', 'machine']) {
+    for (const key of ['enabled', 'repo', 'localPath', 'branch', 'remote', 'machine', 'pushTimeout']) {
       if (Object.prototype.hasOwnProperty.call(patch, key)) merged[key] = patch[key];
     }
     if (Object.prototype.hasOwnProperty.call(patch, 'history')) {
       merged.history = { ...(current.history ?? {}), ...(patch.history ?? {}) };
     }
+    if (Object.prototype.hasOwnProperty.call(patch, 'retentionDays')) {
+      merged.retentionDays = patch.retentionDays;
+    }
+    if (Array.isArray(patch.groups)) merged.groups = patch.groups;
+    if (Array.isArray(patch.bots)) merged.bots = patch.bots;
     if (Array.isArray(patch.pathMap)) merged.pathMap = patch.pathMap;
     merged.updatedAt = new Date(now()).toISOString();
     await writeOverrides(merged, env);
@@ -128,6 +137,8 @@ export function createOps(deps) {
     const statusResult = await git.status(repoPath);
     result.changes = statusResult.files.slice(0, 50);
     result.changeCount = statusResult.files.length;
+    // 仓库体积：面板上要能一眼看出「历史攒得太大，该重建了」。
+    result.repoSize = await git.repoSize(repoPath);
     if (result.branch !== '') {
       const divergence = await git.divergence(repoPath, `${settings.remote}/${result.branch}`);
       result.ahead = divergence.ahead;
@@ -186,11 +197,18 @@ export function createOps(deps) {
    * @returns {Promise<object>} 阶段结果。
    */
   async function exportToRepo(settings, repoPath, onProgress, restorableOnly) {
+    const home = resolveDshHome(env);
+    const retentionDays = typeof settings.retentionDays === 'number' ? settings.retentionDays : 0;
+    const cutoffMs = retentionDays > 0 ? now() - retentionDays * DAY_MS : Number.NaN;
+    const previousFiles = await readBaseline(repoPath, env);
     const result = await exportSnapshot({
-      home: resolveDshHome(env),
+      home: home,
       repoDir: repoPath,
       profile: typeof env.DSH_PROFILE === 'string' && env.DSH_PROFILE !== '' ? env.DSH_PROFILE : 'web',
       history: settings.history,
+      scope: buildFilter(settings),
+      cutoffMs: cutoffMs,
+      previousFiles: previousFiles,
       restorableOnly: restorableOnly === true,
       onProgress: onProgress,
     });
@@ -203,8 +221,17 @@ export function createOps(deps) {
         hits: result.hits,
       };
     }
+    // 基线只在导出成功后写：一次被拒的导出不该让下一次以为「已经对齐过」。
+    if (Array.isArray(result.managedFiles)) {
+      await writeBaseline(repoPath, result.managedFiles, env);
+    }
     const notes = [];
     if (restorableOnly === true) notes.push('仅历史');
+    if (retentionDays > 0) notes.push(`只保留最近 ${retentionDays} 天`);
+    if (result.skippedScope > 0) notes.push(`${result.skippedScope} 个文件不在所选群/Bot 范围内`);
+    if (result.expired > 0) notes.push(`${result.expired} 个会话早于保留期，未导出`);
+    if (result.prunedRows > 0) notes.push(`${result.prunedRows} 条旧记录按保留期/范围裁掉`);
+    if (result.removedFiles > 0) notes.push(`从仓库删掉 ${result.removedFiles} 个不再同步的文件`);
     if (result.foreignSessions > 0) notes.push(`跳过 ${result.foreignSessions} 份来自另一台机器的会话副本`);
     if (result.skippedRemoteNewer > 0) notes.push(`${result.skippedRemoteNewer} 个仓库会话比本机新，未覆盖`);
     if (result.latestWins > 0) notes.push(`${result.latestWins} 个会话两边各自续写过，按最后发言的那台覆盖`);
@@ -219,24 +246,20 @@ export function createOps(deps) {
   }
 
   /**
-   * 推送：有变更才 commit，然后 push。
+   * 把工作区里该进这次提交的东西都暂存好。
    *
-   * @param {object} settings 设置。
+   * 两步：先 `git add -A`，再把本次导出里**清洗过**的文件用干净的字节盖回去。
+   * 顺序不能反 —— add -A 会把磁盘上那份（未清洗的）重新 stage 进来。
+   *
    * @param {string} repoPath 工作副本。
-   * @returns {Promise<object>} 阶段结果。
+   * @returns {Promise<{ok: boolean, error: string, files: string[]}>} 结果。
    */
-  async function pushRepo(settings, repoPath) {
+  async function stageSnapshot(repoPath) {
     const statusResult = await git.status(repoPath);
-    if (!statusResult.ok) return { ok: false, stage: 'push', error: statusResult.error };
-    if (statusResult.files.length === 0) return { ok: true, stage: 'push', detail: '没有变更，跳过提交', committed: false };
-
+    if (!statusResult.ok) return { ok: false, error: statusResult.error, files: [] };
+    if (statusResult.files.length === 0) return { ok: true, error: '', files: [] };
     const staged = await git.addAll(repoPath);
-    if (!staged.ok) return { ok: false, stage: 'push', error: staged.error };
-
-    // 本次导出里清洗过的文件：内存副本已经是干净的，而磁盘上那份要等写回成功才算。
-    // 这里用只读的命令把**未清洗**的字节直接盖成清洗后的，不经工作区，
-    // 既不管磁盘上那份有没有写成功，也不会把原文先 stage 一遍。
-    const snapshotRoot = join(repoPath, SNAPSHOT_DIR);
+    if (!staged.ok) return { ok: false, error: staged.error, files: [] };
     for (const rel of statusResult.files) {
       if (!rel.startsWith(SNAPSHOT_DIR + '/')) continue;
       const clean = cleanedCopy(rel.slice(SNAPSHOT_DIR.length + 1));
@@ -246,6 +269,24 @@ export function createOps(deps) {
       const mode = await git.fileMode(repoPath, rel);
       await git.updateIndex(repoPath, mode, written.sha, rel);
     }
+    return { ok: true, error: '', files: statusResult.files };
+  }
+
+  /**
+   * 推送：有变更才 commit，然后 push。
+   *
+   * 超时按「待推体积」给：以前一刀 120 秒，仓库一大就必然传不完，面板只显示
+   * 「git push 失败」（超时时 stderr 是空的，什么都看不出来）。
+   *
+   * @param {object} settings 设置。
+   * @param {string} repoPath 工作副本。
+   * @param {number} [pendingBytes] 待推体积（字节），用来选超时档位。
+   * @returns {Promise<object>} 阶段结果。
+   */
+  async function pushRepo(settings, repoPath, pendingBytes) {
+    const stagedFiles = await stageSnapshot(repoPath);
+    if (!stagedFiles.ok) return { ok: false, stage: 'push', error: stagedFiles.error };
+    if (stagedFiles.files.length === 0) return { ok: true, stage: 'push', detail: '没有变更，跳过提交', committed: false };
 
     const machine = settings.machine !== '' ? settings.machine : hostName();
     // 提交信息是给人看的：用**本机时间**并带上偏移。用 toISOString 会写成 UTC，
@@ -254,8 +295,22 @@ export function createOps(deps) {
     const committed = await git.commit(repoPath, message);
     if (!committed.ok) return { ok: false, stage: 'push', error: committed.error };
 
-    const pushed = await git.push(repoPath, settings.remote, settings.branch);
-    if (!pushed.ok) return { ok: false, stage: 'push', error: pushed.error };
+    const bytes = Number.isFinite(pendingBytes) && pendingBytes > 0 ? pendingBytes : 0;
+    const timeoutMs = git.pushTimeoutMs(bytes, settings.pushTimeout);
+    const pushed = await git.push(repoPath, settings.remote, settings.branch, { timeoutMs: timeoutMs });
+    if (!pushed.ok) {
+      const hint = pushed.timedOut === true ? `（待推约 ${formatBytes(bytes)}，超时上限 ${Math.round(timeoutMs / 1000)} 秒）` : '';
+      return { ok: false, stage: 'push', error: pushed.error + hint };
+    }
+
+    // 仓库攒到几十 MB 松散对象时，每次推送都要重新打包一遍 —— 压一次能省下
+    // 每次同步的十几秒 CPU。压不动也不影响结果，所以失败不报错。
+    const sizes = await git.repoSize(repoPath);
+    let compacted = false;
+    if (sizes.loose > 50 * 1024 * 1024) {
+      const result = await git.gc(repoPath);
+      compacted = result.ok;
+    }
 
     // 推完再查一遍历史：清洗只能让「下去以后」干净，已经推上去的提交还在那里。
     const history = await scanRepoHistory(repoPath, git.git);
@@ -265,10 +320,92 @@ export function createOps(deps) {
     return {
       ok: true,
       stage: 'push',
-      detail: `已提交并推送 ${statusResult.files.length} 项变更` + (dirty === '' ? '' : `；${dirty}`),
+      detail: `已提交并推送 ${stagedFiles.files.length} 项变更`
+        + (compacted === true ? '；仓库已压缩' : '')
+        + (dirty === '' ? '' : `；${dirty}`),
       committed: true,
-      files: statusResult.files.length,
+      files: stagedFiles.files.length,
       historyDirty: history.hits,
+    };
+  }
+
+  /**
+   * 重建仓库：把整段历史压成**一次**提交，再强制推上去。
+   *
+   * 为什么需要：会话是追加写的，每同步一次就产生一份全新 blob，于是仓库里躺着
+   * N 份全量快照（实测 17 次提交攒到 267 MB），而且 git 历史里的旧 blob 删不掉
+   * —— 只有重建才能真正瘦身。
+   *
+   * 做法是 commit-tree + update-ref：**不动工作区、不切分支、不 reset**。把当前
+   * 索引写成树、造一个没有父提交的新提交、把分支指过去，最后强推。
+   *
+   * 强推会改写远端历史，所以推之前先在远端留一个备份分支 —— 旧历史还在，只是不再
+   * 是主分支。实在不想要备份，用户可以在面板上关掉这个选项。
+   *
+   * @param {object} settings 设置。
+   * @param {string} repoPath 工作副本。
+   * @param {boolean} backup 是否在远端留备份分支。
+   * @returns {Promise<object>} 阶段结果。
+   */
+  async function rebuildRepo(settings, repoPath, backup) {
+    // 先按**当前范围**把工作副本里不该有的内容清掉：重建出来的提交就是
+    // 「当前范围的快照」，不先清一遍，范围变小后旧内容会原样进到新提交里，
+    // 体积一点没降下来。
+    const retentionDays = typeof settings.retentionDays === 'number' ? settings.retentionDays : 0;
+    const snapshotRoot = join(repoPath, SNAPSHOT_DIR);
+    const pruned = pruneToScope({
+      home: resolveDshHome(env),
+      snapshotRoot: snapshotRoot,
+      history: settings.history,
+      scope: buildFilter(settings),
+      cutoffMs: retentionDays > 0 ? now() - retentionDays * DAY_MS : Number.NaN,
+      files: listManagedFiles(snapshotRoot),
+    });
+
+    const stagedFiles = await stageSnapshot(repoPath);
+    if (!stagedFiles.ok) return { ok: false, stage: 'rebuild', error: stagedFiles.error };
+
+    const branch = settings.branch !== '' ? settings.branch : 'main';
+    const remote = settings.remote !== '' ? settings.remote : 'origin';
+    const before = await git.repoSize(repoPath);
+    const oldHead = await git.head(repoPath);
+
+    if (backup === true) {
+      const stamp = new Date(now()).toISOString().replace(/[:.]/g, '-');
+      const backupRef = `refs/heads/archive/pre-rebuild-${stamp}`;
+      const pushed = await git.pushRef(repoPath, remote, `${oldHead.sha}:${backupRef}`, false, git.pushTimeoutMs(0, 'adaptive'));
+      if (!pushed.ok) {
+        return { ok: false, stage: 'rebuild', error: `备份旧历史失败，已中止重建：${pushed.error}` };
+      }
+    }
+
+    const machine = settings.machine !== '' ? settings.machine : hostName();
+    const message = `rebuild: ${machine} · ${localStamp(now())}`;
+    const created = await git.commitTree(repoPath, message);
+    if (!created.ok) return { ok: false, stage: 'rebuild', error: created.error };
+
+    const moved = await git.updateRef(repoPath, `refs/heads/${branch}`, created.sha);
+    if (!moved.ok) return { ok: false, stage: 'rebuild', error: moved.error };
+
+    const pushed = await git.pushRef(repoPath, remote, `refs/heads/${branch}:refs/heads/${branch}`, true, git.pushTimeoutMs(before.bytes, settings.pushTimeout));
+    if (!pushed.ok) {
+      return { ok: false, stage: 'rebuild', error: `强推失败（本地已重建，远端还没变）：${pushed.error}` };
+    }
+
+    // 旧对象现在没人引用了，本地剪掉。
+    const compacted = await git.gc(repoPath);
+    const after = await git.repoSize(repoPath);
+    return {
+      ok: true,
+      stage: 'rebuild',
+      detail: `历史已压成 1 次提交并强推（${formatBytes(before.bytes)} → ${formatBytes(after.bytes)}）`
+        + (pruned.length > 0 ? `；按当前范围清掉了 ${pruned.length} 个文件` : '')
+        + (backup === true ? '；旧历史已留在远端 archive/ 分支' : '')
+        + (compacted.ok === true ? '' : '；本地压缩未完成'),
+      sha: created.sha,
+      bytesBefore: before.bytes,
+      bytesAfter: after.bytes,
+      pruned: pruned.length,
     };
   }
 
@@ -366,6 +503,8 @@ export function createOps(deps) {
       id: `${now()}-${Math.random().toString(36).slice(2, 8)}`,
       action: action,
       currentSessionId: typeof context.currentSessionId === 'string' ? context.currentSessionId : '',
+      // 重建时是否在远端留一个备份分支（默认留：强推会改写远端历史）。
+      backupRemote: context.backupRemote !== false,
       running: true,
       stage: 'starting',
       startedAt: now(),
@@ -435,6 +574,9 @@ export function createOps(deps) {
     if (action === 'export') return ['export'];
     if (action === 'push') return ['export', 'push'];
     if (action === 'apply') return ['apply'];
+    // 重建：先拉（把远端已有的内容并进来，别在重建时把对方的历史冲掉），
+    // 再导出本机现状，最后压成一次提交强推。
+    if (action === 'rebuild') return ['pull', 'export', 'rebuild'];
     return ['pull', 'export', 'push', 'apply'];
   }
 
@@ -454,7 +596,12 @@ export function createOps(deps) {
     if (step === 'pull') return pull(settings, repoPath);
     // 一键同步只推历史：配置类在远端把对方覆盖掉的代价，远大于同步过来的收益（见文件头）。
     if (step === 'export') return exportToRepo(settings, repoPath, onProgress, current.action === 'run');
-    if (step === 'push') return pushRepo(settings, repoPath);
+    if (step === 'push') {
+      // 待推体积用刚才导出的字节数估：它就是这次要进 pack 的内容规模。
+      const exported = current.result !== null && typeof current.result === 'object' ? current.result : null;
+      return pushRepo(settings, repoPath, exported !== null ? exported.bytes : 0);
+    }
+    if (step === 'rebuild') return rebuildRepo(settings, repoPath, current.backupRemote !== false);
     return applyFromRepo(settings, repoPath, onProgress, current.currentSessionId);
   }
 
@@ -556,10 +703,34 @@ export function createOps(deps) {
     return normalizeSettings(overrides, defaults);
   }
 
+  /**
+   * 可选的群与 Bot 清单（给面板列勾选项）。
+   *
+   * 只读：从本机的账本文件名、记忆目录名与 state.json 的团队定义拼出来。名字只有
+   * state.json 里有（账本与记忆目录只有 id），所以两处合并。
+   *
+   * @returns {Promise<object>} 清单。
+   */
+  async function scopeOptions() {
+    const home = resolveDshHome(env);
+    const state = readBotState(home);
+    const options = collectScopeOptions(home, state);
+    const { settings } = await readSettings();
+    return {
+      ok: true,
+      rooms: options.rooms,
+      bots: options.bots,
+      selectedGroups: settings.groups,
+      selectedBots: settings.bots,
+      retentionDays: settings.retentionDays,
+    };
+  }
+
   return {
     settings: readSettings,
     saveSettings: saveSettings,
     status: status,
+    scopeOptions: scopeOptions,
     analyzePaths: analyzePaths,
     applyPathMap: applyPathMap,
     start: start,

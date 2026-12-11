@@ -180,13 +180,23 @@
           branch: main
           remote: origin
           # 同步哪几类。profileConfig 只导出不还原。
+          # 会话与附件默认关：会话是仓库体积的大头（追加写，每同步一次就在历史里
+          # 多留一份全量快照），附件是二进制且可能撞上远端单文件体积上限。
           history:
-            sessions: true
+            sessions: false
             ledger: true
             memory: true
-            attachments: true
+            attachments: false
             promptLibrary: true
             profileConfig: true
+          # 历史保留期（天）：只同步最近这么多天的历史。0 = 不限。
+          # 会话按创建时刻判定，账本与记忆流水按记录时刻截尾（只截尾，不整份丢）。
+          retentionDays: 30
+          # 只同步这些群 / Bot（空数组 = 全部）。id 形如 session-<uuid>。
+          groups: []
+          bots: []
+          # 推送超时策略：adaptive = 按待推体积自适应；fixed = 固定 30 分钟。
+          pushTimeout: adaptive
           # 源机器路径 → 本机路径。跨系统还原会话必须配（按最长前缀匹配）。
           # 例：
           #   - from: /Users/gaozhipeng/Desktop/work

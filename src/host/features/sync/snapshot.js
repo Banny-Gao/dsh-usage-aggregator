@@ -9,7 +9,7 @@
 // 落盘后不改仓库里别的东西：这个仓库可能还有用户的 README 或别的工具，
 // 插件只负责 home/。
 
-import { readFileSync, existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, statSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { includesFor, isExcluded } from './manifest.js';
 import { redactStateText } from './redact.js';
@@ -18,6 +18,7 @@ import { compareAppendLog, isAppendLog, mergeAppendLog } from './append-log.js';
 import { compareSessionLogs, decodeFrameParts, decodeText, encodeFrameParts } from './session-file.js';
 import { ensureDir, walk, writeIfChanged } from './walk.js';
 import { buildTeamSnapshot, rememberTeamBase } from './team-runtime.js';
+import { inScope, pruneAppendLog, sessionCreatedAt } from './scope.js';
 
 /** 仓库里快照的根目录名。 */
 export const SNAPSHOT_DIR = 'home';
@@ -95,6 +96,24 @@ function expandIncludes(home, includes) {
 }
 
 /**
+ * 相对路径属于哪一类历史（对应设置里的 history 键）。
+ *
+ * 只有历史会被「关掉就删」；配置类（state.json / storages / profiles）返回空串，
+ * 永远不动。
+ *
+ * @param {string} rel 相对路径。
+ * @returns {string} 类别键；不属于任何历史类别时返回空串。
+ */
+function categoryOf(rel) {
+  if (rel.startsWith('sessions/')) return 'sessions';
+  if (rel.startsWith('bot/ledger/')) return 'ledger';
+  if (rel.startsWith('bot/memory/') || rel.startsWith('bot/segment-notes/')) return 'memory';
+  if (rel.startsWith('attachments/')) return 'attachments';
+  if (rel.startsWith('prompt-library/')) return 'promptLibrary';
+  return '';
+}
+
+/**
  * 导出一次快照。
  *
  * 分两阶段：**先全部读进来并扫完**，再统一落盘。
@@ -110,20 +129,30 @@ function expandIncludes(home, includes) {
  * @param {string} options.repoDir 仓库工作区根目录。
  * @param {string} options.profile 当前 profile 名。
  * @param {object} options.history 历史范围。
+ * @param {object} [options.scope] 范围过滤器（群 / Bot 白名单）。
+ * @param {number} [options.cutoffMs] 保留期截止时刻（毫秒）。
+ * @param {string[]} [options.previousFiles] 上次导出过的文件（用于把「现在不同步了
+ *   的那些」从仓库里删掉）。
  * @param {boolean} [options.restorableOnly] 只导出能在运行中的 Host 上还原的条目。
  * @param {function} [options.onProgress] 进度回调（done, total）。
- * @returns {{files: number, bytes: number, redactions: string[], hits: Array<object>, unreadable: number, foreignSessions: number, skippedRemoteNewer: number, busySessions: number, conflictedSessions: string[], damagedSessions: string[], aborted: boolean}} 结果。
+ * @returns {object} 结果。
  */
 export async function exportSnapshot(options) {
   const home = options.home;
   const repoDir = options.repoDir;
   const onProgress = typeof options.onProgress === 'function' ? options.onProgress : () => {};
+  const scope = options.scope !== null && options.scope !== undefined ? options.scope : { active: false, groups: new Set(), bots: new Set() };
+  const cutoffMs = Number.isFinite(options.cutoffMs) ? options.cutoffMs : Number.NaN;
+  const previousFiles = Array.isArray(options.previousFiles) ? options.previousFiles : [];
 
   const candidates = expandIncludes(home, includesFor(options.history, options.profile, { restorableOnly: options.restorableOnly === true }));
   const repoSessions = collectRepoSessions(join(repoDir, SNAPSHOT_DIR, 'sessions'));
   let foreignSessions = 0;
   let skippedRemoteNewer = 0;
   let busySessions = 0;
+  let skippedScope = 0;
+  let expired = 0;
+  let prunedRows = 0;
   const conflictedSessions = [];
   const damagedSessions = [];
   const appendConflicts = [];
@@ -133,6 +162,10 @@ export async function exportSnapshot(options) {
   const redactions = [];
   const hits = [];
   const staged = [];
+  // 本插件「管着」的文件：这次写了、或者仓库里已经有且仍然该留。
+  // 只有这些才进基线 —— 仓库里另一半（另一台机器推来的）不归我们管，
+  // 范围一变也不能把它们删掉。
+  const managed = new Set();
   let bytes = 0;
   let unreadable = 0;
   let index = 0;
@@ -140,6 +173,12 @@ export async function exportSnapshot(options) {
   for (const item of candidates) {
     index += 1;
     if (isExcluded(item.rel)) continue;
+
+    // 范围（群 / Bot 白名单）：先判再读 —— 不在范围内的文件连读都不用读。
+    if (inScope(scope, item.rel) !== true) {
+      skippedScope += 1;
+      continue;
+    }
 
     // 同一会话 id 已经在仓库里以别的项目目录名存在（说明这份是从对方还原来的），
     // 不再导出第二份；仓库里那份保持原布局。
@@ -161,6 +200,15 @@ export async function exportSnapshot(options) {
       continue;
     }
 
+    // 保留期：会话整份按「创建时刻」判定。早于截止时刻的会话不导出。
+    if (item.rel.startsWith('sessions/')) {
+      const created = sessionCreatedAt(buf, item.rel);
+      if (Number.isFinite(created) && Number.isFinite(cutoffMs) && created < cutoffMs) {
+        expired += 1;
+        continue;
+      }
+    }
+
     // 仓库里已经有了这一份：先把里面「已经推上去过」的凭证洗掉，再走后面的比较。
     // 顺序不能反 —— 「两边一样」也是最常见的状态（上次同步刚推过），
     // 若放到比较之后再洗，已推上去的凭证就永远洗不掉。
@@ -169,6 +217,7 @@ export async function exportSnapshot(options) {
       scanBuffer(item.rel, cleaned, hits);
       staged.push({ rel: item.rel, buf: cleaned, cleaned: true });
       bytes += cleaned.length;
+      managed.add(item.rel);
       continue;
     }
 
@@ -185,24 +234,31 @@ export async function exportSnapshot(options) {
           continue;
         }
         const comparison = compareSessionLogs(buf, item.rel, repoBuf, item.rel);
-        if (comparison.kind === 'same') continue;
+        if (comparison.kind === 'same') {
+          managed.add(item.rel);
+          continue;
+        }
         if (comparison.kind === 'remote-newer') {
           skippedRemoteNewer += 1;
+          managed.add(item.rel);
           continue;
         }
         if (comparison.kind === 'diverged') {
           // 分不出谁最后发言（时间、条数都一样）：不动仓库那份，报出来。
           conflictedSessions.push(item.rel);
+          managed.add(item.rel);
           continue;
         }
         // 两边都续写过、本机最后发言更晚：本机这份成为仓库的主线（下一段照常写入）。
         if (comparison.reason === 'last-speaker') latestWins += 1;
         if (comparison.kind === 'local-damaged' || comparison.kind === 'remote-damaged' || comparison.kind === 'both-damaged') {
           damagedSessions.push(item.rel);
+          managed.add(item.rel);
           continue;
         }
         if (comparison.kind === 'local-busy' || comparison.kind === 'remote-busy' || comparison.kind === 'both-busy') {
           busySessions += 1;
+          managed.add(item.rel);
           continue;
         }
       }
@@ -212,10 +268,14 @@ export async function exportSnapshot(options) {
     // 本机少跑了几轮时，本机那份是仓库那份的严格前缀，原样导出就会把对方较新的
     // 记录从仓库里抹掉（真机上丢过 389 条群聊记录）。判定同会话：谁长谁新；
     // 两边各自追加过就按时间并成一份，谁都不丢。
+    //
+    // 合并**先于**过滤与截尾：合并要在未过滤的内容上做，否则对方那份没过筛的
+    // 记录会在合并时又被并回来，白名单与保留期就形同虚设。
     if (isAppendLog(item.rel)) {
       const repoTarget = join(repoDir, SNAPSHOT_DIR, item.rel);
+      let finalBuf = buf;
+      let repoBuf = null;
       if (existsSync(repoTarget)) {
-        let repoBuf;
         try {
           repoBuf = readFileSync(repoTarget);
         } catch {
@@ -223,18 +283,18 @@ export async function exportSnapshot(options) {
           continue;
         }
         const comparison = compareAppendLog(buf, repoBuf);
-        if (comparison.kind === 'same') continue;
-        if (comparison.kind === 'remote-newer') {
+        if (comparison.kind === 'same') {
+          finalBuf = repoBuf;
+        } else if (comparison.kind === 'remote-newer') {
           skippedAppendNewer += 1;
-          continue;
-        }
-        if (comparison.kind === 'diverged') {
+          finalBuf = repoBuf;
+        } else if (comparison.kind === 'diverged') {
           const merged = mergeAppendLog(buf, repoBuf);
           if (merged === null) {
             appendConflicts.push(item.rel);
             continue;
           }
-          buf = merged.buf;
+          finalBuf = merged.buf;
           mergedAppend += 1;
         } else if (comparison.kind !== 'local-newer') {
           // 损坏 / 末行还没写完：不拿它去盖对方那份。
@@ -242,6 +302,16 @@ export async function exportSnapshot(options) {
           continue;
         }
       }
+      const pruned = pruneAppendLog(finalBuf, scope, cutoffMs);
+      if (pruned.dropped > 0) prunedRows += pruned.dropped;
+      // 「不用写」只有一个依据：仓库里那份**已经等于**最终内容。
+      // 只比「本机那份」会漏掉一种情况 —— 仓库里压根没有这个文件时，
+      // 内容当然「没变」，但那正是要写进去的东西。
+      if (repoBuf !== null && pruned.buf.equals(repoBuf)) {
+        managed.add(item.rel);
+        continue;
+      }
+      buf = pruned.buf;
     }
 
     if (item.rel === 'bot/state.json') {
@@ -253,6 +323,7 @@ export async function exportSnapshot(options) {
     scanBuffer(item.rel, buf, hits);
     staged.push({ rel: item.rel, buf: buf });
     bytes += buf.length;
+    managed.add(item.rel);
     if (index % 25 === 0) onProgress(index, candidates.length);
   }
 
@@ -264,6 +335,7 @@ export async function exportSnapshot(options) {
     scanBuffer('bot/team.json', team.buf, hits);
     staged.push({ rel: 'bot/team.json', buf: team.buf });
     bytes += team.buf.length;
+    managed.add('bot/team.json');
   }
 
   onProgress(candidates.length, candidates.length);
@@ -279,12 +351,17 @@ export async function exportSnapshot(options) {
       foreignSessions: 0,
       skippedRemoteNewer: 0,
       busySessions: 0,
+      skippedScope: 0,
+      expired: 0,
+      prunedRows: 0,
       conflictedSessions: [],
       damagedSessions: [],
       skippedAppendNewer: 0,
       mergedAppend: 0,
       appendConflicts: [],
       latestWins: 0,
+      removedFiles: 0,
+      managedFiles: [],
       aborted: true,
     };
   }
@@ -307,6 +384,31 @@ export async function exportSnapshot(options) {
     writeIfChanged(join(snapshotRoot, item.rel), item.buf);
     files += 1;
   }
+
+  // 仓库瘦身：上次导出过、这次不该再有的文件，从仓库里删掉。
+  // 删的是**本机自己的**那份（基线里有的），另一台机器推来的文件不在基线里，
+  // 范围变了也不会被误删。
+  const removed = pruneToScope({
+    home: home,
+    snapshotRoot: snapshotRoot,
+    history: options.history,
+    scope: scope,
+    cutoffMs: cutoffMs,
+    files: previousFiles,
+  });
+  for (const rel of removed) managed.delete(rel);
+
+  // 基线只记「本插件管着的文件」：这次写了 / 仍然该留的，加上上一轮还在仓库里
+  // 但这轮没处理到的（下一轮才判它该不该留）。
+  const managedFiles = [];
+  for (const rel of managed) managedFiles.push(rel);
+  for (const rel of previousFiles) {
+    if (managedFiles.includes(rel)) continue;
+    if (removed.includes(rel)) continue;
+    if (!existsSync(join(snapshotRoot, rel))) continue;
+    managedFiles.push(rel);
+  }
+
   // 基线只在导出成功（没有命中凭证）之后才记：否则一次被拒的导出会让下一次同步
   // 以为「这些条目已经对齐过」。
   if (team !== null) rememberTeamBase(home, team.base);
@@ -320,14 +422,148 @@ export async function exportSnapshot(options) {
     foreignSessions: foreignSessions,
     skippedRemoteNewer: skippedRemoteNewer,
     busySessions: busySessions,
+    skippedScope: skippedScope,
+    expired: expired,
+    prunedRows: prunedRows,
     conflictedSessions: conflictedSessions.slice(0, 20),
     damagedSessions: damagedSessions.slice(0, 20),
     skippedAppendNewer: skippedAppendNewer,
     mergedAppend: mergedAppend,
     appendConflicts: appendConflicts.slice(0, 20),
     latestWins: latestWins,
+    removedFiles: removed.length,
+    managedFiles: managedFiles,
     aborted: false,
   };
+}
+
+/**
+ * 列出仓库快照里**受本插件管理**的文件。
+ *
+ * 只有历史类别算（会话 / 账本 / 记忆 / 附件 / 提示词库）：配置类（state.json、
+ * storages、profiles）是「只导出不还原」的东西，不在范围控制的范畴里。
+ *
+ * @param {string} snapshotRoot 仓库里的快照根目录。
+ * @returns {string[]} 相对路径。
+ */
+export function listManagedFiles(snapshotRoot) {
+  const files = [];
+  for (const prefix of ['sessions', 'bot/ledger', 'bot/memory', 'bot/segment-notes', 'attachments', 'prompt-library']) {
+    const abs = join(snapshotRoot, prefix);
+    if (!existsSync(abs)) continue;
+    for (const rel of walk(abs)) files.push(`${prefix}/${rel}`);
+  }
+  return files;
+}
+
+/**
+ * 把「不该再有」的文件从仓库里删掉。
+ *
+ * 三种不该再有：
+ *   · 那一类历史被关掉了（比如不再同步会话）；
+ *   · 超出群 / Bot 白名单；
+ *   · 会话早于保留期截止时刻。
+ *
+ * 本机已经没了的文件**不删** —— 那是归档，不是「这次不同步」。
+ *
+ * @param {object} options 选项。
+ * @param {string} options.home $DSH_HOME。
+ * @param {string} options.snapshotRoot 仓库里的快照根目录。
+ * @param {object} options.history 历史范围。
+ * @param {object} options.scope 范围过滤器。
+ * @param {number} options.cutoffMs 保留期截止时刻。
+ * @param {string[]} options.files 要检查的相对路径。
+ * @returns {string[]} 删掉的文件。
+ */
+export function pruneToScope(options) {
+  const removed = [];
+  const history = options.history !== null && typeof options.history === 'object' ? options.history : {};
+  for (const rel of options.files) {
+    const category = categoryOf(rel);
+    if (category === '') continue;
+    if (history[category] !== true) {
+      if (unlinkIfExists(join(options.snapshotRoot, rel))) removed.push(rel);
+      continue;
+    }
+    if (inScope(options.scope, rel) !== true) {
+      if (unlinkIfExists(join(options.snapshotRoot, rel))) removed.push(rel);
+      continue;
+    }
+    if (category !== 'sessions') continue;
+    // 保留期判定：优先看本机那份；本机没有就看仓库里这份 —— 重建时要清掉的
+    // 常常正是「另一台机器推来的、本机没有」的那些。
+    const created = createdAtOf(join(options.home, rel), join(options.snapshotRoot, rel), rel);
+    if (Number.isFinite(created) && Number.isFinite(options.cutoffMs) && created < options.cutoffMs) {
+      if (unlinkIfExists(join(options.snapshotRoot, rel))) removed.push(rel);
+    }
+  }
+  if (removed.length > 0) pruneEmptyDirs(options.snapshotRoot);
+  return removed;
+}
+
+/**
+ * 读一个会话文件的创建时刻（本机那份没有就看仓库里那份）。
+ *
+ * @param {string} local 本机文件的绝对路径。
+ * @param {string} inRepo 仓库里那份的绝对路径。
+ * @param {string} rel 相对路径（决定怎么解码）。
+ * @returns {number} 毫秒；读不出来时返回 NaN。
+ */
+function createdAtOf(local, inRepo, rel) {
+  for (const path of [local, inRepo]) {
+    if (!existsSync(path)) continue;
+    try {
+      const created = sessionCreatedAt(readFileSync(path), rel);
+      if (Number.isFinite(created)) return created;
+    } catch {
+      // 读不了就换下一个来源。
+    }
+  }
+  return Number.NaN;
+}
+
+/**
+ * 删掉一个文件（不存在也算成功）。
+ *
+ * @param {string} path 路径。
+ * @returns {boolean} 是否真的删掉了。
+ */
+function unlinkIfExists(path) {
+  if (!existsSync(path)) return false;
+  try {
+    unlinkSync(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 删掉快照目录里的空目录。
+ *
+ * 仓库里空目录本来就不进 git，但工作副本里留着会让「仓库里还剩什么」看起来
+ * 莫名其妙。
+ *
+ * @param {string} root 快照根目录。
+ * @returns {void}
+ */
+function pruneEmptyDirs(root) {
+  let entries = [];
+  try {
+    entries = readdirSync(root, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const abs = join(root, entry.name);
+    pruneEmptyDirs(abs);
+    try {
+      if (readdirSync(abs).length === 0) rmdirSync(abs);
+    } catch {
+      // 删不掉就留着：可能是权限，也可能是刚被别人放了东西进去。
+    }
+  }
 }
 
 /**

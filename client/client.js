@@ -3893,7 +3893,7 @@ var dshUsageAggregator = (function(exports) {
 	* @see src/client/index.js —— 聚合入口用同一套 define，聚合页自己也会显示构建时间。
 	*/
 	var BUILD_AT$1 = (function() {
-		return "2026-12-10 16:45:36";
+		return "2026-12-11 17:57:15";
 	})();
 	/**
 	* 根面板：接口列表 + 详情 + 接入。
@@ -5868,7 +5868,7 @@ var dshUsageAggregator = (function(exports) {
 	* @param {number} bytes 字节。
 	* @returns {string} 文本。
 	*/
-	function formatBytes(bytes) {
+	function formatBytes$1(bytes) {
 		if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
 		const units = [
 			"B",
@@ -6042,7 +6042,7 @@ var dshUsageAggregator = (function(exports) {
 		lines.push("");
 		lines.push(`用户已勾选以下 ${chosen.length} 项并点击了「交给 Agent 执行」：`);
 		chosen.forEach((item, index) => {
-			const size = item.sizeBytes > 0 ? formatBytes(item.sizeBytes) : `${item.count} 项`;
+			const size = item.sizeBytes > 0 ? formatBytes$1(item.sizeBytes) : `${item.count} 项`;
 			lines.push(`${index + 1}. [${item.id}] ${item.label} — ${size} — ${SEMANTICS_TEXT[item.semantics] ?? "整个清空"} — ${item.commandText}`);
 			if (typeof item.note === "string" && item.note !== "") lines.push(`   ${item.note}`);
 		});
@@ -6135,7 +6135,7 @@ var dshUsageAggregator = (function(exports) {
 							}
 							setPhase("done");
 							setTone(state.error === "" ? "is-ok" : "is-error");
-							setMessage(`${t("doneDirect")} ${t("reclaimed", { size: formatBytes(state.reclaimedBytes ?? 0) })}` + (state.error === "" ? "" : ` ${state.error}`));
+							setMessage(`${t("doneDirect")} ${t("reclaimed", { size: formatBytes$1(state.reclaimedBytes ?? 0) })}` + (state.error === "" ? "" : ` ${state.error}`));
 							if (typeof onFinished === "function") onFinished();
 						}).catch(function(failure) {
 							setPhase("idle");
@@ -6273,7 +6273,7 @@ var dshUsageAggregator = (function(exports) {
 		const item = props.item;
 		const t = props.t;
 		const memoryBytes = item.group === "process" && item.detail !== void 0 && item.detail !== null ? Number(item.detail.rssBytes ?? 0) : 0;
-		const size = item.sizeBytes > 0 ? formatBytes(item.sizeBytes) : memoryBytes > 0 ? formatBytes(memoryBytes) : typeof item.count === "number" && item.count > 1 ? item.group === "process" ? `${item.count} 个进程` : `${item.count} 项` : "";
+		const size = item.sizeBytes > 0 ? formatBytes$1(item.sizeBytes) : memoryBytes > 0 ? formatBytes$1(memoryBytes) : typeof item.count === "number" && item.count > 1 ? item.group === "process" ? `${item.count} 个进程` : `${item.count} 项` : "";
 		return h("label", { className: "dsh-boost-item" }, h("input", {
 			type: "checkbox",
 			className: "dsh-boost-check",
@@ -6446,7 +6446,7 @@ var dshUsageAggregator = (function(exports) {
 		}, 0);
 		const analysis = job?.analysis ?? null;
 		const ageLabel = scanAgeLabel(t, job);
-		return h("div", { className: "dsh-boost-hub" }, h(Styles$6, null), h("p", { className: "dsh-boost-sub" }, t("hubIntro")), ageLabel !== "" ? h("p", { className: "dsh-boost-age" }, t("scannedAt", { age: ageLabel })) : null, h("div", { className: "dsh-boost-hub-row" }, h("span", { className: "dsh-boost-msg" }, items.length === 0 ? t("totalUnknown") : t("total", { size: formatBytes(totalBytes) })), h("div", { className: "dsh-boost-foot-actions" }, items.length > 0 ? h("button", {
+		return h("div", { className: "dsh-boost-hub" }, h(Styles$6, null), h("p", { className: "dsh-boost-sub" }, t("hubIntro")), ageLabel !== "" ? h("p", { className: "dsh-boost-age" }, t("scannedAt", { age: ageLabel })) : null, h("div", { className: "dsh-boost-hub-row" }, h("span", { className: "dsh-boost-msg" }, items.length === 0 ? t("totalUnknown") : t("total", { size: formatBytes$1(totalBytes) })), h("div", { className: "dsh-boost-foot-actions" }, items.length > 0 ? h("button", {
 			type: "button",
 			className: "dsh-boost-btn is-quiet",
 			onClick: function() {
@@ -6622,7 +6622,7 @@ var dshUsageAggregator = (function(exports) {
 			selected,
 			toggle,
 			t
-		})), h("div", { className: "dsh-boost-foot" }, h("span", null, items.length === 0 ? t("totalUnknown") : t("total", { size: formatBytes(totalBytes) })), h("div", { className: "dsh-boost-foot-actions" }, items.length > 0 ? h("button", {
+		})), h("div", { className: "dsh-boost-foot" }, h("span", null, items.length === 0 ? t("totalUnknown") : t("total", { size: formatBytes$1(totalBytes) })), h("div", { className: "dsh-boost-foot-actions" }, items.length > 0 ? h("button", {
 			type: "button",
 			className: "dsh-boost-btn is-quiet",
 			onClick: function() {
@@ -10224,6 +10224,26 @@ var dshUsageAggregator = (function(exports) {
 		historyAttachments: "附件",
 		historyPromptLibrary: "提示词库",
 		historyProfileConfig: "插件配置（不进一键同步）",
+		scopeTitle: "保留期与群 / Bot",
+		scopeHint: "这两项是压体积的两个旋钮：会话历史是仓库的大头（全开往往传不上去）。保留期按时间裁，会话按创建时刻、账本按记录时刻；勾选群 / Bot 后只同步它们相关的历史。",
+		retentionLabel: "历史保留期",
+		retention7: "最近 7 天",
+		retention30: "最近 30 天",
+		retention90: "最近 90 天",
+		retentionAll: "不限（全部历史）",
+		groupsLabel: "群",
+		botsLabel: "Bot",
+		scopeEmpty: "（本机没有可同步的群 / Bot）",
+		scopeAllHint: "当前没有勾选任何群或 Bot = 全部同步。",
+		scopePickedHint: "只同步勾选的群与 Bot；范围变小后，仓库里不再需要的文件会在下一次同步时删掉。",
+		maintenanceTitle: "仓库维护",
+		maintenanceHint: "会话是追加写的，每同步一次就在历史里多留一份全量快照，仓库只会越来越大。重建把整段历史压成一次提交并强推远端，体积能立刻降下来。",
+		repoSize: "仓库历史体积 {size}",
+		repoLoose: "其中松散对象 {size}",
+		rebuild: "重建仓库历史",
+		rebuildConfirm: "确认重建（会强推远端）",
+		rebuildCancel: "取消",
+		rebuildBackup: "在远端留一个 archive/ 备份分支（留着备份远端体积不会变小，关掉才会真正瘦身）",
 		pathTitle: "路径映射",
 		pathHint: "会话头里记的是源机器的工作目录。跨系统还原（mac ↔ Windows）必须配好映射，否则会话会按原路径写入，DSH 找不到它。",
 		pathFrom: "源路径",
@@ -10253,6 +10273,7 @@ var dshUsageAggregator = (function(exports) {
 		stagePull: "拉取远端",
 		stageExport: "导出本机",
 		stagePush: "提交并推送",
+		stageRebuild: "重建历史",
 		stageApply: "还原到本机",
 		stageDone: "完成",
 		stageFailed: "失败",
@@ -10300,6 +10321,26 @@ var dshUsageAggregator = (function(exports) {
 		historyAttachments: "Attachments",
 		historyPromptLibrary: "Prompt library",
 		historyProfileConfig: "Plugin config (export only)",
+		scopeTitle: "Retention and groups / bots",
+		scopeHint: "Two dials for size: session history is the bulk of the repository (syncing all of it often fails to push). Retention trims by time (sessions by creation time, ledgers by record time); picking groups / bots syncs only their history.",
+		retentionLabel: "Retention",
+		retention7: "Last 7 days",
+		retention30: "Last 30 days",
+		retention90: "Last 90 days",
+		retentionAll: "Unlimited (all history)",
+		groupsLabel: "Groups",
+		botsLabel: "Bots",
+		scopeEmpty: "(no group / bot to sync on this machine)",
+		scopeAllHint: "Nothing picked = everything is synced.",
+		scopePickedHint: "Only the picked groups and bots are synced; files the repository no longer needs are removed on the next sync.",
+		maintenanceTitle: "Repository maintenance",
+		maintenanceHint: "Sessions are append-only, so every sync leaves another full snapshot in the history and the repository only grows. Rebuild squashes the history into a single commit and force-pushes it, which shrinks it right away.",
+		repoSize: "Repository history {size}",
+		repoLoose: "loose objects {size}",
+		rebuild: "Rebuild history",
+		rebuildConfirm: "Confirm rebuild (force-pushes the remote)",
+		rebuildCancel: "Cancel",
+		rebuildBackup: "Keep an archive/ backup branch on the remote (with a backup the remote stays big; only turning it off really shrinks it)",
 		pathTitle: "Path mapping",
 		pathHint: "Session headers record the source machine's working directory. Cross-OS restores (mac ↔ Windows) need this mapping; without it sessions keep the source path and DSH will not find them.",
 		pathFrom: "Source path",
@@ -10329,6 +10370,7 @@ var dshUsageAggregator = (function(exports) {
 		stagePull: "Pull remote",
 		stageExport: "Export local",
 		stagePush: "Commit and push",
+		stageRebuild: "Rebuild history",
 		stageApply: "Restore locally",
 		stageDone: "Done",
 		stageFailed: "Failed",
@@ -10420,6 +10462,7 @@ var dshUsageAggregator = (function(exports) {
 		pull: "stagePull",
 		export: "stageExport",
 		push: "stagePush",
+		rebuild: "stageRebuild",
 		apply: "stageApply",
 		done: "stageDone"
 	};
@@ -10429,7 +10472,11 @@ var dshUsageAggregator = (function(exports) {
 		status: () => callApi("GET", `${SYNC_ENDPOINT}/status`),
 		settings: () => callApi("GET", `${SYNC_ENDPOINT}/settings`),
 		save: (patch) => callApi("POST", `${SYNC_ENDPOINT}/settings/save`, patch),
-		run: (action) => callApi("POST", `${SYNC_ENDPOINT}/run`, { action }),
+		run: (action, options) => callApi("POST", `${SYNC_ENDPOINT}/run`, {
+			action,
+			...options ?? {}
+		}),
+		scope: () => callApi("GET", `${SYNC_ENDPOINT}/scope`),
 		analyzePaths: () => callApi("POST", `${SYNC_ENDPOINT}/paths/analyze`, {}),
 		applyPaths: (pathMap) => callApi("POST", `${SYNC_ENDPOINT}/paths/apply`, { pathMap })
 	};
@@ -10449,9 +10496,19 @@ var dshUsageAggregator = (function(exports) {
 			branch: typeof source.branch === "string" ? source.branch : "main",
 			machine: typeof source.machine === "string" ? source.machine : "",
 			history: {},
+			retentionDays: typeof source.retentionDays === "number" ? source.retentionDays : 30,
+			groups: [],
+			bots: [],
+			pushTimeout: source.pushTimeout === "fixed" ? "fixed" : "adaptive",
 			pathMap: []
 		};
 		for (const key of HISTORY_KEYS) draft.history[key] = history[key] !== false;
+		if (Array.isArray(source.groups)) {
+			for (const id of source.groups) if (typeof id === "string" && id !== "") draft.groups.push(id);
+		}
+		if (Array.isArray(source.bots)) {
+			for (const id of source.bots) if (typeof id === "string" && id !== "") draft.bots.push(id);
+		}
 		if (Array.isArray(source.pathMap)) for (const rule of source.pathMap) {
 			if (rule === null || typeof rule !== "object") continue;
 			draft.pathMap.push({
@@ -10540,6 +10597,26 @@ var dshUsageAggregator = (function(exports) {
 			});
 		}
 		/**
+		* 改一类 id 的勾选（群 / Bot）。
+		*
+		* @param {'groups'|'bots'} kind 哪一类。
+		* @param {string} id id。
+		* @param {boolean} checked 是否勾上。
+		* @returns {void}
+		*/
+		function setPicked(kind, id, checked) {
+			touchedRef.current = true;
+			setDraft(function(current) {
+				if (current === null) return current;
+				const next = current[kind].filter((item) => item !== id);
+				if (checked === true) next.push(id);
+				return {
+					...current,
+					[kind]: next
+				};
+			});
+		}
+		/**
 		* 改一条路径映射。
 		*
 		* @param {number} index 行号。
@@ -10613,6 +10690,10 @@ var dshUsageAggregator = (function(exports) {
 				branch: draft.branch.trim() === "" ? "main" : draft.branch.trim(),
 				machine: draft.machine.trim(),
 				history: draft.history,
+				retentionDays: draft.retentionDays,
+				groups: draft.groups,
+				bots: draft.bots,
+				pushTimeout: draft.pushTimeout,
 				pathMap: draft.pathMap.filter(function(rule) {
 					return rule.from.trim() !== "" && rule.to.trim() !== "";
 				})
@@ -10645,6 +10726,28 @@ var dshUsageAggregator = (function(exports) {
 			save().then(function(saved) {
 				if (saved !== true) return null;
 				return api.run(action).then(function() {
+					setBusy(false);
+					return load();
+				});
+			}).catch(function(failure) {
+				setBusy(false);
+				setError(t("startFailed", { error: String(failure.message || failure) }));
+			});
+		}
+		/**
+		* 重建仓库历史（会强推远端，所以走「先保存 → 再确认」的流程）。
+		*
+		* @param {boolean} backup 是否在远端留备份分支。
+		* @returns {void}
+		*/
+		function rebuild(backup) {
+			if (busy || running) return;
+			setNotice("");
+			setError("");
+			setBusy(true);
+			save().then(function(saved) {
+				if (saved !== true) return null;
+				return api.run("rebuild", { backupRemote: backup }).then(function() {
 					setBusy(false);
 					return load();
 				});
@@ -10686,6 +10789,16 @@ var dshUsageAggregator = (function(exports) {
 			t,
 			draft: current,
 			setHistory
+		}), h(ScopeCard, {
+			t,
+			draft: current,
+			setField,
+			setPicked
+		}), h(MaintenanceCard, {
+			t,
+			status,
+			onRebuild: rebuild,
+			disabled: busy || running
 		}), h(PathCard, {
 			t,
 			draft: current,
@@ -10830,6 +10943,161 @@ var dshUsageAggregator = (function(exports) {
 			}), t(labelOf[key]));
 		});
 		return h("div", { className: "dps-card" }, h("h4", { className: "dps-card-title" }, t("historyTitle")), h("div", { className: "dps-checks" }, items), h("p", { className: "dps-card-hint" }, t("historyHint")));
+	}
+	/**
+	* 范围卡：保留期 + 群 / Bot 勾选。
+	*
+	* 为什么要有这两样：同步范围以前只有「按类别全开 / 全关」，而会话历史是仓库
+	* 体积的大头（一周就 95 MB），全开就传不上去。按群 / Bot 挑、按时间截，是把
+	* 体积压下来的两个正交旋钮。
+	*
+	* @param {object} props 属性。
+	* @returns {object|null} React 元素。
+	*/
+	function ScopeCard(props) {
+		const t = props.t;
+		const draft = props.draft;
+		const [options, setOptions] = useState(null);
+		const [error, setError] = useState("");
+		useEffect(function() {
+			let alive = true;
+			api.scope().then(function(result) {
+				if (alive !== true) return;
+				setOptions(result);
+			}).catch(function(failure) {
+				if (alive !== true) return;
+				setError(String(failure.message || failure));
+			});
+			return function() {
+				alive = false;
+			};
+		}, []);
+		if (draft === null) return null;
+		const rooms = options !== null && options !== void 0 && Array.isArray(options.rooms) ? options.rooms : [];
+		const bots = options !== null && options !== void 0 && Array.isArray(options.bots) ? options.bots : [];
+		const all = draft.groups.length === 0 && draft.bots.length === 0;
+		const retentionOptions = [
+			{
+				value: "7",
+				label: t("retention7")
+			},
+			{
+				value: "30",
+				label: t("retention30")
+			},
+			{
+				value: "90",
+				label: t("retention90")
+			},
+			{
+				value: "0",
+				label: t("retentionAll")
+			}
+		];
+		const roomChecks = rooms.map(function(room) {
+			return h("label", {
+				key: "room:" + room.id,
+				className: "dps-check"
+			}, h("input", {
+				type: "checkbox",
+				checked: draft.groups.includes(room.id),
+				onChange: function(event) {
+					props.setPicked("groups", room.id, event.target.checked);
+				}
+			}), room.name + " · " + room.files + " 个文件");
+		});
+		const botChecks = bots.map(function(bot) {
+			return h("label", {
+				key: "bot:" + bot.id,
+				className: "dps-check"
+			}, h("input", {
+				type: "checkbox",
+				checked: draft.bots.includes(bot.id),
+				onChange: function(event) {
+					props.setPicked("bots", bot.id, event.target.checked);
+				}
+			}), bot.name + " · " + bot.files + " 个文件");
+		});
+		return h("div", { className: "dps-card" }, h("h4", { className: "dps-card-title" }, t("scopeTitle")), h("p", { className: "dps-card-hint" }, t("scopeHint")), error === "" ? null : h("div", { className: "dps-banner is-error" }, h("span", { className: "dps-banner-text" }, error)), h("label", { className: "dps-field" }, h("span", { className: "dps-label" }, t("retentionLabel")), h("select", {
+			className: "dps-input",
+			value: String(draft.retentionDays),
+			onChange: function(event) {
+				props.setField("retentionDays", Number.parseInt(event.target.value, 10) || 0);
+			}
+		}, retentionOptions.map(function(item) {
+			return h("option", {
+				key: item.value,
+				value: item.value
+			}, item.label);
+		}))), h("div", { className: "dps-field" }, h("span", { className: "dps-label" }, t("groupsLabel")), rooms.length === 0 ? h("span", { className: "dps-card-hint" }, t("scopeEmpty")) : h("div", { className: "dps-checks" }, roomChecks)), h("div", { className: "dps-field" }, h("span", { className: "dps-label" }, t("botsLabel")), bots.length === 0 ? h("span", { className: "dps-card-hint" }, t("scopeEmpty")) : h("div", { className: "dps-checks" }, botChecks)), h("p", { className: "dps-card-hint" }, all === true ? t("scopeAllHint") : t("scopePickedHint")));
+	}
+	/**
+	* 维护卡：重建仓库历史。
+	*
+	* 为什么需要单独一个入口：会话是追加写的，每同步一次就在 git 历史里多留一份
+	* 全量快照，仓库只会越来越大，而且旧快照删不掉 —— 只有把历史压成一次提交才
+	* 能真正瘦身。这个动作会强推远端，所以做成两次点击确认。
+	*
+	* @param {object} props 属性。
+	* @returns {object|null} React 元素。
+	*/
+	function MaintenanceCard(props) {
+		const t = props.t;
+		const status = props.status;
+		const [confirming, setConfirming] = useState(false);
+		const [backup, setBackup] = useState(true);
+		useEffect(function() {
+			setConfirming(false);
+		}, [status === null || status === void 0 ? 0 : status.head ? status.head.sha : ""]);
+		const size = status !== null && status !== void 0 ? status.repoSize : null;
+		const exists = status !== null && status !== void 0 && status.exists === true;
+		return h("div", { className: "dps-card" }, h("h4", { className: "dps-card-title" }, t("maintenanceTitle")), h("p", { className: "dps-card-hint" }, t("maintenanceHint")), exists === true && size !== null && size !== void 0 && typeof size.bytes === "number" ? h("div", { className: "dps-kv" }, h("span", { key: "size" }, t("repoSize", { size: formatBytes(size.bytes) })), h("span", { key: "loose" }, t("repoLoose", { size: formatBytes(size.loose) }))) : null, h("label", { className: "dps-check" }, h("input", {
+			type: "checkbox",
+			checked: backup === true,
+			onChange: function(event) {
+				setBackup(event.target.checked);
+			}
+		}), t("rebuildBackup")), h("div", { className: "dps-row" }, h("button", {
+			type: "button",
+			className: "dps-btn" + (confirming === true ? " is-primary" : ""),
+			disabled: props.disabled === true || exists !== true,
+			onClick: function() {
+				if (confirming !== true) {
+					setConfirming(true);
+					return;
+				}
+				setConfirming(false);
+				props.onRebuild(backup);
+			}
+		}, confirming === true ? t("rebuildConfirm") : t("rebuild")), confirming === true ? h("button", {
+			type: "button",
+			className: "dps-btn is-quiet",
+			onClick: function() {
+				setConfirming(false);
+			}
+		}, t("rebuildCancel")) : null));
+	}
+	/**
+	* 把字节数说成人话。
+	*
+	* @param {number} bytes 字节数。
+	* @returns {string} 例如「40.1 MiB」。
+	*/
+	function formatBytes(bytes) {
+		if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+		const units = [
+			"B",
+			"KiB",
+			"MiB",
+			"GiB"
+		];
+		let value = bytes;
+		let index = 0;
+		while (value >= 1024 && index < units.length - 1) {
+			value /= 1024;
+			index += 1;
+		}
+		return `${value.toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
 	}
 	/**
 	* 映射卡：自动分析 + 手工补充。
@@ -12613,7 +12881,7 @@ var dshUsageAggregator = (function(exports) {
 	* 由 vite 的 define 注入。页面上显示它，是为了回答「我改了代码，怎么没生效」——
 	* 看到旧时间戳就知道进程里的还是旧产物。
 	*/
-	var BUILD_AT = "2026-12-10 16:45:36";
+	var BUILD_AT = "2026-12-11 17:57:15";
 	/**
 	* 声明要等的服务。
 	*

@@ -94,6 +94,9 @@ export function apply(ctx, featureConfig, shared) {
           })
           .then(() => { running = false; });
       }, 60000);
+      // 定时器不该拖住进程（插件停掉时进程要能退）—— 与 dingtalk 的轮询同一套做法。
+      // 少了这一行，离线校验（check-host）跑完不退出，发布流程会永远卡在这一步。
+      if (typeof timer.unref === 'function') timer.unref();
       console.log(`[dsh-usage-aggregator/usage] 自动查询已开启：每 ${autoIntervalSeconds} 秒检查一次（到点才真的请求上游）`);
       return () => clearInterval(timer);
     }, 'dsh-usage-aggregator: usage auto refresh');

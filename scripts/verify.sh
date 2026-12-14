@@ -45,7 +45,7 @@ while IFS= read -r FILE; do
     bad "语法错误：${FILE#$PLUGIN_DIR/}"
     SYNTAX_BAD=1
   fi
-done < <(find "$PLUGIN_DIR/src" "$PLUGIN_DIR/vite" "$PLUGIN_DIR/scripts" "$PLUGIN_DIR/presets" -type f \( -name '*.js' -o -name '*.mjs' \) 2>/dev/null | sort)
+done < <(find "$PLUGIN_DIR/src" "$PLUGIN_DIR/vite" "$PLUGIN_DIR/scripts" -type f \( -name '*.js' -o -name '*.mjs' \) 2>/dev/null | sort)
 if [ -f "$PLUGIN_DIR/client/client.js" ]; then
   SYNTAX_COUNT=$((SYNTAX_COUNT + 1))
   syntax_ok "$PLUGIN_DIR/client/client.js" || { bad "语法错误：client/client.js"; SYNTAX_BAD=1; }
@@ -59,8 +59,6 @@ check_file() {
 }
 check_file "package.json"
 check_file "cordis.patch.yml"
-check_file "presets/hard-metrics.patch.yml"
-check_file "presets/hard-metrics-guard.js"
 check_file "icon.svg"
 check_file "locale/zh.json"
 check_file "locale/en.json"
@@ -182,9 +180,6 @@ check_file "scripts/autocomplete-check.mjs"
 check_file "scripts/dingtalk-check.mjs"
 check_file "scripts/ui-check-dingtalk.mjs"
 check_file "scripts/fixtures/dws-stub.sh"
-check_file "scripts/preset-check.mjs"
-check_file "scripts/preset-guard-check.mjs"
-check_file "scripts/preset-guard-real.mjs"
 check_file "scripts/patch-dialect.mjs"
 check_file "scripts/check-patch-yaml.mjs"
 check_file "scripts/render-check.mjs"
@@ -228,8 +223,6 @@ check('files 覆盖 locale', Array.isArray(pkg.files) && pkg.files.includes('loc
 const bundlePatches = pkg.dsh?.bundle?.patch
 const patchList = typeof bundlePatches === 'string' ? [bundlePatches] : (Array.isArray(bundlePatches) ? bundlePatches : [])
 check('dsh.bundle.patch 指向存在的补丁', patchList.length > 0 && patchList.every((file) => fs.existsSync(path.join(dir, file))), patchList.join(', '))
-check('exports 暴露 ./preset-guard', pkg.exports?.['./preset-guard'] === './presets/hard-metrics-guard.js', pkg.exports?.['./preset-guard'])
-check('files 覆盖 presets', Array.isArray(pkg.files) && pkg.files.includes('presets'))
 check('dsh.client.platform = web', pkg.dsh?.client?.platform === 'web')
 process.exit(bad === 0 ? 0 : 1)
 NODE
@@ -761,40 +754,6 @@ if node "$PLUGIN_DIR/scripts/check-patch-yaml.mjs" >"$SYNTAX_TMP/patch-yaml.log"
 else
   bad "scripts/check-patch-yaml.mjs 未通过（跑 node scripts/check-patch-yaml.mjs 看详情）"
   tail -20 "$SYNTAX_TMP/patch-yaml.log" | sed 's/^/    /'
-fi
-
-echo ""
-echo "→ 硬指标预设（接线：补丁 / exports / files）"
-# 预设由本 bundle 携带：断一环的表现都是「装上了但不出现」，界面上看不出来。
-if node "$PLUGIN_DIR/scripts/preset-check.mjs" >"$SYNTAX_TMP/preset.log" 2>&1; then
-  ok "$(tail -1 "$SYNTAX_TMP/preset.log")"
-else
-  bad "scripts/preset-check.mjs 未通过（跑 node scripts/preset-check.mjs 看详情）"
-  tail -20 "$SYNTAX_TMP/preset.log" | sed 's/^/    /'
-fi
-
-echo ""
-echo "→ 硬指标守卫（拦截 / 授权一次性 / 否定式措辞）"
-if node "$PLUGIN_DIR/scripts/preset-guard-check.mjs" >"$SYNTAX_TMP/preset-guard.log" 2>&1; then
-  ok "$(tail -1 "$SYNTAX_TMP/preset-guard.log")"
-else
-  bad "scripts/preset-guard-check.mjs 未通过（跑 node scripts/preset-guard-check.mjs 看详情）"
-  tail -20 "$SYNTAX_TMP/preset-guard.log" | sed 's/^/    /'
-fi
-
-echo ""
-echo "→ 硬指标守卫（真机：真实 cordis / dsh-tools 管线）"
-# 静态自检证明不了「守卫真的拦得住」：这里在宿主真实的工具执行管线上跑一遍。
-# 宿主作用域不可用时脚本自己跳过，不算失败。
-if node "$PLUGIN_DIR/scripts/preset-guard-real.mjs" >"$SYNTAX_TMP/preset-guard-real.log" 2>&1; then
-  if grep -q '^SKIP:' "$SYNTAX_TMP/preset-guard-real.log"; then
-    skip "$(tail -1 "$SYNTAX_TMP/preset-guard-real.log")"
-  else
-    ok "$(tail -1 "$SYNTAX_TMP/preset-guard-real.log")"
-  fi
-else
-  bad "scripts/preset-guard-real.mjs 未通过（跑 node scripts/preset-guard-real.mjs 看详情）"
-  tail -20 "$SYNTAX_TMP/preset-guard-real.log" | sed 's/^/    /'
 fi
 
 echo ""

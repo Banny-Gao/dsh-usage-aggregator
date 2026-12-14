@@ -17,12 +17,6 @@
 **插件管理器里占一行，设置面板里占一个入口**（`Aggregator`，内含七个页签）。
 这是本包存在的理由：此前三个插件各占一行、各占一个设置入口。
 
-此外本包还**携带一个 Agent 预设**：`硬指标`（预设 id `hard-metrics`）——
-PTC 基座 +《硬指标手册》全文作为人格约束，并把手册的「硬禁令」落到工具执行层
-（提交 / 推送必须有用户**当轮**的显式授权，破坏性命令一律拒绝，
-重命令（类型检查 / 静态检查 / 全量测试 / 端到端测试 / 构建）只有主代理能跑、
-且跑前要用户当轮同意；项目自己的包脚本按脚本链内容判定）。
-
 ## 结构
 
 一个 DSH 插件 = 一个 npm 包 = 一个 `client/client.js` + 一个 Host 入口。
@@ -40,7 +34,6 @@ src/host/            Host 半边
   features/          theme（空座位）· usage · expander · boost · autocomplete · dingtalk · effort · sync
 client/client.js     构建产物（DSH 加载它）
 skills/              随包附带的 Agent 技能（dingtalk-sofa：模型什么时候该提议外发）
-presets/             本包携带的 Agent 预设（预设补丁 + 守卫模块）
 vite.config.mjs      构建链（必须在仓库根）
 scripts/             验证套件
 docs/adr/            架构决策记录
@@ -65,12 +58,6 @@ docs/adr/            架构决策记录
 | `dingtalk_find` | 按姓名解析钉钉收件人，返回候选（姓名 + 唯一标识片段） |
 | `effort_control` | `status`（报当前档位与深度模式状态，只读）· `set`（切档位）· `deep_mode`（开/关深度模式） |
 | `dsbot_sync` | `status`（只读概览）· `run`（一键同步）· `pull` · `export` · `push` · `apply` · `paths`（推导并写入路径映射） |
-
-**Agent 预设**（本包携带，基座取自官方 PTC 预设）：
-
-| 预设 | 说明 |
-|---|---|
-| `hard-metrics`（显示名「硬指标」） | PTC 基座（与官方 `preset-ptc` 差四处：人格约束换成《硬指标手册》全文、多一个守卫行、多 `name`/`description`、`order` 为 5）；追加 `hard-metrics-guard`，把「永不自动提交或推送」落到工具执行层 —— 提交 / 推送必须有用户**当轮**的显式授权，每个动作各只够用一次；提交命令没做成（退出码非零）时这次授权不算用掉，重试不用再问用户；复合指令（如「提交，然后继续 X」）里的「提交」同样算当轮授权；`git checkout --` / `git reset --hard` / `git clean -f` 一律拒绝；重命令（类型检查 / 静态检查 / 全量测试 / 端到端测试 / 构建）子代理一律不跑，主代理每跑一次都要用户当轮同意；项目自己的包脚本按脚本链内容判定 |
 
 **HTTP 路由**（38 条，全部在 `/dsh-usage-aggregator/` 之下）：
 
@@ -219,8 +206,6 @@ Agent 会先说明要做什么再动手；会话不可用时面板直接执行�
 ## 关系
 
 - **DSH**：作为普通插件装进 profile。客户端半边是浏览器里的 IIFE 产物，Host 半边是 Node 里的 cordis 插件；两者都靠 `cordis.patch.yml` 的一行 insert 接入。
-- **Agent 预设**：由本包的**补丁列表**携带（`dsh.bundle.patch` 是文件列表，与官方 `web-app` 同构）—— `presets/hard-metrics.patch.yml` 声明预设，预设里的守卫行按**裸包名 + exports 子路径**（`dsh-usage-aggregator/preset-guard`）引用本包的守卫模块：预设作用域的 baseUrl 是 profile 目录，相对路径与绝对路径都不可移植。改本包需要重装 profile 依赖并重启 DSH 才生效。
-- **预设依赖谁提供**：预设里引用的 30 个 `@deepseek-ai/*` 官方包**由宿主 DSH 的安装作用域提供**（DSH 自带的那些包），本包不声明它们 —— npm 上同名的官方包版本远低于本机 DSH 实际安装的版本，装进来只会版本错配。本包自己只多一个 `js-yaml` 开发依赖（补丁 YAML 的解析校验用，与装载器同款方言）。
 - **取代** `dsh-axzo-theme` / `dsh-usage-query` / `dsh-plugin-expander` 三个插件。功能、数据路径、locale 命名空间、工具名、槽位 id 全部原样保留 —— 已接入的接口与主题设置接着用。
 - **依赖 DSH 官方能力**：已装清单走官方 `pluginManager.listBundles()`，安装动作走官方 `removeBundle` + `installBundle`（继承 profile 写锁、失败回滚、HMR 重载、构建脚本审批）。本包不自己碰 pnpm。
 - **数据落本机**：用量凭证在 `$DSH_HOME/dsh-usage-query/store.json`（0600），**永不发往浏览器**；主题偏好在 `localStorage` 的 `dsh-axzo-theme:*`；补全的设置在 `$DSH_HOME/dsh-usage-aggregator/autocomplete.json`（0600）；钉钉沙发的开关在 `$DSH_HOME/dsh-usage-aggregator/dingtalk.json`（0600）；推理档位的设置与每个会话的深度模式开关在 `$DSH_HOME/dsh-usage-aggregator/effort.json`（0600）。

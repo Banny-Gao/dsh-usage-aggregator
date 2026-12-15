@@ -2,7 +2,7 @@
 
 ## 定位
 
-一个 DSH 插件，装下多件能力（当前七项）：
+一个 DSH 插件，装下多件能力（当前八项）：
 
 | 能力 | 做什么 |
 |---|---|
@@ -12,9 +12,10 @@
 | **电脑加速与清理** | 右下角悬浮栏里的一枚「小火箭」（栏整体可拖动）：体检这台机器为什么慢，列出**本机实际装了**的包管理器缓存、DSH 自己的冗余数据、占内存/占 CPU 的进程与浏览器里非活跃的窗口，让你勾选，交给 Agent 执行。体检在**后台自动做**（机器空闲时每天两次），点开即见结果；执行完自动重扫，清掉的条目从清单里消失 |
 | **AI 自动补全** | 在**会话输入框**里自动补全：打字停顿后由本地模型结合对话上下文给出候选，按 **Tab** 采纳第一条，提示条上的「更多」展开下拉列表换一条。行内还有一段灰字，标出将要补上的内容 |
 | **钉钉沙发** | 在会话里**发**钉钉消息、**收**钉钉消息。发：模型提议一次外发 → 用户在卡片上点【发送】/【改一下】/【不用了】—— 模型不能自己发。收：后台拉 @我 与未读会话，插件先粗筛（需求号 / 分支 / 协议名），项目内的消息唤醒模型给三段结论（说了什么 / 和项目的关系 / 建议做什么）；**明确 @我 的**与**命中项目判据的**新消息进「待处理清单」，右下角悬浮栏里的钉钉入口（气泡图标）闪烁提醒，点开逐条【处理】/【忽略】 |
+| **持久专家** | 建一批有**自己会话**的专家：写一段职责（可以从别处整段粘规则文档），保存时由模型拆成「一句话职责 + 可判定判据 + 人设」；专家有自己的记忆，跨会话带着；在输入框 `@专家名` 随时召唤；可开启**回合结束后自动复审**，未通过时把判据挂到缓存，**拦住下一次会改盘的工具调用**（跨步生效，拦截点永不调模型）；侧栏顶部的 `Aggregator` 一键进面板，另附跨专家的「审阅台」 |
 | **推理档位** | 输入框右侧多一枚**档位徽标**：一眼看见当前模型跑在哪一推理档，点开可以换档（模型提供的档位，含「模型默认档」）。最高档上还能打开**深度模式** —— 开着的时候，每次请求的系统提示词末尾会追加一段话，提醒模型别自我节省、把推理完整展开。档位一变，深度模式自动失效 |
 
-**插件管理器里占一行，设置面板里占一个入口**（`Aggregator`，内含七个页签）。
+**插件管理器里占一行，设置面板里占一个入口**（`Aggregator`，内含八个页签）；另外在侧栏顶部常驻一个 `Aggregator` 主面板，不必每次去设置里点。
 这是本包存在的理由：此前三个插件各占一行、各占一个设置入口。
 
 ## 结构
@@ -25,13 +26,13 @@
 ```
 src/client/          客户端半边
   index.js           装配层：注册 8 个 locale 命名空间 → 建 8 个 translator → 依次 apply
-  hub/               聚合设置页：一个 settings.section + 八个页签
+  hub/               聚合页：一个 settings.section + 一个侧栏主面板（同一份视图，八个页签）
   shared/            i18n / api / constants · dock（悬浮栏：几个常驻入口收在一条可拖拽的窄栏里）
-  features/          theme · usage · expander · boost · autocomplete · dingtalk · effort · sync（互不 import）
+  features/          theme · usage · expander · boost · autocomplete · dingtalk · effort · expert（互不 import）
 src/host/            Host 半边
   index.js           装配层：遍历功能，交给各功能的 apply
   shared/            http（统一的路由与安全网关）· context（配置与端点）· llm（收模型正文）
-  features/          theme（空座位）· usage · expander · boost · autocomplete · dingtalk · effort · sync
+  features/          theme（空座位）· usage · expander · boost · autocomplete · dingtalk · effort · expert
 client/client.js     构建产物（DSH 加载它）
 skills/              随包附带的 Agent 技能（dingtalk-sofa：模型什么时候该提议外发）
 vite.config.mjs      构建链（必须在仓库根）
@@ -57,9 +58,8 @@ docs/adr/            架构决策记录
 | `dingtalk_read` | 拉 @我 / 未读会话的消息（只读；拉回来不自动处理） |
 | `dingtalk_find` | 按姓名解析钉钉收件人，返回候选（姓名 + 唯一标识片段） |
 | `effort_control` | `status`（报当前档位与深度模式状态，只读）· `set`（切档位）· `deep_mode`（开/关深度模式） |
-| `dsbot_sync` | `status`（只读概览）· `run`（一键同步）· `pull` · `export` · `push` · `apply` · `paths`（推导并写入路径映射） |
 
-**HTTP 路由**（38 条，全部在 `/dsh-usage-aggregator/` 之下）：
+**HTTP 路由**（32 条，全部在 `/dsh-usage-aggregator/` 之下）：
 
 | 前缀 | 条数 | 用途 |
 |---|---|---|
@@ -69,7 +69,6 @@ docs/adr/            架构决策记录
 | `/autocomplete` | 4 | `settings`（读设置）· `settings/save`（存设置）· `models`（可选模型）· `suggest`（要候选） |
 | `/dingtalk` | 7 | `settings`（读设置与状态）· `settings/save`（存设置）· `poll`（手动拉一次）· `install`（装 dws）· `auth/login`（扫码登录）· `pending`（读待处理清单）· `ignore`（把一条从清单里去掉） |
 | `/effort` | 4 | `settings`（读设置）· `settings/save`（存设置）· `state`（读本会话的深度模式）· `state/save`（开/关本会话的深度模式） |
-| `/sync` | 6 | `status`（概览与任务进度）· `settings`（读设置）· `settings/save`（存设置）· `run`（起一次同步）· `paths/analyze`（推导路径映射，只读）· `paths/apply`（写入映射） |
 
 **配置**：写在 profile 的 `cordis.patch.yml` 里，**只对 Host 半边生效**。
 

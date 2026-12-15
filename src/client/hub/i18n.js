@@ -29,11 +29,11 @@ export const zh = {
   tabAutocomplete: 'AI 补全',
   tabDingtalk: '钉钉',
   tabEffort: '推理档位',
-  tabSync: '同步',
-  tabGenui: '卡片',
-  hint: '九块能力在同一个插件里。左侧切换，下方是当前功能的设置。',
+  tabExpert: '持久专家',
+  hint: '八块能力在同一个插件里。左侧切换，下方是当前功能的设置。',
   empty: '没有可用的功能。',
   buildAt: '客户端构建于 {at}',
+  quickTitle: 'Aggregator',
 };
 
 export const en = {
@@ -45,9 +45,9 @@ export const en = {
   tabAutocomplete: 'AI Complete',
   tabDingtalk: 'DingTalk',
   tabEffort: 'Effort',
-  tabSync: 'Sync',
-  tabGenui: 'Cards',
-  hint: 'Nine capabilities in one plugin. Switch below to configure each one.',
+  tabExpert: 'Experts',
+  hint: 'Eight capabilities in one plugin. Switch below to configure each one.',
   empty: 'No capability available.',
   buildAt: 'Client built at {at}',
+  quickTitle: 'Aggregator',
 };

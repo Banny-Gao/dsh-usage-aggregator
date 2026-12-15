@@ -10,7 +10,7 @@
 // 折过之后交给渲染器的只是**开头几个字符**，genui 卡片的围栏被切在中间 ——
 // 于是会话里只剩半张卡 +「显示全部 · N 字」，而且那条按钮还被渐隐遮罩一起裁掉。
 //
-// 我们自己的 genui-bridge 已经能做到「被折时读回全文再补」，但那只解决卡片；
+// 卡片那边已经能做到「被折时读回全文再补」，但那只解决卡片；
 // 用户要的是**所有消息都不折**，所以这里直接改 ds-bot 的折叠阈值。
 //
 // 怎么改
@@ -27,8 +27,22 @@
 // 上游若某天提供了「不折叠」开关，这里就该退役。
 
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { resolveDshHome } from '../sync/store.js';
+
+/**
+ * 解析 $DSH_HOME：与 dsh 自身一致，env 优先，其次 ~/.dsh。
+ *
+ * 本功能只要这一条路径，不为它去依赖别的功能模块。
+ *
+ * @param {object} [env] 环境变量。
+ * @returns {string} $DSH_HOME 路径。
+ */
+function resolveDshHome(env = process.env) {
+  const explicit = env.DSH_HOME;
+  if (typeof explicit === 'string' && explicit.trim() !== '') return explicit.trim();
+  return join(homedir(), '.dsh');
+}
 
 /** 稳定标识。 */
 export const id = 'dsbotNoFold';

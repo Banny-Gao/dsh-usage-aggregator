@@ -20,6 +20,7 @@ import { DockHost } from '../shared/dock.js';
 import { makeTranslator } from '../shared/i18n.js';
 import { NS, zh, en } from './i18n.js';
 import { Styles } from './styles.js';
+import { HUB_PANEL_ID, HubPanelIcon } from './quick.js';
 
 /**
  * 聚合页主体。
@@ -28,6 +29,8 @@ import { Styles } from './styles.js';
  * @returns {object} React 元素。
  */
 export function HubPanel(props) {
+  /** 主面板形态：整页渲染，需要自己的内边距与最大宽度（设置页由外壳提供）。 */
+  const page = props?.page === true;
   const views = props.views;
   // 默认选中的页签：优先取 meta.hubDefault 的功能（插件更新默认选中），
   // 没有就选第一个。useState 只认首次挂载的值，之后由用户点选决定。
@@ -53,7 +56,7 @@ export function HubPanel(props) {
     return h(React.Fragment, null, h(Styles, null), h('p', { className: 'dua-hub-hint' }, props.t('empty')));
   }
 
-  return h(
+  const body = h(
     React.Fragment,
     null,
     h(Styles, null),
@@ -87,6 +90,27 @@ export function HubPanel(props) {
       props.buildAt
         ? h('p', { className: 'dua-hub-hint' }, props.t('buildAt', { at: props.buildAt }))
         : null,
+    ),
+  );
+
+  if (!page) return body;
+
+  // 整页形态：标题 + 页签吸顶 + 内容区留白。设置页里不走这条分支。
+  return h(
+    'div',
+    { className: 'dua-hub-page' },
+    h(
+      'div',
+      { className: 'dua-hub-page-inner' },
+      h(
+        'div',
+        { className: 'dua-hub-page-head' },
+        h('h1', { className: 'dua-hub-page-title' }, props.t('tab')),
+        props.buildAt
+          ? h('span', { className: 'dua-hub-page-meta' }, props.t('buildAt', { at: props.buildAt }))
+          : null,
+      ),
+      body,
     ),
   );
 }
@@ -150,6 +174,37 @@ export function registerHub(ctx, registry, meta = {}) {
       function (slotProps) {
         return h(HubPanel, { t: t, ctx: ctx, views: views, buildAt: meta.buildAt });
       },
+    );
+  });
+
+  // 侧栏顶部的导航行：与「插件 / 插件市场 / 自动化任务」并列。
+  //
+  // 这一组不是普通按钮，而是**主面板**：布局层按 `main` 槽的 key 认面板、
+  // 按 `sidebar.panellist` 的 id 画那一行。两处 key 必须一致。
+  ctx.slots.inject('main', function () {
+    return ctx.slots.register(
+      {
+        name: 'main',
+        key: HUB_PANEL_ID,
+        locale: NS,
+        inject: function () { return { t: t, ctx: ctx, views: views }; },
+      },
+      function (slotProps) {
+        return h(HubPanel, { t: t, ctx: ctx, views: views, buildAt: meta.buildAt, slotProps: slotProps, page: true });
+      },
+    );
+  });
+
+  ctx.slots.inject('sidebar.panellist', function () {
+    return ctx.slots.register(
+      {
+        name: 'sidebar.panellist',
+        id: HUB_PANEL_ID,
+        order: 40,
+        locale: NS,
+        label: function () { return t('quickTitle'); },
+      },
+      HubPanelIcon,
     );
   });
 

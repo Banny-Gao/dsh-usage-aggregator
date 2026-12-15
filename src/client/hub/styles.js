@@ -18,6 +18,15 @@ export const CSS = `
 .dua-hub-tab-active:hover{background:transparent;border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary);}
 .dua-hub-body{min-width:0;}
 .dua-hub-hint{font-size:12px;color:var(--dsw-alias-label-tertiary);margin:0;}
+/* ── 主面板形态（侧栏 Aggregator 整页）──────────────────────────────
+   设置页里这些类不生效：那边由设置外壳给内边距，重复加会双层留白。 */
+.dua-hub-page{box-sizing:border-box;height:100%;overflow:auto;padding:20px 28px 48px;background:var(--dsw-alias-bg-base);}
+.dua-hub-page-inner{display:flex;flex-direction:column;gap:16px;width:100%;max-width:1040px;margin:0 auto;}
+.dua-hub-page-head{display:flex;align-items:baseline;gap:12px;min-width:0;}
+.dua-hub-page-title{margin:0;font-size:18px;font-weight:650;line-height:1.3;color:var(--dsw-alias-label-primary);}
+.dua-hub-page-meta{font-size:11px;color:var(--dsw-alias-label-tertiary);}
+/* 页签吸顶：整页滚动时还能换页签 */
+.dua-hub-page .dua-hub-tabs{position:sticky;top:0;z-index:2;padding:8px 0 10px;background:var(--dsw-alias-bg-base);border-bottom:1px solid var(--dsw-alias-border-l2);}
 `;
 
 /**

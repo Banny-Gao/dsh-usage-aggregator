@@ -132,10 +132,10 @@ const en = {
  * （主题 10 / 用量 20 / 插件更新 30）。
  * hubTabKey 'tabExpander' —— 聚合页里本功能页签的标签键，标签文案在聚合页自己的
  * 字典里（src/client/hub/i18n.js）。
- * hubDefault true —— 本页签是聚合页**默认选中**的那一个：打开设置就先看插件更新
- * （这页要做的是自动检测），而不是先落在主题上。
+ * 默认选中的页签是「主题」（见 features/theme），不是本页 —— 用户明确要求
+ * 打开聚合页先落在 Theme 上。
  */
-export const meta = { id: 'expander', namespace: NS, hubOrder: 30, hubTabKey: 'tabExpander', hubDefault: true };
+export const meta = { id: 'expander', namespace: NS, hubOrder: 30, hubTabKey: 'tabExpander' };
 
 /**
  * 完整字典。聚合入口拿它注册 locale 命名空间

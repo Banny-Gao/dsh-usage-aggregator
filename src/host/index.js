@@ -20,18 +20,13 @@ import { features } from './features/index.js';
 export const name = 'dsh-usage-aggregator';
 
 /**
- * 工具注册需要 tools；systemPrompt 是卡片提示词注入的落点。
+ * 工具注册需要 tools。
  *
- * ⚠️ systemPrompt 必须写在这里，不能走 `ctx.inject(['systemPrompt'], scope => …)`
- * 改在功能内部按需注入：那样注册的提示词段落进的是**子作用域层**，普通 Agent /
- * Bot 会话的全局 assemble 看不到它（实测：离线探针用根 ctx 调用是绿的，
- * 装到真机上却不生效）。dsh-genui 与 ds-bot 都是在入口声明依赖、直接
- * 用 ctx.systemPrompt.section(...)，这里保持同构。
- *
- * 写进来之前确认过它确实存在：@deepseek-ai/dsh-system-prompt 在当前 profile 里
- * 是活的（dsh-genui 与 ds-bot 都在用），check-host.mjs 也会校验提供方。
+ * systemPrompt 这类「有则更好」的服务不写在这里 —— 走功能内部的
+ * `ctx.inject(['systemPrompt'], scope => …)` 可选注入（见 features/effort/prompt.js），
+ * 写进硬 inject 会让没有它的 profile 卡在 pending。
  */
-export const inject = ['tools', 'systemPrompt'];
+export const inject = ['tools'];
 
 /**
  * 装配 Host 半边。
@@ -43,8 +38,8 @@ export function apply(ctx, config = {}) {
   const shared = createShared(config);
   for (const feature of features) {
     // 一个功能炸了不能把整个插件带走：加载器眼里「apply 抛错」= 这个插件加载失败，
-    // 界面上的表现是**整个聚合页与所有工具一起消失**（实测踩过：卡片提示词那段在
-    // systemPrompt 未就绪时抛错，用户只看到插件不见了）。这里逐个兜住，坏的那块
+    // 界面上的表现是**整个聚合页与所有工具一起消失**（实测踩过：某个功能在
+    // 服务未就绪时抛错，用户只看到插件不见了）。这里逐个兜住，坏的那块
     // 自己报错，其余照常装配。
     try {
       feature.apply(ctx, shared.configOf(feature.id), shared);

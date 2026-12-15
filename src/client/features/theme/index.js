@@ -54,8 +54,9 @@ import { releaseBrandTokens, setBrandTokens } from './tokens.js';
  * 字典里（src/client/hub/i18n.js）。不放在本功能的命名空间下，是因为同一个
  * 命名空间同时只能被一个包注册 —— 新旧插件并存时本功能探不到自己的字典，
  * 页签上会显示裸的 key 名。
+ * hubDefault true —— 打开聚合页默认落在这里（用户明确要求）。
  */
-export const meta = { id: 'theme', namespace: NS, hubOrder: 10, hubTabKey: 'tabTheme' };
+export const meta = { id: 'theme', namespace: NS, hubOrder: 10, hubTabKey: 'tabTheme', hubDefault: true };
 
 /**
  * 完整字典。聚合入口拿它注册 locale 命名空间

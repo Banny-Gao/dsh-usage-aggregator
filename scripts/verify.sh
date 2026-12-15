@@ -126,34 +126,6 @@ check_file "src/host/features/effort/prompt.js"
 check_file "src/host/features/effort/server.js"
 check_file "src/host/features/effort/tool.js"
 check_file "src/host/features/effort/ops.js"
-check_file "src/host/features/sync/index.js"
-check_file "src/host/features/sync/ops.js"
-check_file "src/host/features/sync/analyze.js"
-check_file "src/host/features/sync/git.js"
-check_file "src/host/features/sync/snapshot.js"
-check_file "src/host/features/sync/restore.js"
-check_file "src/host/features/sync/manifest.js"
-check_file "src/host/features/sync/redact.js"
-check_file "src/host/features/sync/scan.js"
-check_file "src/host/features/sync/session-file.js"
-check_file "src/host/features/sync/paths.js"
-check_file "src/host/features/sync/settings.js"
-check_file "src/host/features/sync/store.js"
-check_file "src/host/features/sync/tool.js"
-check_file "src/host/features/sync/server.js"
-check_file "src/client/features/sync/index.js"
-check_file "src/client/features/sync/panel.js"
-check_file "src/client/features/sync/i18n.js"
-check_file "src/client/features/sync/styles.js"
-check_file "src/client/features/genui-bridge/index.js"
-check_file "src/client/features/genui-bridge/delegate.js"
-check_file "src/client/features/genui-bridge/markdown-bridge.js"
-check_file "src/client/features/genui-bridge/card.js"
-check_file "src/client/features/genui-bridge/split.js"
-check_file "src/client/features/genui-bridge/preview.js"
-check_file "src/client/features/genui-bridge/panel.js"
-check_file "src/client/features/genui-bridge/i18n.js"
-check_file "src/client/features/genui-bridge/styles.js"
 check_file "src/client/features/effort/index.js"
 check_file "src/client/features/effort/decide.js"
 check_file "src/client/features/effort/directory.js"
@@ -444,8 +416,6 @@ const specs = [
   ['autocomplete', path.join(dir, 'src/client/features/autocomplete/i18n.js'), 'pcAutocomplete'],
   ['dingtalk', path.join(dir, 'src/client/features/dingtalk/i18n.js'), 'pcDingtalk'],
   ['effort', path.join(dir, 'src/client/features/effort/i18n.js'), 'pcEffort'],
-  ['sync', path.join(dir, 'src/client/features/sync/i18n.js'), 'pcSync'],
-  ['genuiBridge', path.join(dir, 'src/client/features/genui-bridge/i18n.js'), 'pcGenuiBridge'],
 ]
 const found = []
 for (const [name, file, want] of specs) {
@@ -461,7 +431,7 @@ check('各命名空间互不相同', new Set(found).size === found.length, found
 //   · 功能的字典里**不再有** hubTab —— 同一个命名空间同时只能被一个包注册，
 //     标签放在功能自己的命名空间下时，新旧插件并存会探不到，页签上显示裸的 key。
 const hubDict = read(path.join(dir, 'src/client/hub/i18n.js'))
-for (const key of ['tab', 'tabTheme', 'tabUsage', 'tabExpander', 'tabBoost', 'tabAutocomplete', 'tabDingtalk', 'tabEffort', 'tabSync', 'tabGenui']) {
+for (const key of ['tab', 'tabTheme', 'tabUsage', 'tabExpander', 'tabBoost', 'tabAutocomplete', 'tabDingtalk', 'tabEffort']) {
   check('聚合页字典有 ' + key, new RegExp(key + "\\s*:\\s*['\"][^'\"]+['\"]").test(hubDict))
 }
 const tabSpecs = [
@@ -472,8 +442,6 @@ const tabSpecs = [
   ['autocomplete', path.join(dir, 'src/client/features/autocomplete/index.js'), path.join(dir, 'src/client/features/autocomplete/i18n.js'), 'tabAutocomplete'],
   ['dingtalk', path.join(dir, 'src/client/features/dingtalk/index.js'), path.join(dir, 'src/client/features/dingtalk/i18n.js'), 'tabDingtalk'],
   ['effort', path.join(dir, 'src/client/features/effort/index.js'), path.join(dir, 'src/client/features/effort/i18n.js'), 'tabEffort'],
-  ['sync', path.join(dir, 'src/client/features/sync/index.js'), path.join(dir, 'src/client/features/sync/i18n.js'), 'tabSync'],
-  ['genuiBridge', path.join(dir, 'src/client/features/genui-bridge/index.js'), path.join(dir, 'src/client/features/genui-bridge/i18n.js'), 'tabGenui'],
 ]
 for (const [name, metaFile, dictFile, want] of tabSpecs) {
   const metaSrc = read(metaFile)
@@ -481,7 +449,8 @@ for (const [name, metaFile, dictFile, want] of tabSpecs) {
   const dictSrc = read(dictFile)
   check(name + ' 的字典里没有 hubTab（页签标签归聚合页）', !/hubTab\s*:/.test(dictSrc))
 }
-check('插件更新是聚合页默认选中的页签', /hubDefault\s*:\s*true/.test(read(path.join(dir, 'src/client/features/expander/index.js'))))
+check('主题是聚合页默认选中的页签', /hubDefault\s*:\s*true/.test(read(path.join(dir, 'src/client/features/theme/index.js'))))
+check('插件更新不再是默认页签', !/hubDefault\s*:\s*true/.test(read(path.join(dir, 'src/client/features/expander/index.js'))))
 process.exit(bad === 0 ? 0 : 1)
 NODE
 then ok "i18n 命名空间正确"; else bad "i18n 命名空间有问题"; fi
@@ -529,8 +498,6 @@ const expanderTool = fs.readFileSync(path.join(dir, 'src/host/features/expander/
 check('插件更新的工具名仍是 plugin_update', /name:\s*'plugin_update'/.test(expanderTool))
 const boostTool = fs.readFileSync(path.join(dir, 'src/host/features/boost/tool.js'), 'utf8')
 check('加速清理的工具名是 system_boost', /name:\s*'system_boost'/.test(boostTool))
-const syncTool = fs.readFileSync(path.join(dir, 'src/host/features/sync/tool.js'), 'utf8')
-check('同步的工具名是 dsbot_sync', /name:\s*'dsbot_sync'/.test(syncTool))
 const dingtalkTool = fs.readFileSync(path.join(dir, 'src/host/features/dingtalk/tool.js'), 'utf8')
 check('钉钉读消息的工具名是 dingtalk_read', /name:\s*'dingtalk_read'/.test(dingtalkTool))
 check('钉钉找人的工具名是 dingtalk_find', /name:\s*'dingtalk_find'/.test(dingtalkTool))
@@ -566,7 +533,7 @@ echo "→ 路由路径全局唯一"
 # webserver 的 register 以 (kind, path) 为键，重复注册直接 throw ——
 # 那会让插件 entry 加载失败，整页 Failed to load plugins。
 if node "$PLUGIN_DIR/scripts/check-routes.mjs" >"$SYNTAX_TMP/routes.log" 2>&1; then
-  ok "三个功能的路由路径无重复"
+  ok "全部功能的路由路径无重复"
   sed -n 's/^  /  /p' "$SYNTAX_TMP/routes.log" | head -20
 else
   bad "路由路径有重复（跑 node scripts/check-routes.mjs 看详情）"
@@ -707,43 +674,23 @@ else
   tail -20 "$SYNTAX_TMP/ui-effort.log" | sed 's/^/    /'
 fi
 
+
 echo ""
-echo "→ DS Bot 同步（脱敏 / 扫凭证 / 路径映射 / 会话 cwd）"
-if node "$PLUGIN_DIR/scripts/sync-check.mjs" >"$SYNTAX_TMP/sync.log" 2>&1; then
-  ok "$(tail -1 "$SYNTAX_TMP/sync.log")"
+echo "→ 持久专家（落盘 / 复审 / 触发 / 投递）"
+if node "$PLUGIN_DIR/scripts/expert-check.mjs" >"$SYNTAX_TMP/expert.log" 2>&1; then
+  ok "$(tail -1 "$SYNTAX_TMP/expert.log")"
 else
-  bad "scripts/sync-check.mjs 未通过（跑 node scripts/sync-check.mjs 看详情）"
-  tail -20 "$SYNTAX_TMP/sync.log" | sed 's/^/    /'
-fi
-
-if node "$PLUGIN_DIR/scripts/ui-check-sync.mjs" >"$SYNTAX_TMP/ui-sync.log" 2>&1; then
-  ok "$(tail -1 "$SYNTAX_TMP/ui-sync.log")"
-else
-  bad "scripts/ui-check-sync.mjs 未通过（跑 node scripts/ui-check-sync.mjs 看详情）"
-  tail -20 "$SYNTAX_TMP/ui-sync.log" | sed 's/^/    /'
-fi
-
-if node "$PLUGIN_DIR/scripts/sync-smoke.mjs" >"$SYNTAX_TMP/sync-smoke.log" 2>&1; then
-  ok "$(tail -1 "$SYNTAX_TMP/sync-smoke.log")"
-else
-  bad "scripts/sync-smoke.mjs 未通过（跑 node scripts/sync-smoke.mjs 看详情）"
-  tail -20 "$SYNTAX_TMP/sync-smoke.log" | sed 's/^/    /'
+  bad "scripts/expert-check.mjs 未通过（跑 node scripts/expert-check.mjs 看详情）"
+  tail -20 "$SYNTAX_TMP/expert.log" | sed 's/^/    /'
 fi
 
 echo ""
-echo "→ 卡片桥接（围栏/标签切分、提到≠就是、非 JSON 不当卡片）"
-if node "$PLUGIN_DIR/scripts/genui-check.mjs" >"$SYNTAX_TMP/genui.log" 2>&1; then
-  ok "$(tail -1 "$SYNTAX_TMP/genui.log")"
+echo "→ 持久专家（离线渲染：设置页）"
+if node "$PLUGIN_DIR/scripts/ui-check-expert.mjs" >"$SYNTAX_TMP/ui-expert.log" 2>&1; then
+  ok "$(tail -1 "$SYNTAX_TMP/ui-expert.log")"
 else
-  bad "scripts/genui-check.mjs 未通过（跑 node scripts/genui-check.mjs 看详情）"
-  tail -20 "$SYNTAX_TMP/genui.log" | sed 's/^/    /'
-fi
-
-if node "$PLUGIN_DIR/scripts/ui-check-genui.mjs" >"$SYNTAX_TMP/ui-genui.log" 2>&1; then
-  ok "$(tail -1 "$SYNTAX_TMP/ui-genui.log")"
-else
-  bad "scripts/ui-check-genui.mjs 未通过（跑 node scripts/ui-check-genui.mjs 看详情）"
-  tail -20 "$SYNTAX_TMP/ui-genui.log" | sed 's/^/    /'
+  bad "scripts/ui-check-expert.mjs 未通过（跑 node scripts/ui-check-expert.mjs 看详情）"
+  tail -20 "$SYNTAX_TMP/ui-expert.log" | sed 's/^/    /'
 fi
 
 echo ""

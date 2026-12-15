@@ -59,13 +59,10 @@ const EXPECTED_NAME = 'dsh-usage-aggregator';
  *     「有则更好」，走 ctx.inject([...], cb) 的可选注入 —— 写进硬 inject 会让
  *     entry 永远 pending。
  */
-// systemPrompt 是卡片提示词注入的落点（见 src/host/index.js 的注释）。
-// 它必须出现在这里而不是走功能内部的 ctx.inject —— 那样注册的段落在子作用域层，
-// 全局 assemble 看不到。
-const EXPECTED_INJECT = ['tools', 'systemPrompt'];
+const EXPECTED_INJECT = ['tools'];
 
 /** 期望注册出来的 Agent 工具名。改名会打断已有会话里的工具调用。 */
-const EXPECTED_TOOLS = ['usage_query', 'plugin_update', 'dingtalk_read', 'dingtalk_find', 'effort_control', 'dsbot_sync'];
+const EXPECTED_TOOLS = ['usage_query', 'plugin_update', 'dingtalk_read', 'dingtalk_find', 'effort_control', 'expert_ask', 'expert_memory', 'expert_assign'];
 
 /**
  * 一份覆盖全部功能的 config。
@@ -102,6 +99,12 @@ const FULL_CONFIG = {
   effort: {
     enabled: true,
     notice: '自检用的注入文案',
+  },
+  // 持久专家：显式给一段（不给时 apply 会读 config.expert 的默认值，
+  // 那条路径也该被覆盖到）。
+  expert: {
+    enabled: true,
+    fallback: { provider: 'axzo-one', model: 'auto/deepseek-flash' },
   },
 };
 
@@ -530,7 +533,7 @@ if (mod !== null) {
 
 /* ── 一个功能炸了不能把整个插件带走 ── */
 {
-  // 实测踩过：genui-prompt 在 systemPrompt 未就绪时抛
+  // 实测踩过：某个功能在服务未就绪时抛
   // 「Cannot read properties of undefined (reading 'section')」，
   // 加载器把这个 apply 当成整个插件加载失败 —— 界面上聚合页与所有工具一起消失。
   // 这里用最小 ctx 直接调 apply：任一功能抛错都只应留下一条告警。

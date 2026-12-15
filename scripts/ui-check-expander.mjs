@@ -102,9 +102,10 @@ check('功能契约：meta / dictionaries / apply / HubView 都在', () => {
   assert.ok(ui !== undefined, '缺 __ui（离线自检入口）');
 });
 
-check('页签标签归聚合页拥有：meta.hubTabKey 指向它，本页签默认选中', () => {
+check('页签标签归聚合页拥有：meta.hubTabKey 指向它，默认页签是主题', () => {
   assert.equal(expander.meta.hubTabKey, 'tabExpander', 'meta 必须声明 hubTabKey');
-  assert.equal(expander.meta.hubDefault, true, '本页签必须是聚合页默认选中的那一页');
+  // 默认页签归「主题」：用户明确要求打开聚合页先落在 Theme 上。
+  assert.equal(expander.meta.hubDefault, undefined, '本页签不该再抢默认选中');
   // 页签标签**不在**本功能的字典里 —— 它在聚合页自己的命名空间下。
   // 放在功能自己的命名空间下时，新旧插件并存（命名空间归旧包）会探不到，
   // 页签上就会显示裸的 key 名。

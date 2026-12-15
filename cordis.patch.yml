@@ -137,19 +137,6 @@
         #   · 「深度模式记的是开启时那一档」——档位一变它就自动失效，所以不必
         #     在这里配「哪个 id 算最高档」：每个模型提供的档位不一样，写死会
         #     把模型明明支持的档位判成不支持。
-        # ── 卡片提示词增量（src/host/features/genui-prompt/）──────────────
-        # 这一段**不重复**卡片语法：dsh-genui 自己已经在 order 80 注册了完整说明
-        # （profile 的 cordis.patch.yml 里 genui.sectionOrder）。
-        # 它只补 genui 管不到的一格：ds-bot 的团队规则（order 640）在推销它自己的
-        # show_view，而 genui 的说明排在更前面 —— 模型容易听后来那段。
-        # 所以本段用 order 9000 落在 ds-bot 所有段之后，裁决「两套撞一起听谁的」。
-        genuiPrompt:
-          enabled: true
-          # 排序位置。要更大/更小就改这里；默认 9000（ds-bot 的 identity 是 10300，
-          # 团队规则是 640，本段夹在中间偏后）。
-          order: 9000
-          # 留空用内置正文；写成一段自己的话就整体替换。
-          text: ''
         effort:
           # 总开关。关掉后徽标与面板都不出现，深度模式也不再注入提示词。
           enabled: true
@@ -157,48 +144,24 @@
           notice: >-
             当前处于最高推理档位，token 预算不受限。不要吝惜计算：完整展开中间推理，穷举你考虑过的方案再否决它们，不要为省事而给出未经验证的答案。
 
-        # ── DS Bot 同步 ────────────────────────────────────────────────────
-        # 把本机的 Bot 团队配置与历史同步到远端 git 仓库，或把远端内容拉回本机。
-        # 这里只是**默认值**：用户在聚合设置页「同步」页签里改过的值会覆盖它们，
-        # 存在 $DSH_HOME/dsh-usage-aggregator/sync.json（0600）。
-        #
-        # 一键同步的顺序：拉取远端 → 导出本机快照 → 有变更就提交推送 → 还原历史到本机。
-        # 三条边界（写死，不可配）：
-        #   · 凭证永不进仓库：secrets.json / .credentials.yaml / phone.json /
-        #     MCP 连接器都在排除清单里，state.json 里的 IM token 出仓库前清空；
-        #   · 提交前扫一遍历史正文（含解压后的会话日志），命中疑似 Key 就整次中止；
-        #   · 还原只写历史（会话 / 账本 / 记忆 / 附件 / 提示词库）。团队配置
-        #     state.json 只导出不还原 —— Host 运行期间它是内存副本，写下去会被覆盖。
-        sync:
-          # 总开关。关着时工具与面板按钮都拒绝执行。
+        expert:
+          # 总开关。关掉后 expert_ask / expert_memory 两个工具与管理路由都不注册。
           enabled: true
-          # 远端仓库地址。留空 = 没配置，首次同步无法克隆。
-          repo: ''
-          # 本机工作副本路径。留空 = $DSH_HOME/dsh-usage-aggregator/sync/repo。
-          localPath: ''
-          # 分支与远端名。
-          branch: main
-          remote: origin
-          # 同步哪几类。profileConfig 只导出不还原。
-          # 会话与附件默认关：会话是仓库体积的大头（追加写，每同步一次就在历史里
-          # 多留一份全量快照），附件是二进制且可能撞上远端单文件体积上限。
-          history:
-            sessions: false
-            ledger: true
-            memory: true
-            attachments: false
-            promptLibrary: true
-            profileConfig: true
-          # 历史保留期（天）：只同步最近这么多天的历史。0 = 不限。
-          # 会话按创建时刻判定，账本与记忆流水按记录时刻截尾（只截尾，不整份丢）。
-          retentionDays: 30
-          # 只同步这些群 / Bot（空数组 = 全部）。id 形如 session-<uuid>。
-          groups: []
-          bots: []
-          # 推送超时策略：adaptive = 按待推体积自适应；fixed = 固定 30 分钟。
-          pushTimeout: adaptive
-          # 源机器路径 → 本机路径。跨系统还原会话必须配（按最长前缀匹配）。
-          # 例：
-          #   - from: /Users/gaozhipeng/Desktop/work
-          #     to: C:/Users/gaozhipeng/Desktop/work
-          pathMap: []
+          # 模型不再写死兜底：创建/编辑时由用户从真实清单里选（表单是下拉，
+          # 选项来自 Host 的 llm.listProviders / llm.listModels）。没选就退回
+          # 「调用方会话当前模型」—— 它必然存在，也不会因为换 profile 而失效。
+          #
+          # 沿革：早先这里写过 axzo-one，那个 provider 在本 profile 里根本没注册，
+          # 第一次真机创建专家时报了 no adapter registered。后来改成写死默认模型，
+          # 再后来按用户要求去掉 —— 写死一个 provider 迟早会对不上别的机器。
+          # 复审：会话每结束一个回合，符合触发条件的专家自动判一遍。
+          # 关掉后只剩「被显式调用」这条路，不产生任何后台模型调用。
+          review:
+            enabled: true
+            # 跨步把关：专家复审未通过时，把判据挂到缓存，拦下一次**改动型**
+            # 工具调用（只读工具永远放行）。关掉后只剩「投回会话提醒」。
+            gate: true
+            # 判据的存活时间（秒）。过期的判据不再拦人 —— 它只对紧接着的
+            # 下一步有意义，隔了半小时还想拦，拦的多半已经不是那件事了。
+            gateTtlSeconds: 1800
+

@@ -1,5 +1,5 @@
 // src/client/features/theme/panel.js
-// 「设置 → 用量聚合 → 主题外观」面板（迁移前是独立的「设置 → AxzoTheme」入口）。
+// 「设置 → Aggregator → 主题」面板（迁移前是独立的「设置 → AxzoTheme」入口）。
 //
 // 面板只负责「换值」，不负责回收 token 覆盖层 —— 覆盖层的所有权在 tokens.js。
 

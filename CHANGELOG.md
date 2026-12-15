@@ -7,6 +7,16 @@
 
 ---
 
+## Unreleased · 2026-12-15 · 插件页标题与描述改为 Aggregator
+
+### 修复
+
+- 插件页的**标题**仍是「用量聚合」、**描述**仍写着“三件能力”：这两项读的是包内
+  `locale/*.json` 的 `meta.title` / `meta.description`，与 README 是两套来源，
+  上一版只更新了 README。现中英两处 title 都改为 `Aggregator`，描述重写为当前八项能力。
+
+---
+
 ## 0.15.0 · 2026-12-15 · 持久专家与侧栏 Aggregator
 
 ### 新增

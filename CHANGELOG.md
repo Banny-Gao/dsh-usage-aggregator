@@ -7,7 +7,7 @@
 
 ---
 
-## Unreleased · 持久专家与侧栏 Aggregator
+## 0.15.0 · 2026-12-15 · 持久专家与侧栏 Aggregator
 
 ### 新增
 

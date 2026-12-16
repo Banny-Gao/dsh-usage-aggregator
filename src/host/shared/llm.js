@@ -41,6 +41,38 @@ export async function callModelText(llm, options) {
   throw new Error(`模型没有返回任何内容（${lastFailure}）；请检查 analysis.provider / analysis.model 是否可用`);
 }
 
+/**
+ * 查这个模型提供哪些推理档位。
+ *
+ * 查的是模型自己的元数据（llm.resolveModelInfo），不是一张写死的表：
+ * 不同模型提供的档位不一样（有的只有 low/high，有的到 max）。
+ *
+ * @param {object} llm Host 的 llm 服务。
+ * @param {string} provider provider。
+ * @param {string} model 模型 id。
+ * @returns {Promise<Array<{id: string, name: string, description?: string}>>} 档位清单；查不到时是空数组。
+ */
+export async function listReasoningEfforts(llm, provider, model) {
+  if (llm === null || llm === undefined || typeof llm.resolveModelInfo !== 'function') return [];
+  try {
+    const info = await llm.resolveModelInfo(provider, model);
+    const reasoning = info !== null && info !== undefined && typeof info === 'object' ? info.reasoning : null;
+    const efforts = reasoning !== null && reasoning !== undefined && typeof reasoning === 'object' && Array.isArray(reasoning.efforts)
+      ? reasoning.efforts
+      : [];
+    return efforts
+      .filter((entry) => entry !== null && entry !== undefined && typeof entry === 'object' && typeof entry.id === 'string' && entry.id.length > 0)
+      .map((entry) => ({
+        id: entry.id,
+        name: typeof entry.name === 'string' && entry.name.length > 0 ? entry.name : entry.id,
+        ...typeof entry.description === 'string' && entry.description.length > 0 ? { description: entry.description } : {},
+      }));
+  } catch {
+    // 查不到就是查不到：调用方据此放弃「校验」这一步，而不是假装模型没有档位。
+    return [];
+  }
+}
+
 /** 跑一次流，收集正文 / 思维链 / 空手原因。 */
 async function streamOnce(llm, options) {
   const deltas = [];

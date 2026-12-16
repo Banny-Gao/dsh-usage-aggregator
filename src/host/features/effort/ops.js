@@ -15,6 +15,7 @@
 import { effortOfAgent, isDeepModeActive, sessionIdOf } from './decide.js';
 import { defaultsFromConfig } from './settings.js';
 import { readStateSync, sessionRecord, withSession, writeState } from './state.js';
+import { listReasoningEfforts } from '../../shared/llm.js';
 
 /**
  * 造一份操作层。
@@ -175,20 +176,7 @@ export function createOps(options) {
    */
   async function listEfforts(provider, model) {
     const llm = llmProvider();
-    if (llm === null || llm === undefined || typeof llm.resolveModelInfo !== 'function') return [];
-    try {
-      const info = await llm.resolveModelInfo(provider, model);
-      const reasoning = info !== null && info !== undefined && typeof info === 'object' ? info.reasoning : null;
-      const efforts = reasoning !== null && reasoning !== undefined && typeof reasoning === 'object' && Array.isArray(reasoning.efforts)
-        ? reasoning.efforts
-        : [];
-      return efforts
-        .filter((entry) => entry !== null && entry !== undefined && typeof entry === 'object' && typeof entry.id === 'string' && entry.id.length > 0)
-        .map((entry) => ({ id: entry.id, name: typeof entry.name === 'string' && entry.name.length > 0 ? entry.name : entry.id }));
-    } catch {
-      // 查不到就是查不到：调用方据此放弃「校验」这一步，而不是假装模型没有档位。
-      return [];
-    }
+    return listReasoningEfforts(llm, provider, model);
   }
 
   return {

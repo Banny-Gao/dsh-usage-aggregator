@@ -7,6 +7,19 @@
 
 ---
 
+## Unreleased · 2026-12-16 · 持久专家可选推理档位
+
+### 新增
+
+- **持久专家的模型选择补齐推理档位**：设置页在模型下拉之后新增「推理档位」下拉，
+  选项来自模型自己的元数据（`llm.resolveModelInfo`），也可以留空用「模型默认档」。
+  保存时写入 `model.reasoningEffort`，新建、热更新与冷恢复叫醒都会随模型选择一起下发给
+  专家会话；直答兜底、职责分析与人设生成也带上同一档位。
+- Host 新增 `GET /dsh-usage-aggregator/expert/efforts?provider=&model=` 给设置页按模型查档位；
+  `listReasoningEfforts` 抽到共享 llm 内核，供「推理档位」和「持久专家」共用。
+
+---
+
 ## 0.15.2 · 2026-12-16 · 修持久专家冷恢复丢装配
 
 ### 修复

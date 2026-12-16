@@ -15,6 +15,10 @@ export const api = {
   one: function (expert) { return callApi('GET', EXPERT_ENDPOINT + '/one?expert=' + encodeURIComponent(expert)); },
   /** 可选模型（provider → models），来自 Host 的 llm 服务。 */
   models: function () { return callApi('GET', EXPERT_ENDPOINT + '/models'); },
+  /** 某个模型可选的推理档位。 */
+  efforts: function (provider, model) {
+    return callApi('GET', EXPERT_ENDPOINT + '/efforts?provider=' + encodeURIComponent(provider) + '&model=' + encodeURIComponent(model));
+  },
   /** 导出专家的预设片段（YAML 文本）。 */
   exportPreset: function (expert) { return callApi('GET', EXPERT_ENDPOINT + '/export-preset?expert=' + encodeURIComponent(expert)); },
   /** 可选 Agent 预设。 */

@@ -40,6 +40,7 @@ function emptyDraft() {
     workdir: '',
     modelProvider: '',
     modelName: '',
+    modelEffort: '',
     allowWrite: false,
     enabled: true,
     reviewMode: 'gate',
@@ -62,6 +63,7 @@ function draftOf(expert) {
     workdir: expert.workdir,
     modelProvider: expert.model !== null ? expert.model.provider : '',
     modelName: expert.model !== null ? expert.model.model : '',
+    modelEffort: expert.model !== null && typeof expert.model.reasoningEffort === 'string' ? expert.model.reasoningEffort : '',
     allowWrite: expert.allowWrite === true,
     enabled: expert.enabled !== false,
     reviewMode: expert.reviewMode === 'async' ? 'async' : 'gate',
@@ -126,6 +128,8 @@ export function ExpertSettings(props) {
   const [draft, setDraft] = useState(emptyDraft);
   const [editing, setEditing] = useState(false);
   const [memoryText, setMemoryText] = useState('');
+  const [effortOptions, setEffortOptions] = useState([]);
+  const [effortsLoading, setEffortsLoading] = useState(false);
 
   const providersList = Array.isArray(state.providers) ? state.providers : [];
   const presetList = Array.isArray(state.presets) && state.presets.length > 0 ? state.presets : null;
@@ -146,6 +150,29 @@ export function ExpertSettings(props) {
     if (getState().presets.length === 0) void refreshPresets();
     return undefined;
   }, []);
+
+  // 选中模型后按它的元数据取可选档位；换模型就重新拉。
+  useEffect(function () {
+    const provider = draft.modelProvider.trim();
+    const model = draft.modelName.trim();
+    if (editing !== true || provider === '' || model === '') {
+      setEffortOptions([]);
+      setEffortsLoading(false);
+      return undefined;
+    }
+    let stale = false;
+    setEffortsLoading(true);
+    void api.efforts(provider, model).then(function (result) {
+      if (stale) return;
+      setEffortOptions(result !== null && result !== undefined && result.ok === true && Array.isArray(result.efforts) ? result.efforts : []);
+      setEffortsLoading(false);
+    }).catch(function () {
+      if (stale) return;
+      setEffortOptions([]);
+      setEffortsLoading(false);
+    });
+    return function () { stale = true; };
+  }, [editing, draft.modelProvider, draft.modelName]);
 
   const selected = state.experts.find((expert) => expert.id === state.selected) ?? null;
   const busy = state.busy === true;
@@ -173,8 +200,15 @@ export function ExpertSettings(props) {
    * 提交表单（新建或保存）。
    */
   function submit() {
-    const model = draft.modelProvider.trim() !== '' && draft.modelName.trim() !== ''
-      ? { provider: draft.modelProvider.trim(), model: draft.modelName.trim() }
+    const provider = draft.modelProvider.trim();
+    const modelName = draft.modelName.trim();
+    const effort = draft.modelEffort.trim();
+    const model = provider !== '' && modelName !== ''
+      ? {
+        provider: provider,
+        model: modelName,
+        ...effort === '' ? {} : { reasoningEffort: effort },
+      }
       : null;
     const payload = {
       name: draft.name,
@@ -405,7 +439,7 @@ export function ExpertSettings(props) {
               value: draft.modelProvider,
               onChange: function (event) {
                 // 换 provider 时模型清空，逼用户重选 —— 免得贴着一个别的 provider 的模型 id
-                setDraft({ ...draft, modelProvider: event.target.value, modelName: '' });
+                setDraft({ ...draft, modelProvider: event.target.value, modelName: '', modelEffort: '' });
               },
             },
             h('option', { value: '' }, t('modelFollowCaller')),
@@ -420,7 +454,7 @@ export function ExpertSettings(props) {
               style: { flex: '1', minWidth: '160px' },
               value: draft.modelName,
               disabled: draft.modelProvider === '',
-              onChange: function (event) { setDraft({ ...draft, modelName: event.target.value }); },
+              onChange: function (event) { setDraft({ ...draft, modelName: event.target.value, modelEffort: '' }); },
             },
             h('option', { value: '' }, t('modelPickPlaceholder')),
             modelOptions.map(function (entry) {
@@ -431,6 +465,31 @@ export function ExpertSettings(props) {
         providersList.length === 0
           ? h('span', { className: 'dsh-ex-hint' }, t('modelEmptyHint', { error: state.providersError ?? '' }))
           : null,
+      ),
+      h(
+        Field,
+        {
+          label: t('fieldEffort'),
+          hint: effortsLoading
+            ? t('effortLoading')
+            : (draft.modelName !== '' && effortOptions.length === 0 ? t('fieldEffortEmpty') : t('fieldEffortHint')),
+        },
+        h(
+          'select',
+          {
+            className: 'dsh-ex-select',
+            value: draft.modelEffort,
+            disabled: draft.modelProvider === '' || draft.modelName === '' || effortsLoading,
+            onChange: function (event) { setDraft({ ...draft, modelEffort: event.target.value }); },
+          },
+          h('option', { value: '' }, t('effortDefault')),
+          effortOptions.map(function (entry) {
+            return h('option', { key: entry.id, value: entry.id, title: entry.description ?? undefined }, entry.name);
+          }),
+          draft.modelEffort !== '' && !effortOptions.some(function (entry) { return entry.id === draft.modelEffort; })
+            ? h('option', { key: 'saved:' + draft.modelEffort, value: draft.modelEffort }, draft.modelEffort)
+            : null,
+        ),
       ),
       h(
         Field,

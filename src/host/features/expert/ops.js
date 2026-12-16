@@ -13,7 +13,7 @@
 //   不让这个功能的 apply 抛错（抛错会让整个插件 entry 加载失败）。
 
 import { randomUUID } from 'node:crypto';
-import { callModelText } from '../../shared/llm.js';
+import { callModelText, listReasoningEfforts } from '../../shared/llm.js';
 import { deriveId, isValidId, normalizeExpert, readStateSync, trimMemory, writeState } from './store.js';
 
 /** 人设生成失败时的兜底提示词前缀（不阻断创建）。 */
@@ -356,6 +356,23 @@ export function createOps(options = {}) {
       }
     }
     return { ok: true, providers: providers };
+  }
+
+  /**
+   * 列出某个模型可选的推理档位。
+   *
+   * @param {string} provider provider。
+   * @param {string} model 模型 id。
+   * @returns {Promise<{ok: boolean, efforts: Array<object>, error?: string}>} 清单。
+   */
+  async function listEfforts(provider, model) {
+    const providerId = typeof provider === 'string' ? provider.trim() : '';
+    const modelId = typeof model === 'string' ? model.trim() : '';
+    if (providerId === '' || modelId === '') return { ok: false, efforts: [], error: '缺少 provider 或 model' };
+    const llm = hostCtx !== null && typeof hostCtx.get === 'function' ? hostCtx.get('llm') : undefined;
+    if (llm === null || llm === undefined) return { ok: false, efforts: [], error: '本 profile 没有可用的 llm 服务' };
+    const efforts = await listReasoningEfforts(llm, providerId, modelId);
+    return { ok: true, efforts: efforts };
   }
 
   /**
@@ -922,6 +939,7 @@ export function createOps(options = {}) {
       const text = await callModelText(modelService(), {
         provider: route.provider,
         model: route.model,
+        ...route.reasoningEffort === undefined ? {} : { reasoningEffort: route.reasoningEffort },
         system: prompt.system,
         messages: [{ role: 'user', content: [{ type: 'text', text: prompt.user }] }],
         maxTokens: route.maxOutputTokens,
@@ -948,7 +966,11 @@ export function createOps(options = {}) {
       const current = typeof callerAgent?.model?.current === 'function' ? callerAgent.model.current() : null;
       if (current !== null && current !== undefined
         && typeof current.provider === 'string' && typeof current.model === 'string') {
-        return { provider: current.provider, model: current.model };
+        return {
+          provider: current.provider,
+          model: current.model,
+          ...typeof current.reasoningEffort === 'string' && current.reasoningEffort !== '' ? { reasoningEffort: current.reasoningEffort } : {},
+        };
       }
     } catch {
       // 拿不到就往下走
@@ -993,6 +1015,7 @@ export function createOps(options = {}) {
       const text = await callModelText(llm, {
         provider: chosen.provider,
         model: chosen.model,
+        ...chosen.reasoningEffort === undefined ? {} : { reasoningEffort: chosen.reasoningEffort },
         system: ANALYZE_SYSTEM,
         messages: [{
           role: 'user',
@@ -1028,6 +1051,7 @@ export function createOps(options = {}) {
       const text = await callModelText(llm, {
         provider: route.provider,
         model: route.model,
+        ...route.reasoningEffort === undefined ? {} : { reasoningEffort: route.reasoningEffort },
         system: PERSONA_SYSTEM,
         messages: [{ role: 'user', content: [{ type: 'text', text: `名称：${expert.name}\n职责与判据：${expert.duty}` }] }],
         maxTokens: 800,
@@ -1069,6 +1093,7 @@ export function createOps(options = {}) {
     readMemory: readMemory,
     ledger: ledger,
     listModels: listModels,
+    listEfforts: listEfforts,
     listPresets: listPresets,
     exportPreset: exportPreset,
     remember: remember,

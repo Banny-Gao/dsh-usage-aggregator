@@ -11,6 +11,7 @@
 //   GET  .../memory?expert=<id>   —— 读记忆
 //   GET  .../ledger?limit=<n>      —— 审阅台：跨专家的复审结论汇总
 //   GET  .../models                —— 可选模型（provider → models）
+//   GET  .../efforts?provider=&model= —— 某模型可选的推理档位
 //   GET  .../presets               —— 可选 Agent 预设
 //   GET  .../export-preset?expert= —— 导出该专家的预设片段（文本）
 //   POST .../memory/add           —— 写一条记忆
@@ -54,6 +55,14 @@ export function createRouteSpecs(options) {
     { method: 'GET', path: `${prefix}/list`, run: () => ({ ok: true, experts: ops.list() }) },
     { method: 'GET', path: `${prefix}/one`, run: readOne },
     { method: 'GET', path: `${prefix}/models`, run: () => ops.listModels() },
+    {
+      method: 'GET',
+      path: `${prefix}/efforts`,
+      run: (req) => {
+        const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+        return ops.listEfforts(url.searchParams.get('provider') ?? '', url.searchParams.get('model') ?? '');
+      },
+    },
     {
       method: 'GET',
       path: `${prefix}/export-preset`,

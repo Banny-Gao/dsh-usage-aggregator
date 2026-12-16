@@ -199,6 +199,10 @@ check('表单：模型 / 预设 / 把关方式 / 自动出场都是下拉，不�
   // 模型是 provider + model 两个下拉，选项来自 Host 的 llm 清单
   assert.ok(source.includes("t('modelPickPlaceholder')"), '缺模型下拉占位');
   assert.ok(source.includes('providersList.map'), '模型 provider 下拉没有数据源');
+  // 推理档位：按选中模型向 Host 查可选档位，提交时写进 model.reasoningEffort
+  assert.ok(source.includes("t('fieldEffort')"), '缺推理档位选择');
+  assert.ok(source.includes('api.efforts('), '档位选项没有从 Host 读取');
+  assert.ok(source.includes('reasoningEffort'), '提交时没有带 reasoningEffort');
 });
 
 check('客户端代码不直接读 ctx.remote（设置页 ctx 没 inject 过它，一读整个面板崩）', () => {

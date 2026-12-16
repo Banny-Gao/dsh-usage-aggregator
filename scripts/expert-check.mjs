@@ -89,6 +89,39 @@ await check('模型字段：provider/model 缺一不可，缺了就回落到「�
   assert.deepEqual(normalizeExpert({ id: 'x1', model: { provider: 'p', model: 'm' } }).model, { provider: 'p', model: 'm' });
 });
 
+await check('模型档位：reasoningEffort 原样保留，空串不落残留字段', () => {
+  const withEffort = normalizeExpert({ id: 'x2', model: { provider: 'p', model: 'm', reasoningEffort: 'high' } });
+  assert.equal(withEffort.model.reasoningEffort, 'high');
+  const withoutEffort = normalizeExpert({ id: 'x2', model: { provider: 'p', model: 'm', reasoningEffort: '' } });
+  assert.equal('reasoningEffort' in withoutEffort.model, false);
+});
+
+await check('模型档位：按模型元数据列可选档位，查不到时返回空数组', async () => {
+  const fakeLlm = {
+    async resolveModelInfo(provider, model) {
+      if (provider !== 'p' || model !== 'm') throw new Error('unknown model');
+      return { reasoning: { efforts: [
+        { id: 'low', name: '低' },
+        { id: 'high', name: '高', description: '高说明' },
+      ] } };
+    },
+  };
+  const ops = createOps({
+    ctx: { get: (key) => (key === 'llm' ? fakeLlm : undefined) },
+    env: { DSH_HOME: '/tmp/expert-efforts-test-' + Date.now() + '-' + Math.random().toString(36).slice(2) },
+  });
+  const listed = await ops.listEfforts('p', 'm');
+  assert.equal(listed.ok, true);
+  assert.deepEqual(listed.efforts, [
+    { id: 'low', name: '低' },
+    { id: 'high', name: '高', description: '高说明' },
+  ]);
+  const missing = await ops.listEfforts('p', 'nope');
+  assert.equal(missing.ok, true);
+  assert.deepEqual(missing.efforts, []);
+  assert.equal((await ops.listEfforts('', 'm')).ok, false);
+});
+
 /* ─────────────────────── review ─────────────────────── */
 
 function fakeSession(events) {
@@ -451,6 +484,7 @@ function makeAskHarness(opts = {}) {
   const listeners = new Set();
   const sent = [];
   const events = [];
+  const selections = [];
   /** 每次会话装配（create / resume）留下的痕迹：有没有 setup、挂了哪个预设、注了哪些段。 */
   const composed = [];
   const fakeCtx = {
@@ -494,7 +528,7 @@ function makeAskHarness(opts = {}) {
     return {
       id: sessionId,
       session,
-      model: { select() {} },
+      model: { select(selection) { selections.push(selection); } },
       followup(message) {
         sent.push(message);
         setTimeout(() => {
@@ -525,7 +559,7 @@ function makeAskHarness(opts = {}) {
   function restart() {
     return createOps({ ctx: fakeCtx, agents: () => agents, presets: () => presets, env: env });
   }
-  return { ops, sent, events, composed, restart };
+  return { ops, sent, events, composed, selections, restart };
 }
 
 await check('expert_ask：走专家会话并拿到回答', async () => {
@@ -537,6 +571,25 @@ await check('expert_ask：走专家会话并拿到回答', async () => {
   assert.equal(r.answer, '这条规则最重要');
   assert.equal(r.via, 'session');
   assert.ok(h.sent.length === 1);
+});
+
+await check('专家档位：创建、叫醒与热更新都把 reasoningEffort 交给模型选择', async () => {
+  const h = makeAskHarness({ answer: '好的' });
+  const created = await h.ops.create({
+    name: 'effortful',
+    duty: '测试档位',
+    persona: '你是测试专家',
+    model: { provider: 'p', model: 'm', reasoningEffort: 'high' },
+  });
+  assert.equal(created.ok, true, created.error);
+  assert.equal(created.expert.model.reasoningEffort, 'high');
+  const asked = await h.ops.ask('effortful', '问一句', { sessionId: 'main-effort' });
+  assert.equal(asked.ok, true, asked.error);
+  assert.deepEqual(h.selections[h.selections.length - 1], { provider: 'p', model: 'm', reasoningEffort: 'high' });
+  const updated = await h.ops.update('effortful', { model: { provider: 'p', model: 'm', reasoningEffort: 'max' } });
+  assert.equal(updated.ok, true, updated.error);
+  assert.equal(updated.expert.model.reasoningEffort, 'max');
+  assert.deepEqual(h.selections[h.selections.length - 1], { provider: 'p', model: 'm', reasoningEffort: 'max' });
 });
 
 await check('会话冷恢复：resume 必须重跑 setup（预设与人设），否则专家工具全丢', async () => {

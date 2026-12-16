@@ -3876,7 +3876,7 @@ var dshUsageAggregator = (function(exports) {
 	* @see src/client/index.js —— 聚合入口用同一套 define，聚合页自己也会显示构建时间。
 	*/
 	var BUILD_AT$1 = (function() {
-		return "2026-12-15 18:21:29";
+		return "2026-12-16 18:40:48";
 	})();
 	/**
 	* 根面板：接口列表 + 详情 + 接入。
@@ -10199,6 +10199,11 @@ var dshUsageAggregator = (function(exports) {
 		fieldDutyHint: "写清它负责什么、凭什么判。保存时由模型据此生成人设。",
 		fieldModel: "模型",
 		fieldModelHint: "留空 = 跟随调用方会话的模型",
+		fieldEffort: "推理档位",
+		fieldEffortHint: "留空 = 用模型默认档",
+		fieldEffortEmpty: "这个模型没有提供可选档位，只能用默认档",
+		effortLoading: "读取档位中…",
+		effortDefault: "模型默认档",
 		fieldPreset: "人格预设",
 		fieldPresetHint: "承载它的通用预设，决定它有哪些工具",
 		fieldWorkdir: "工作目录",
@@ -10273,6 +10278,11 @@ var dshUsageAggregator = (function(exports) {
 		fieldDutyHint: "What it owns and how it judges. The model turns this into a persona on save.",
 		fieldModel: "Model",
 		fieldModelHint: "Leave empty to follow the calling session",
+		fieldEffort: "Reasoning effort",
+		fieldEffortHint: "Leave on model default to follow the model default",
+		fieldEffortEmpty: "This model exposes no selectable efforts; model default only",
+		effortLoading: "Loading efforts…",
+		effortDefault: "Model default",
 		fieldPreset: "Persona preset",
 		fieldPresetHint: "The generic preset that decides which tools it gets",
 		fieldWorkdir: "Working directory",
@@ -10335,6 +10345,10 @@ var dshUsageAggregator = (function(exports) {
 		/** 可选模型（provider → models），来自 Host 的 llm 服务。 */
 		models: function() {
 			return callApi("GET", EXPERT_ENDPOINT + "/models");
+		},
+		/** 某个模型可选的推理档位。 */
+		efforts: function(provider, model) {
+			return callApi("GET", EXPERT_ENDPOINT + "/efforts?provider=" + encodeURIComponent(provider) + "&model=" + encodeURIComponent(model));
 		},
 		/** 导出专家的预设片段（YAML 文本）。 */
 		exportPreset: function(expert) {
@@ -10753,6 +10767,7 @@ var dshUsageAggregator = (function(exports) {
 			workdir: "",
 			modelProvider: "",
 			modelName: "",
+			modelEffort: "",
 			allowWrite: false,
 			enabled: true,
 			reviewMode: "gate",
@@ -10774,6 +10789,7 @@ var dshUsageAggregator = (function(exports) {
 			workdir: expert.workdir,
 			modelProvider: expert.model !== null ? expert.model.provider : "",
 			modelName: expert.model !== null ? expert.model.model : "",
+			modelEffort: expert.model !== null && typeof expert.model.reasoningEffort === "string" ? expert.model.reasoningEffort : "",
 			allowWrite: expert.allowWrite === true,
 			enabled: expert.enabled !== false,
 			reviewMode: expert.reviewMode === "async" ? "async" : "gate",
@@ -10824,6 +10840,8 @@ var dshUsageAggregator = (function(exports) {
 		const [draft, setDraft] = useState(emptyDraft);
 		const [editing, setEditing] = useState(false);
 		const [memoryText, setMemoryText] = useState("");
+		const [effortOptions, setEffortOptions] = useState([]);
+		const [effortsLoading, setEffortsLoading] = useState(false);
 		const providersList = Array.isArray(state.providers) ? state.providers : [];
 		const presetList = Array.isArray(state.presets) && state.presets.length > 0 ? state.presets : null;
 		const modelOptions = (function() {
@@ -10837,6 +10855,33 @@ var dshUsageAggregator = (function(exports) {
 			if (getState().providers.length === 0) refreshProviders();
 			if (getState().presets.length === 0) refreshPresets();
 		}, []);
+		useEffect(function() {
+			const provider = draft.modelProvider.trim();
+			const model = draft.modelName.trim();
+			if (editing !== true || provider === "" || model === "") {
+				setEffortOptions([]);
+				setEffortsLoading(false);
+				return;
+			}
+			let stale = false;
+			setEffortsLoading(true);
+			api.efforts(provider, model).then(function(result) {
+				if (stale) return;
+				setEffortOptions(result !== null && result !== void 0 && result.ok === true && Array.isArray(result.efforts) ? result.efforts : []);
+				setEffortsLoading(false);
+			}).catch(function() {
+				if (stale) return;
+				setEffortOptions([]);
+				setEffortsLoading(false);
+			});
+			return function() {
+				stale = true;
+			};
+		}, [
+			editing,
+			draft.modelProvider,
+			draft.modelName
+		]);
 		const selected = state.experts.find((expert) => expert.id === state.selected) ?? null;
 		const busy = state.busy === true;
 		const saving = busy;
@@ -10860,9 +10905,13 @@ var dshUsageAggregator = (function(exports) {
 		* 提交表单（新建或保存）。
 		*/
 		function submit() {
-			const model = draft.modelProvider.trim() !== "" && draft.modelName.trim() !== "" ? {
-				provider: draft.modelProvider.trim(),
-				model: draft.modelName.trim()
+			const provider = draft.modelProvider.trim();
+			const modelName = draft.modelName.trim();
+			const effort = draft.modelEffort.trim();
+			const model = provider !== "" && modelName !== "" ? {
+				provider,
+				model: modelName,
+				...effort === "" ? {} : { reasoningEffort: effort }
 			} : null;
 			const payload = {
 				name: draft.name,
@@ -11048,7 +11097,8 @@ var dshUsageAggregator = (function(exports) {
 					setDraft({
 						...draft,
 						modelProvider: event.target.value,
-						modelName: ""
+						modelName: "",
+						modelEffort: ""
 					});
 				}
 			}, h("option", { value: "" }, t("modelFollowCaller")), providersList.map(function(entry) {
@@ -11067,7 +11117,8 @@ var dshUsageAggregator = (function(exports) {
 				onChange: function(event) {
 					setDraft({
 						...draft,
-						modelName: event.target.value
+						modelName: event.target.value,
+						modelEffort: ""
 					});
 				}
 			}, h("option", { value: "" }, t("modelPickPlaceholder")), modelOptions.map(function(entry) {
@@ -11076,6 +11127,30 @@ var dshUsageAggregator = (function(exports) {
 					value: entry.id
 				}, entry.name);
 			}))), providersList.length === 0 ? h("span", { className: "dsh-ex-hint" }, t("modelEmptyHint", { error: state.providersError ?? "" })) : null), h(Field, {
+				label: t("fieldEffort"),
+				hint: effortsLoading ? t("effortLoading") : draft.modelName !== "" && effortOptions.length === 0 ? t("fieldEffortEmpty") : t("fieldEffortHint")
+			}, h("select", {
+				className: "dsh-ex-select",
+				value: draft.modelEffort,
+				disabled: draft.modelProvider === "" || draft.modelName === "" || effortsLoading,
+				onChange: function(event) {
+					setDraft({
+						...draft,
+						modelEffort: event.target.value
+					});
+				}
+			}, h("option", { value: "" }, t("effortDefault")), effortOptions.map(function(entry) {
+				return h("option", {
+					key: entry.id,
+					value: entry.id,
+					title: entry.description ?? void 0
+				}, entry.name);
+			}), draft.modelEffort !== "" && !effortOptions.some(function(entry) {
+				return entry.id === draft.modelEffort;
+			}) ? h("option", {
+				key: "saved:" + draft.modelEffort,
+				value: draft.modelEffort
+			}, draft.modelEffort) : null)), h(Field, {
 				label: t("fieldPreset"),
 				hint: t("fieldPresetHint")
 			}, h("select", {
@@ -11565,7 +11640,7 @@ var dshUsageAggregator = (function(exports) {
 	* 由 vite 的 define 注入。页面上显示它，是为了回答「我改了代码，怎么没生效」——
 	* 看到旧时间戳就知道进程里的还是旧产物。
 	*/
-	var BUILD_AT = "2026-12-15 18:21:29";
+	var BUILD_AT = "2026-12-16 18:40:48";
 	/**
 	* 声明要等的服务。
 	*

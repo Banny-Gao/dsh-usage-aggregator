@@ -451,6 +451,8 @@ function makeAskHarness(opts = {}) {
   const listeners = new Set();
   const sent = [];
   const events = [];
+  /** 每次会话装配（create / resume）留下的痕迹：有没有 setup、挂了哪个预设、注了哪些段。 */
+  const composed = [];
   const fakeCtx = {
     on: (name, cb) => { listeners.add(cb); return () => listeners.delete(cb); },
     get: (key) => (key === 'llm' ? { stream: () => {} } : undefined),
@@ -459,30 +461,71 @@ function makeAskHarness(opts = {}) {
   function emit(session, event) {
     for (const cb of Array.from(listeners)) cb(session, event);
   }
+  /** 假 agentCtx：setup 用得到的只有 systemPrompt 段与 tools.restrict。 */
+  function composition(kind, supplied) {
+    const trace = { kind: kind, supplied: supplied, mounted: [], sections: [] };
+    trace.agentCtx = {
+      get: (key) => (key === 'systemPrompt'
+        ? {
+          getSectionOrder: () => 0,
+          section: (entry) => trace.sections.push(entry.text),
+          context: (entry) => trace.sections.push(entry.text),
+        }
+        : undefined),
+      tools: { restrict() {} },
+    };
+    composed.push(trace);
+    return trace;
+  }
+  // 预设注册表：给了就包一层，把每次 mount 落进当次装配的痕迹里。
+  const given = opts.presets ?? null;
+  const presets = given === null
+    ? null
+    : {
+      ...given,
+      mount: async (agentCtx, presetId) => {
+        const trace = composed[composed.length - 1];
+        if (trace !== undefined) trace.mounted.push(presetId);
+        if (typeof given.mount === 'function') return given.mount(agentCtx, presetId);
+      },
+    };
+  function agentFor(sessionId) {
+    const session = { id: sessionId, seq: 0, ownEvents: () => events };
+    return {
+      id: sessionId,
+      session,
+      model: { select() {} },
+      followup(message) {
+        sent.push(message);
+        setTimeout(() => {
+          const base = session.seq;
+          events.push({ seq: base + 1, type: 'assistant/message', data: { message: { content: [{ type: 'text', text: opts.answer ?? '专家的答复' }] } } });
+          events.push({ seq: base + 2, type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } });
+          session.seq = base + 2;
+          emit(session, { seq: base + 2, type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } });
+        }, 0);
+      },
+    };
+  }
   const agents = {
     async create(o) {
-      const session = { id: o.sessionId, seq: 0, ownEvents: () => events };
-      const agent = {
-        id: o.sessionId,
-        session,
-        model: { select() {} },
-        followup(message) {
-          sent.push(message);
-          setTimeout(() => {
-            events.push({ seq: 1, type: 'assistant/message', data: { message: { content: [{ type: 'text', text: opts.answer ?? '专家的答复' }] } } });
-            events.push({ seq: 2, type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } });
-            session.seq = 2;
-            emit(session, { seq: 2, type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } });
-          }, 0);
-        },
-      };
-      return { agent };
+      const trace = composition('create', typeof o.setup === 'function');
+      if (typeof o.setup === 'function') await o.setup(trace.agentCtx);
+      return { agent: agentFor(o.sessionId) };
     },
-    async resume() { throw new Error('不应走到 resume'); },
+    async resume(o) {
+      const trace = composition('resume', typeof o.setup === 'function');
+      if (typeof o.setup === 'function') await o.setup(trace.agentCtx);
+      return { agent: agentFor(o.resumeSessionId) };
+    },
   };
   const env = { DSH_HOME: '/tmp/expert-test-' + Date.now() + '-' + Math.random().toString(36).slice(2) };
-  const ops = createOps({ ctx: fakeCtx, agents: () => agents, presets: () => null, env });
-  return { ops, sent, events };
+  const ops = createOps({ ctx: fakeCtx, agents: () => agents, presets: () => presets, env });
+  /** 模拟「进程重启」：同一份落盘、全新的一份 ops（live 表为空，必然走 resume）。 */
+  function restart() {
+    return createOps({ ctx: fakeCtx, agents: () => agents, presets: () => presets, env: env });
+  }
+  return { ops, sent, events, composed, restart };
 }
 
 await check('expert_ask：走专家会话并拿到回答', async () => {
@@ -494,6 +537,26 @@ await check('expert_ask：走专家会话并拿到回答', async () => {
   assert.equal(r.answer, '这条规则最重要');
   assert.equal(r.via, 'session');
   assert.ok(h.sent.length === 1);
+});
+
+await check('会话冷恢复：resume 必须重跑 setup（预设与人设），否则专家工具全丢', async () => {
+  // 回归钉：冷恢复（插件重载 / 进程重启）时若只 resume 不重装配，会话会降级成
+  // profile 根组装 —— 预设带来的 run_code / 读写文件整批不在位，专家每次调用都
+  // 拿到 `unknown tool`。这里模拟「同一份落盘、全新的一份 ops」，断言装配被重跑。
+  const h = makeAskHarness({ answer: '读到了', presets: { mount() {} } });
+  const created = await h.ops.create({ name: 'zongshi', duty: '复审', persona: '你是子平宗师', preset: 'ptc', model: { provider: 'p', model: 'm' } });
+  assert.equal(created.ok, true, created.error);
+  assert.equal(h.composed[0].kind, 'create');
+  assert.deepEqual(h.composed[0].mounted, ['ptc']);
+
+  const after = h.restart();
+  const r = await after.ask('zongshi', '读一下 packages/bazi/src 的源码', { sessionId: 'main-3' });
+  assert.equal(r.ok, true, r.error);
+  const trace = h.composed[1];
+  assert.equal(trace.kind, 'resume');
+  assert.equal(trace.supplied, true, 'resume 必须传 setup —— 不传就等于把会话降级成 profile 根组装');
+  assert.deepEqual(trace.mounted, ['ptc'], '冷恢复也要重新挂预设');
+  assert.ok(trace.sections.some((text) => typeof text === 'string' && text.includes('子平宗师')), '冷恢复也要重新注人设');
 });
 
 await check('expert_assign：提示词带「任务指派」、回答原样返回', async () => {

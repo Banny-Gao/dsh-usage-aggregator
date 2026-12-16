@@ -649,11 +649,17 @@ export function createOps(options = {}) {
       return { ok: true, expert: { ...expert, sessionId: sessionId, updatedAt: stamp }, agent: created.agent };
     }
 
-    // 已经有会话：叫醒它。冷恢复会读回它自己记录过的预设与模型。
+    // 已经有会话：叫醒它。
     if (live.has(expert.id)) return { ok: true, expert: expert, agent: live.get(expert.id) };
     if (agents === null) return { ok: false, error: NO_AGENTS_SERVICE };
+    // ⚠️ resume **只读回会话日志，不重建会话的装配**：预设、人设、记忆、只读收刀
+    //   全在 setup 里。冷恢复（插件重载 / 进程重启）不重跑 setup，等于把这条会话
+    //   降级成「本 profile 的根组装」——实测后果是预设带来的工具（run_code、读写
+    //   文件、bash）整批不在位，专家每一次工具调用都拿到 `unknown tool`，人设也退回
+    //   宿主的默认人格。所以这里必须和创建路径一样重新装配一遍。
+    const composition = await sessionSetup(expert);
     try {
-      const handle = await agents.resume({ resumeSessionId: expert.sessionId });
+      const handle = await agents.resume({ resumeSessionId: expert.sessionId, setup: composition.setup });
       live.set(expert.id, handle.agent);
       return { ok: true, expert: expert, agent: handle.agent };
     } catch (error) {

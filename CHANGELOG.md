@@ -7,6 +7,22 @@
 
 ---
 
+## Unreleased
+
+### 修复
+
+- **持久专家冷恢复后工具全丢**：`ensureSession` 的 `resume` 分支只传 `resumeSessionId`、
+  不传 `setup`，而 DSH 的 `resume` 只读回会话日志、**不重建装配**。于是插件重载或
+  进程重启后，专家的会话被组装成 profile 根组装：预设带来的 `run_code`／读写文件／
+  `bash` 整批不在位，专家每一次工具调用都返回 `unknown tool`（实测：会话日志里
+  `request/header` 的 `tools` 从 `['run_code']` 变成 85 个 profile 级工具），
+  人设也退回宿主默认。
+  现恢复路径与创建路径同源重装配：挂预设、注人设与记忆、按 `allowWrite` 收刀。
+- 回归钉子：`scripts/expert-check.mjs` 新增「冷恢复必须重跑 setup」——同一份落盘
+  起第二份 ops（模拟进程重启），断言 `resume` 收到 `setup`、预设被重挂、人设被重注。
+
+---
+
 ## 0.15.1 · 2026-12-15 · 插件页标题与描述改为 Aggregator
 
 ### 修复

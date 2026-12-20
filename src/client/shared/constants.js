@@ -35,6 +35,3 @@ export const DINGTALK_ENDPOINT = ENDPOINT_BASE + '/dingtalk';
 
 /** 推理档位的路由前缀。 */
 export const EFFORT_ENDPOINT = ENDPOINT_BASE + '/effort';
-
-/** 持久专家的管理面。与 Host 侧 features/expert/server.js 的 ROUTE_PREFIX 一致。 */
-export const EXPERT_ENDPOINT = ENDPOINT_BASE + '/expert';

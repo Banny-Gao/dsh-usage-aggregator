@@ -7,6 +7,19 @@
 
 ---
 
+## Unreleased · 2026-12-21 · 移除「持久专家」功能
+
+### 移除
+
+- **持久专家（原第 8 项能力）**：删除 Host / 客户端 `expert` 功能模块（专家配置与会话、跨会话记忆、
+  `expert_ask` / `expert_memory` / `expert_assign` 工具、`/expert` 管理路由、回合结束复审与跨步把关、
+  `@` 召唤及设置页页签）、`cordis.patch.yml` 的 `expert` 配置段、`scripts/expert-check.mjs` /
+  `scripts/ui-check-expert.mjs` 与 `docs/adr/0006-persistent-expert.md`；插件描述、聚合页与 README
+  同步改为七项能力。
+- 旧专家数据文件（`$DSH_HOME/dsh-usage-aggregator/expert.json` 及备份）不会自动删除，可手动清理。
+
+---
+
 ## 0.16.0 · 2026-12-16 · 持久专家可选推理档位
 
 ### 新增

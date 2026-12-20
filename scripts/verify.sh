@@ -674,25 +674,6 @@ else
   tail -20 "$SYNTAX_TMP/ui-effort.log" | sed 's/^/    /'
 fi
 
-
-echo ""
-echo "→ 持久专家（落盘 / 复审 / 触发 / 投递）"
-if node "$PLUGIN_DIR/scripts/expert-check.mjs" >"$SYNTAX_TMP/expert.log" 2>&1; then
-  ok "$(tail -1 "$SYNTAX_TMP/expert.log")"
-else
-  bad "scripts/expert-check.mjs 未通过（跑 node scripts/expert-check.mjs 看详情）"
-  tail -20 "$SYNTAX_TMP/expert.log" | sed 's/^/    /'
-fi
-
-echo ""
-echo "→ 持久专家（离线渲染：设置页）"
-if node "$PLUGIN_DIR/scripts/ui-check-expert.mjs" >"$SYNTAX_TMP/ui-expert.log" 2>&1; then
-  ok "$(tail -1 "$SYNTAX_TMP/ui-expert.log")"
-else
-  bad "scripts/ui-check-expert.mjs 未通过（跑 node scripts/ui-check-expert.mjs 看详情）"
-  tail -20 "$SYNTAX_TMP/ui-expert.log" | sed 's/^/    /'
-fi
-
 echo ""
 echo "→ 补丁 YAML（装载器同款方言解析）"
 # 补丁解析不过 = 整个 bundle 起不来，界面上只表现为「装上了但不出现」。

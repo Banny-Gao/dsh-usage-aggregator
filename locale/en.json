@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Aggregator",
-    "description": "Eight capabilities in one plugin: usage query, the Axzo brand theme, plugin updates, disk and memory cleanup, AI autocomplete, DingTalk sofa (send and receive DingTalk messages inside a session), reasoning effort, and persistent experts (their own sessions with cross-session memory, summoned with @ in the composer, optionally reviewing each turn and blocking the next mutating tool call). One Plugin Manager row, one Settings entry (Aggregator), plus a permanent sidebar entry."
+    "description": "Seven capabilities in one plugin: usage query, the Axzo brand theme, plugin updates, disk and memory cleanup, AI autocomplete, DingTalk sofa (send and receive DingTalk messages inside a session), and reasoning effort. One Plugin Manager row, one Settings entry (Aggregator), plus a permanent sidebar entry."
   }
 }

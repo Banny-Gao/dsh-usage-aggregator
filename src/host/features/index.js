@@ -23,7 +23,6 @@ import * as autocomplete from './autocomplete/index.js';
 import * as dingtalk from './dingtalk/index.js';
 import * as effort from './effort/index.js';
 import * as dsbotNoFold from './dsbot-nofold/index.js';
-import * as expert from './expert/index.js';
 
 /** 全部 Host 功能。 */
-export const features = [theme, usage, expander, boost, autocomplete, dingtalk, effort, expert, dsbotNoFold];
+export const features = [theme, usage, expander, boost, autocomplete, dingtalk, effort, dsbotNoFold];

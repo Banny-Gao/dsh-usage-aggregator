@@ -118,7 +118,7 @@ var dshUsageAggregator = (function(exports) {
 	* locale 命名空间。**保持不变**：改名会让新旧命名空间并存（locale 服务按命名
 	* 空间存字典，旧的不注销就一直占着）。
 	*/
-	var NS$7 = "settings.axzoTheme";
+	var NS$6 = "settings.axzoTheme";
 	var STYLE_ID$2 = "dsh-axzo-theme-style";
 	var PANEL_STYLE_ID = "dsh-axzo-theme-panel-style";
 	/** localStorage key —— **保持不变**：改了用户已保存的主色 / 开关 / 品牌名全丢。 */
@@ -959,7 +959,7 @@ var dshUsageAggregator = (function(exports) {
 		};
 	}
 	// src/client/features/theme/i18n.js
-	var zh$8 = {
+	var zh$7 = {
 		tab: "AxzoTheme",
 		sectionPreset: "预设色板",
 		sectionColor: "主色微调",
@@ -1021,7 +1021,7 @@ var dshUsageAggregator = (function(exports) {
 		sbGrainLabel: "磨砂纹理",
 		fontLabel: "字体"
 	};
-	var en$8 = {
+	var en$7 = {
 		tab: "AxzoTheme",
 		sectionPreset: "Presets",
 		sectionColor: "Fine-tune",
@@ -1097,7 +1097,7 @@ var dshUsageAggregator = (function(exports) {
 	* 旧调用点全都只传 key，行为不变。
 	*/
 	function makeTranslator(locale) {
-		return makeTranslator$1(locale, NS$7, zh$8);
+		return makeTranslator$1(locale, NS$6, zh$7);
 	}
 	// src/client/features/theme/panel.js
 	function sliderTrack(field, primary) {
@@ -2351,10 +2351,10 @@ var dshUsageAggregator = (function(exports) {
 	}
 	// src/client/features/theme/index.js
 	var theme_exports = /* @__PURE__ */ __exportAll({
-		HubView: () => HubView$7,
-		apply: () => apply$8,
-		dictionaries: () => dictionaries$7,
-		meta: () => meta$7
+		HubView: () => HubView$6,
+		apply: () => apply$7,
+		dictionaries: () => dictionaries$6,
+		meta: () => meta$6
 	});
 	/**
 	* 功能标识。
@@ -2368,9 +2368,9 @@ var dshUsageAggregator = (function(exports) {
 	* 页签上会显示裸的 key 名。
 	* hubDefault true —— 打开聚合页默认落在这里（用户明确要求）。
 	*/
-	var meta$7 = {
+	var meta$6 = {
 		id: "theme",
-		namespace: NS$7,
+		namespace: NS$6,
 		hubOrder: 10,
 		hubTabKey: "tabTheme",
 		hubDefault: true
@@ -2379,9 +2379,9 @@ var dshUsageAggregator = (function(exports) {
 	* 完整字典。聚合入口拿它注册 locale 命名空间
 	* （src/client/index.js → ctx.locale.register(feature.meta.namespace, feature.dictionaries)）。
 	*/
-	var dictionaries$7 = {
-		zh: zh$8,
-		en: en$8
+	var dictionaries$6 = {
+		zh: zh$7,
+		en: en$7
 	};
 	/**
 	* 命名空间是否已被注册。
@@ -2415,7 +2415,7 @@ var dshUsageAggregator = (function(exports) {
 	* @param {object} ctx 插件上下文。
 	* @param {(key: string, vars?: object) => string} t 本功能命名空间的 translator。
 	*/
-	function apply$8(ctx, t) {
+	function apply$7(ctx, t) {
 		ctx.effect(function() {
 			startOsPrefs();
 			return function() {
@@ -2556,7 +2556,7 @@ var dshUsageAggregator = (function(exports) {
 			if (namespaceRegistered(ctx.locale, "settings.axzoTheme")) return void 0;
 			var dispose = null;
 			try {
-				dispose = ctx.locale.register(NS$7, dictionaries$7);
+				dispose = ctx.locale.register(NS$6, dictionaries$6);
 			} catch (err) {
 				console.warn("[" + PLUGIN_ID$1 + "] locale register failed", err);
 			}
@@ -2575,7 +2575,7 @@ var dshUsageAggregator = (function(exports) {
 	* 聚合页用 h(View, { t, ctx }) 渲染，而原 Panel 收到的正是 { t, ctx } ——
 	* 原样透传即可。
 	*/
-	var HubView$7 = (props) => h(Panel$1, props);
+	var HubView$6 = (props) => h(Panel$1, props);
 	// src/client/features/usage/constants.js
 	/**
 	* 样式元素的 data 属性值。
@@ -2585,7 +2585,7 @@ var dshUsageAggregator = (function(exports) {
 	*/
 	var STYLE_ID$1 = "dsh-usage-query-style";
 	// src/client/features/usage/i18n.js
-	var zh$7 = {
+	var zh$6 = {
 		tab: "用量查询",
 		title: "用量查询",
 		emptyTitle: "还没有接入任何接口",
@@ -2695,7 +2695,7 @@ var dshUsageAggregator = (function(exports) {
 		chipUnpin: "取消顶部显示",
 		autoSoon: "即将"
 	};
-	var en$7 = {
+	var en$6 = {
 		tab: "Usage",
 		title: "Usage query",
 		emptyTitle: "No provider yet",
@@ -2854,8 +2854,6 @@ var dshUsageAggregator = (function(exports) {
 	var DINGTALK_ENDPOINT = ENDPOINT_BASE + "/dingtalk";
 	/** 推理档位的路由前缀。 */
 	var EFFORT_ENDPOINT = ENDPOINT_BASE + "/effort";
-	/** 持久专家的管理面。与 Host 侧 features/expert/server.js 的 ROUTE_PREFIX 一致。 */
-	var EXPERT_ENDPOINT = ENDPOINT_BASE + "/expert";
 	// src/client/features/usage/api.js
 	/**
 	* 用量查询的全部接口。
@@ -2874,7 +2872,7 @@ var dshUsageAggregator = (function(exports) {
 	* | setAnalysisModel | POST /usage/analysis-model |
 	* | raw | GET  /usage/raw?id=… |
 	*/
-	var api$6 = {
+	var api$5 = {
 		state: function() {
 			return callApi("GET", USAGE_ENDPOINT);
 		},
@@ -3327,7 +3325,7 @@ var dshUsageAggregator = (function(exports) {
 			setStatus(t("fieldOrderSaving"));
 			setTone("idle");
 			setRows(next);
-			api$6.setFieldOrder(provider.id, next.map(function(row) {
+			api$5.setFieldOrder(provider.id, next.map(function(row) {
 				return row.path;
 			})).then(function() {
 				setStatus(t("fieldOrderSaved"));
@@ -3345,7 +3343,7 @@ var dshUsageAggregator = (function(exports) {
 		var reset = function() {
 			setStatus(t("fieldOrderSaving"));
 			setTone("idle");
-			api$6.setFieldOrder(provider.id, []).then(function() {
+			api$5.setFieldOrder(provider.id, []).then(function() {
 				setStatus(t("fieldOrderSaved"));
 				setTone("ok");
 				return props.onChanged();
@@ -3466,7 +3464,7 @@ var dshUsageAggregator = (function(exports) {
 			});
 		})();
 		var loadRaw = function() {
-			api$6.raw(provider.id).then(function(result) {
+			api$5.raw(provider.id).then(function(result) {
 				setRawText(typeof result.text === "string" ? result.text : JSON.stringify(result.data, null, 2));
 			}).catch(function(error) {
 				setRawError(String(error.message || error));
@@ -3637,7 +3635,7 @@ var dshUsageAggregator = (function(exports) {
 				data: image.data,
 				mediaType: image.mediaType
 			};
-			api$6.importRequest(payload).then(function(result) {
+			api$5.importRequest(payload).then(function(result) {
 				setBusy(false);
 				setPhase("");
 				setText("");
@@ -3724,7 +3722,7 @@ var dshUsageAggregator = (function(exports) {
 		var wrapRef = useRef(null);
 		var panelRef = useRef(null);
 		var load = function() {
-			return api$6.models().then(function(next) {
+			return api$5.models().then(function(next) {
 				setData(next);
 			}).catch(function(failure) {
 				setError(String(failure.message || failure));
@@ -3771,7 +3769,7 @@ var dshUsageAggregator = (function(exports) {
 		var apply = function(providerId, modelId) {
 			setBusy(true);
 			setError("");
-			api$6.setAnalysisModel(providerId, modelId).then(function(result) {
+			api$5.setAnalysisModel(providerId, modelId).then(function(result) {
 				setBusy(false);
 				setOpen(false);
 				setData(function(prev) {
@@ -3876,7 +3874,7 @@ var dshUsageAggregator = (function(exports) {
 	* @see src/client/index.js —— 聚合入口用同一套 define，聚合页自己也会显示构建时间。
 	*/
 	var BUILD_AT$1 = (function() {
-		return "2026-12-16 18:40:48";
+		return "2026-12-21 01:30:01";
 	})();
 	/**
 	* 根面板：接口列表 + 详情 + 接入。
@@ -3894,7 +3892,7 @@ var dshUsageAggregator = (function(exports) {
 		var [busy, setBusy] = useState(false);
 		var [message, setMessage] = useState("");
 		var load = function() {
-			return api$6.state().then(function(next) {
+			return api$5.state().then(function(next) {
 				setState(next);
 				setError("");
 				setSelectedId(function(current) {
@@ -3941,7 +3939,7 @@ var dshUsageAggregator = (function(exports) {
 			setBusy(true);
 			setMessage("");
 			Promise.all(queryable.map(function(item) {
-				return api$6.refresh(item.id).catch(function() {
+				return api$5.refresh(item.id).catch(function() {
 					return null;
 				});
 			})).then(function() {
@@ -4002,16 +4000,16 @@ var dshUsageAggregator = (function(exports) {
 			busy,
 			onReload: load,
 			onRefresh: function(id) {
-				run(api$6.refresh(id));
+				run(api$5.refresh(id));
 			},
 			onRenew: function(id) {
-				run(api$6.renew(id, true), t("renewDone"));
+				run(api$5.renew(id, true), t("renewDone"));
 			},
 			onReanalyze: function(id, image) {
-				run(api$6.reanalyze(id, image === void 0 ? void 0 : image));
+				run(api$5.reanalyze(id, image === void 0 ? void 0 : image));
 			},
 			onRemove: function(id) {
-				run(api$6.remove(id));
+				run(api$5.remove(id));
 			},
 			onUpdate: function(provider) {
 				setPreset({
@@ -4023,7 +4021,7 @@ var dshUsageAggregator = (function(exports) {
 		}), h("p", { className: "duq-foot" }, "数据与登录态只存在本机（$DSH_HOME/dsh-usage-query/store.json，仅本人可读）。" + (state === null || state.autoRefresh === void 0 || state.autoRefresh.enabled === false ? "" : "自动查询 " + intervalText(state.autoRefresh.intervalSeconds, t) + "一轮。") + (BUILD_AT$1 === "" ? "" : "　客户端构建于 " + BUILD_AT$1 + "。")));
 	}
 	// src/client/features/usage/styles.js
-	var CSS$8 = [
+	var CSS$7 = [
 		".duq-root{display:flex;flex-direction:column;gap:14px;font-size:13px;line-height:1.6;color:var(--dsw-alias-label-primary,#111827);}",
 		".duq-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;}",
 		".duq-headtext{flex:1 1 auto;min-width:0;}",
@@ -4204,10 +4202,10 @@ var dshUsageAggregator = (function(exports) {
 	* 设置页带一份，会话头芯片就会在「设置没打开」时以裸 DOM 出现。同一份 CSS
 	* 重复出现是幂等的，用 data 属性标记而不是 id，避免重复 id。
 	*/
-	function Styles$7() {
+	function Styles$6() {
 		return h("style", {
 			"data-dsh-usage-query": STYLE_ID$1,
-			dangerouslySetInnerHTML: { __html: CSS$8 }
+			dangerouslySetInnerHTML: { __html: CSS$7 }
 		});
 	}
 	/**
@@ -4217,7 +4215,7 @@ var dshUsageAggregator = (function(exports) {
 	* 一处打开时，另一处也得有样式可用。
 	*/
 	function PanelShell(props) {
-		return h(React.Fragment, null, h(Styles$7, null), h(Panel, props));
+		return h(React.Fragment, null, h(Styles$6, null), h(Panel, props));
 	}
 	// src/client/features/usage/hover.js
 	/**
@@ -4531,7 +4529,7 @@ var dshUsageAggregator = (function(exports) {
 		});
 		var load = function() {
 			loadedAt.current = Date.now();
-			return api$6.state().then(function(next) {
+			return api$5.state().then(function(next) {
 				setState(next);
 			}).catch(function() {});
 		};
@@ -4652,7 +4650,7 @@ var dshUsageAggregator = (function(exports) {
 		var chipName = first !== null && providers.length > 1 && chipProvider !== null ? clipText(chipProvider.label, 12) : "";
 		var pickChip = function(id) {
 			var next = chipId === id ? "" : id;
-			api$6.setChip(next).then(load).catch(function() {
+			api$5.setChip(next).then(load).catch(function() {
 				return load();
 			});
 		};
@@ -4664,7 +4662,7 @@ var dshUsageAggregator = (function(exports) {
 			setNote("");
 			setPinned(true);
 			livenessRef.current.setPinned(true);
-			api$6.refresh(id).then(function() {
+			api$5.refresh(id).then(function() {
 				return load();
 			}).catch(function(error) {
 				setNote(failText(error));
@@ -4678,7 +4676,7 @@ var dshUsageAggregator = (function(exports) {
 			setNote("");
 			setPinned(true);
 			livenessRef.current.setPinned(true);
-			api$6.renew(id, true).then(function(result) {
+			api$5.renew(id, true).then(function(result) {
 				if (result !== null && result.provider !== void 0) setState(function(prev) {
 					if (prev === null) return prev;
 					return {
@@ -4706,7 +4704,7 @@ var dshUsageAggregator = (function(exports) {
 			setPinned(true);
 			livenessRef.current.setPinned(true);
 			Promise.all(queryable.map(function(item) {
-				return api$6.refresh(item.id).catch(function() {
+				return api$5.refresh(item.id).catch(function() {
 					return null;
 				});
 			})).then(function() {
@@ -4718,7 +4716,7 @@ var dshUsageAggregator = (function(exports) {
 			className: "duq-quick",
 			ref: containerRef,
 			onMouseEnter: openNow
-		}, h(Styles$7, null), h("button", {
+		}, h(Styles$6, null), h("button", {
 			type: "button",
 			className: "duq-quick-trigger" + (open ? " is-open" : "") + (first === null ? " is-idle" : ""),
 			title: chipProvider === null ? t("quickTitle") : t("quickTitle") + "：" + chipProvider.label + " · " + (first.detail === "" ? chipValue : first.detail),
@@ -4760,7 +4758,7 @@ var dshUsageAggregator = (function(exports) {
 	}
 	// src/client/shared/dock-style.js
 	/** 样式表正文。 */
-	var CSS$7 = [
+	var CSS$6 = [
 		".dsh-dock{position:fixed;right:24px;bottom:24px;z-index:2147483000;pointer-events:auto;}",
 		".dsh-dock-rail{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2,var(--dsw-alias-border-l1));background:var(--dsw-alias-bg-layer-1);box-shadow:0 8px 24px rgba(0,0,0,.18);transition:box-shadow .15s ease;}",
 		".dsh-dock.is-dragging .dsh-dock-rail{box-shadow:0 12px 30px rgba(0,0,0,.26);}",
@@ -4783,7 +4781,7 @@ var dshUsageAggregator = (function(exports) {
 	function DockStyles() {
 		return h("style", {
 			"data-dsh-usage-aggregator": "dock",
-			dangerouslySetInnerHTML: { __html: CSS$7 }
+			dangerouslySetInnerHTML: { __html: CSS$6 }
 		});
 	}
 	// src/client/shared/dock.js
@@ -4797,12 +4795,12 @@ var dshUsageAggregator = (function(exports) {
 	/** 已登记的条目（按 order 排）。 */
 	var entries = [];
 	/** 条目变化时的通知者。 */
-	var listeners$2 = /* @__PURE__ */ new Set();
+	var listeners$1 = /* @__PURE__ */ new Set();
 	/**
 	* 通知所有订阅者：条目表变了，得重渲染。
 	*/
-	function notify$2() {
-		for (const listener of [...listeners$2]) try {
+	function notify$1() {
+		for (const listener of [...listeners$1]) try {
 			listener();
 		} catch (err) {}
 	}
@@ -4828,12 +4826,12 @@ var dshUsageAggregator = (function(exports) {
 			Component: entry.Component
 		});
 		entries.sort((a, b) => a.order - b.order);
-		notify$2();
+		notify$1();
 		return function() {
 			const index = entries.findIndex((row) => row.id === id);
 			if (index < 0) return;
 			entries.splice(index, 1);
-			notify$2();
+			notify$1();
 		};
 	}
 	/**
@@ -4843,9 +4841,9 @@ var dshUsageAggregator = (function(exports) {
 	* @returns {Function} 退订函数。
 	*/
 	function subscribeDock(listener) {
-		listeners$2.add(listener);
+		listeners$1.add(listener);
 		return function() {
-			listeners$2.delete(listener);
+			listeners$1.delete(listener);
 		};
 	}
 	/**
@@ -5097,11 +5095,11 @@ var dshUsageAggregator = (function(exports) {
 	}
 	// src/client/features/usage/index.js
 	var usage_exports = /* @__PURE__ */ __exportAll({
-		HubView: () => HubView$6,
-		__ui: () => __ui$6,
-		apply: () => apply$7,
-		dictionaries: () => dictionaries$6,
-		meta: () => meta$6
+		HubView: () => HubView$5,
+		__ui: () => __ui$5,
+		apply: () => apply$6,
+		dictionaries: () => dictionaries$5,
+		meta: () => meta$5
 	});
 	/**
 	* 功能元信息。
@@ -5112,16 +5110,16 @@ var dshUsageAggregator = (function(exports) {
 	* 命名空间同时只能被一个包注册 —— 新旧插件并存时本功能探不到自己的字典，
 	* 页签上会显示裸的 key 名。
 	*/
-	var meta$6 = {
+	var meta$5 = {
 		id: "usage",
 		namespace: "usage-query",
 		hubOrder: 20,
 		hubTabKey: "tabUsage"
 	};
 	/** 完整字典。 */
-	var dictionaries$6 = {
-		zh: zh$7,
-		en: en$7
+	var dictionaries$5 = {
+		zh: zh$6,
+		en: en$6
 	};
 	/**
 	* 装配本功能。
@@ -5136,7 +5134,7 @@ var dshUsageAggregator = (function(exports) {
 	* @param {object} ctx 插件上下文。
 	* @param {Function} t 本功能命名空间的 translator。
 	*/
-	function apply$7(ctx, t) {
+	function apply$6(ctx, t) {
 		registerDockEntry({
 			id: "axzo-usage",
 			order: 20,
@@ -5160,7 +5158,7 @@ var dshUsageAggregator = (function(exports) {
 	* @param {{t: Function, ctx: object}} props 属性。
 	* @returns {object} React 元素。
 	*/
-	function HubView$6(props) {
+	function HubView$5(props) {
 		return h(PanelShell, {
 			t: props.t,
 			ctx: props.ctx
@@ -5171,7 +5169,7 @@ var dshUsageAggregator = (function(exports) {
 	* 浏览器的环境里用 react-dom/server 真渲染一遍，抓「组件一渲染就崩」这类
 	* 只在页面上才暴露的问题。运行时不受影响（聚合入口只认 apply / meta / …）。
 	*/
-	var __ui$6 = {
+	var __ui$5 = {
 		Panel,
 		PanelShell,
 		ProviderDetail,
@@ -5193,16 +5191,16 @@ var dshUsageAggregator = (function(exports) {
 		isInsideUnion,
 		createHoverLiveness,
 		UsageIcon,
-		zh: zh$7,
-		en: en$7
+		zh: zh$6,
+		en: en$6
 	};
 	// src/client/features/expander/index.js
 	var expander_exports = /* @__PURE__ */ __exportAll({
-		HubView: () => HubView$5,
-		__ui: () => __ui$5,
-		apply: () => apply$6,
-		dictionaries: () => dictionaries$5,
-		meta: () => meta$5
+		HubView: () => HubView$4,
+		__ui: () => __ui$4,
+		apply: () => apply$5,
+		dictionaries: () => dictionaries$4,
+		meta: () => meta$4
 	});
 	/**
 	* locale 命名空间。
@@ -5210,10 +5208,10 @@ var dshUsageAggregator = (function(exports) {
 	* ⚠️ 保持 'pluginExpander' 不变：改名会让新旧命名空间并存
 	* （locale 服务按命名空间存字典，旧的不注销就一直占着）。
 	*/
-	var NS$6 = "pluginExpander";
+	var NS$5 = "pluginExpander";
 	/** <style> 元素的 data-* 标记值。 */
 	var STYLE_ID = "dsh-plugin-expander-style";
-	var zh$6 = {
+	var zh$5 = {
 		tab: "更新",
 		title: "插件更新",
 		intro: "检测当前 profile 已装插件的新版本：npm 包查注册表，git 包比远端仓库的 HEAD。更新走 DSH 官方插件管理器的「卸载 + 安装」两步，完成后立即生效。",
@@ -5249,7 +5247,7 @@ var dshUsageAggregator = (function(exports) {
 		current: "当前：{name}",
 		updateAllRunning: "正在更新 {count} 个插件…"
 	};
-	var en$6 = {
+	var en$5 = {
 		tab: "Updates",
 		title: "Plugin updates",
 		intro: "Checks the plugins installed in this profile for newer releases: npm packages against the registry, git packages against the remote HEAD. Updates reuse the DSH plugin manager's remove-then-install flow and take effect immediately.",
@@ -5295,9 +5293,9 @@ var dshUsageAggregator = (function(exports) {
 	* 默认选中的页签是「主题」（见 features/theme），不是本页 —— 用户明确要求
 	* 打开聚合页先落在 Theme 上。
 	*/
-	var meta$5 = {
+	var meta$4 = {
 		id: "expander",
-		namespace: NS$6,
+		namespace: NS$5,
 		hubOrder: 30,
 		hubTabKey: "tabExpander"
 	};
@@ -5305,9 +5303,9 @@ var dshUsageAggregator = (function(exports) {
 	* 完整字典。聚合入口拿它注册 locale 命名空间
 	* （src/client/index.js → ctx.locale.register(feature.meta.namespace, feature.dictionaries)）。
 	*/
-	var dictionaries$5 = {
-		zh: zh$6,
-		en: en$6
+	var dictionaries$4 = {
+		zh: zh$5,
+		en: en$5
 	};
 	/**
 	* 兜底翻译：直接用内置字典（zh 是基准；en 缺 key 时也回落到这里）。
@@ -5317,12 +5315,12 @@ var dshUsageAggregator = (function(exports) {
 	* @returns {string} 文案。
 	*/
 	function fallbackTranslate(key, vars) {
-		const text = zh$6[key] !== void 0 ? zh$6[key] : key;
+		const text = zh$5[key] !== void 0 ? zh$5[key] : key;
 		return vars === void 0 ? text : text.replace(/\{(\w+)\}/g, function(match, name) {
 			return vars[name] === void 0 ? match : String(vars[name]);
 		});
 	}
-	var api$5 = {
+	var api$4 = {
 		state: function(refresh) {
 			return callApi("GET", EXPANDER_ENDPOINT + "/state" + (refresh === true ? "?refresh=1" : ""));
 		},
@@ -5330,7 +5328,7 @@ var dshUsageAggregator = (function(exports) {
 			return callApi("POST", EXPANDER_ENDPOINT + "/update", payload);
 		}
 	};
-	var CSS$6 = [
+	var CSS$5 = [
 		".dpe-root{display:flex;flex-direction:column;gap:14px;font-size:13px;line-height:1.6;color:var(--dsw-alias-label-primary);}",
 		".dpe-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;}",
 		".dpe-headtext{flex:1 1 auto;min-width:0;}",
@@ -5382,10 +5380,10 @@ var dshUsageAggregator = (function(exports) {
 	*
 	* @returns {object} React 元素。
 	*/
-	function Styles$6() {
+	function Styles$5() {
 		return h("style", {
 			"data-dsh-plugin-expander": STYLE_ID,
-			dangerouslySetInnerHTML: { __html: CSS$6 }
+			dangerouslySetInnerHTML: { __html: CSS$5 }
 		});
 	}
 	/**
@@ -5501,7 +5499,7 @@ var dshUsageAggregator = (function(exports) {
 		* @returns {Promise<void>} 完成。
 		*/
 		const load = useCallback(function(refresh) {
-			return api$5.state(refresh === true).then(function(next) {
+			return api$4.state(refresh === true).then(function(next) {
 				setState(next);
 				setError("");
 			}).catch(function(failure) {
@@ -5538,7 +5536,7 @@ var dshUsageAggregator = (function(exports) {
 			setPhase("updating");
 			setError("");
 			setMessage("");
-			api$5.update(payload).catch(function(failure) {
+			api$4.update(payload).catch(function(failure) {
 				expectedRef.current = 0;
 				startedAtRef.current = 0;
 				setPhase("idle");
@@ -5604,7 +5602,7 @@ var dshUsageAggregator = (function(exports) {
 				});
 			});
 		}, [load]);
-		return h("div", { className: "dpe-root" }, h(Styles$6, null), h("header", { className: "dpe-head" }, h("div", { className: "dpe-headtext" }, h("h2", { className: "dpe-title" }, t("title")), h("p", { className: "dpe-sub" }, t("intro"))), h("div", { className: "dpe-head-actions" }, h("button", {
+		return h("div", { className: "dpe-root" }, h(Styles$5, null), h("header", { className: "dpe-head" }, h("div", { className: "dpe-headtext" }, h("h2", { className: "dpe-title" }, t("title")), h("p", { className: "dpe-sub" }, t("intro"))), h("div", { className: "dpe-head-actions" }, h("button", {
 			type: "button",
 			className: "dpe-btn is-quiet",
 			disabled: busy === true,
@@ -5664,8 +5662,8 @@ var dshUsageAggregator = (function(exports) {
 	* @param {object} ctx 插件上下文。
 	* @param {Function} t 本功能命名空间的 translator（聚合入口传进来）。
 	*/
-	function apply$6(ctx, t) {
-		const translator = typeof t === "function" ? t : makeTranslator$1(ctx.locale, NS$6, zh$6);
+	function apply$5(ctx, t) {
+		const translator = typeof t === "function" ? t : makeTranslator$1(ctx.locale, NS$5, zh$5);
 		ctx.slots.inject("plugins.tab", function() {
 			return ctx.slots.register({
 				name: "plugins.tab",
@@ -5674,7 +5672,7 @@ var dshUsageAggregator = (function(exports) {
 				label: function() {
 					return translator("tab");
 				},
-				locale: NS$6,
+				locale: NS$5,
 				inject: function() {
 					return { t: translator };
 				}
@@ -5693,29 +5691,29 @@ var dshUsageAggregator = (function(exports) {
 	* @param {{t: Function, ctx: object}} props 属性。
 	* @returns {object} React 元素。
 	*/
-	function HubView$5(props) {
+	function HubView$4(props) {
 		const t = typeof props.t === "function" ? props.t : fallbackTranslate;
-		return h(React.Fragment, null, h(Styles$6, null), h(UpdatesTab, { t }));
+		return h(React.Fragment, null, h(Styles$5, null), h(UpdatesTab, { t }));
 	}
 	/**
 	* 离线渲染自检用（scripts/render-check.mjs）：把组件暴露出来，好在没有浏览器的
 	* 环境里用 react-dom/server 真渲染一遍，抓「组件一渲染就崩」这类只在页面上
 	* 才暴露的问题。运行时不受影响（聚合入口只认 meta / dictionaries / apply / HubView）。
 	*/
-	var __ui$5 = {
+	var __ui$4 = {
 		UpdatesTab,
 		PackageRow,
-		Styles: Styles$6,
+		Styles: Styles$5,
 		statusText,
 		kindText,
 		fallbackTranslate,
-		zh: zh$6,
-		en: en$6
+		zh: zh$5,
+		en: en$5
 	};
 	// src/client/features/boost/i18n.js
 	/** locale 命名空间。新功能，没有历史包袱，取一个不会与别的包撞的名字。 */
-	var NS$5 = "pcBoost";
-	var zh$5 = {
+	var NS$4 = "pcBoost";
+	var zh$4 = {
 		entry: "小火箭",
 		entryTitle: "电脑加速与清理",
 		title: "电脑加速与清理",
@@ -5769,7 +5767,7 @@ var dshUsageAggregator = (function(exports) {
 		tab: "加速",
 		hubIntro: "右下角的小火箭是同一份体检结果：这里能看到完整清单与结论。"
 	};
-	var en$5 = {
+	var en$4 = {
 		entry: "Rocket",
 		entryTitle: "Speed up & clean up",
 		title: "Speed up & clean up",
@@ -5838,7 +5836,7 @@ var dshUsageAggregator = (function(exports) {
 	}
 	// src/client/features/boost/view.js
 	/** 与 Host 侧同一套路径（src/client/shared/constants.js）。 */
-	var api$4 = {
+	var api$3 = {
 		scan: (refresh) => callApi("GET", `${BOOST_ENDPOINT}/scan${refresh === true ? "?refresh=1" : ""}`),
 		status: () => callApi("GET", `${BOOST_ENDPOINT}/status`),
 		execute: (items) => callApi("POST", `${BOOST_ENDPOINT}/execute`, { items }),
@@ -5904,7 +5902,7 @@ var dshUsageAggregator = (function(exports) {
 		const [error, setError] = useState("");
 		const start = useCallback(function(refresh) {
 			setError("");
-			return api$4.scan(refresh === true).then(function(next) {
+			return api$3.scan(refresh === true).then(function(next) {
 				setJob(next);
 				return next;
 			}).catch(function(failure) {
@@ -5916,7 +5914,7 @@ var dshUsageAggregator = (function(exports) {
 		useEffect(function() {
 			if (!running) return void 0;
 			const timer = window.setInterval(function() {
-				api$4.status().then(function(next) {
+				api$3.status().then(function(next) {
 					if (next !== null && next !== void 0) setJob(next);
 				}).catch(function() {});
 			}, 1e3);
@@ -6084,7 +6082,7 @@ var dshUsageAggregator = (function(exports) {
 						total: selected.length,
 						label: ""
 					});
-					api$4.execute(selected).then(function() {
+					api$3.execute(selected).then(function() {
 						pollExecute();
 					}).catch(function(failure) {
 						setPhase("idle");
@@ -6099,7 +6097,7 @@ var dshUsageAggregator = (function(exports) {
 				*/
 				function pollExecute() {
 					window.setTimeout(function() {
-						api$4.executeStatus().then(function(state) {
+						api$3.executeStatus().then(function(state) {
 							if (state === null || state === void 0) {
 								setPhase("done");
 								setTone("is-ok");
@@ -6330,7 +6328,7 @@ var dshUsageAggregator = (function(exports) {
 	};
 	// src/client/features/boost/styles.js
 	/** 样式表正文。 */
-	var CSS$5 = [
+	var CSS$4 = [
 		"@keyframes dsh-boost-rise{0%{transform:translateY(0) scale(1);opacity:1;}18%{transform:translateY(4px) scale(.92);opacity:1;}100%{transform:translateY(-220px) scale(.55);opacity:0;}}",
 		".dsh-boost-launch.is-launching{animation:dsh-boost-rise .85s cubic-bezier(.28,.72,.35,1) forwards;pointer-events:none;}",
 		"@keyframes dsh-boost-flame{0%,100%{transform:scaleY(1);opacity:.95;}50%{transform:scaleY(1.45) translateY(1px);opacity:.7;}}",
@@ -6392,10 +6390,10 @@ var dshUsageAggregator = (function(exports) {
 	*
 	* @returns {object} React 元素。
 	*/
-	function Styles$5() {
+	function Styles$4() {
 		return h("style", {
 			"data-dsh-boost": "dsh-boost-style",
-			dangerouslySetInnerHTML: { __html: CSS$5 }
+			dangerouslySetInnerHTML: { __html: CSS$4 }
 		});
 	}
 	// src/client/features/boost/panel.js
@@ -6428,7 +6426,7 @@ var dshUsageAggregator = (function(exports) {
 		}, 0);
 		const analysis = job?.analysis ?? null;
 		const ageLabel = scanAgeLabel(t, job);
-		return h("div", { className: "dsh-boost-hub" }, h(Styles$5, null), h("p", { className: "dsh-boost-sub" }, t("hubIntro")), ageLabel !== "" ? h("p", { className: "dsh-boost-age" }, t("scannedAt", { age: ageLabel })) : null, h("div", { className: "dsh-boost-hub-row" }, h("span", { className: "dsh-boost-msg" }, items.length === 0 ? t("totalUnknown") : t("total", { size: formatBytes(totalBytes) })), h("div", { className: "dsh-boost-foot-actions" }, items.length > 0 ? h("button", {
+		return h("div", { className: "dsh-boost-hub" }, h(Styles$4, null), h("p", { className: "dsh-boost-sub" }, t("hubIntro")), ageLabel !== "" ? h("p", { className: "dsh-boost-age" }, t("scannedAt", { age: ageLabel })) : null, h("div", { className: "dsh-boost-hub-row" }, h("span", { className: "dsh-boost-msg" }, items.length === 0 ? t("totalUnknown") : t("total", { size: formatBytes(totalBytes) })), h("div", { className: "dsh-boost-foot-actions" }, items.length > 0 ? h("button", {
 			type: "button",
 			className: "dsh-boost-btn is-quiet",
 			onClick: function() {
@@ -6591,7 +6589,7 @@ var dshUsageAggregator = (function(exports) {
 		const onClose = useCallback(function() {
 			if (typeof props.onClose === "function") props.onClose();
 		}, [props.onClose]);
-		return h("div", { className: "dsh-dock-entry" }, h(Styles$5, null), open && launching === false ? h(DockPanel, { label: t("title") }, h("div", { className: "dsh-boost-head" }, h("div", null, h("h2", { className: "dsh-boost-title" }, t("title")), h("p", { className: "dsh-boost-sub" }, t("subtitle")), ageLabel !== "" ? h("p", { className: "dsh-boost-age" }, t("scannedAt", { age: ageLabel })) : null), h("button", {
+		return h("div", { className: "dsh-dock-entry" }, h(Styles$4, null), open && launching === false ? h(DockPanel, { label: t("title") }, h("div", { className: "dsh-boost-head" }, h("div", null, h("h2", { className: "dsh-boost-title" }, t("title")), h("p", { className: "dsh-boost-sub" }, t("subtitle")), ageLabel !== "" ? h("p", { className: "dsh-boost-age" }, t("scannedAt", { age: ageLabel })) : null), h("button", {
 			type: "button",
 			className: "dsh-boost-close",
 			"aria-label": t("close"),
@@ -6638,11 +6636,11 @@ var dshUsageAggregator = (function(exports) {
 	}
 	// src/client/features/boost/index.js
 	var boost_exports = /* @__PURE__ */ __exportAll({
-		HubView: () => HubView$4,
-		__ui: () => __ui$4,
-		apply: () => apply$5,
-		dictionaries: () => dictionaries$4,
-		meta: () => meta$4
+		HubView: () => HubView$3,
+		__ui: () => __ui$3,
+		apply: () => apply$4,
+		dictionaries: () => dictionaries$3,
+		meta: () => meta$3
 	});
 	/**
 	* 功能标识。
@@ -6652,18 +6650,18 @@ var dshUsageAggregator = (function(exports) {
 	* hubTabKey 'tabBoost' —— 聚合页里本功能页签的标签键，标签文案在聚合页自己的
 	* 字典里（src/client/hub/i18n.js）。
 	*/
-	var meta$4 = {
+	var meta$3 = {
 		id: "boost",
-		namespace: NS$5,
+		namespace: NS$4,
 		hubOrder: 40,
 		hubTabKey: "tabBoost"
 	};
 	/**
 	* 完整字典。聚合入口拿它注册 locale 命名空间。
 	*/
-	var dictionaries$4 = {
-		zh: zh$5,
-		en: en$5
+	var dictionaries$3 = {
+		zh: zh$4,
+		en: en$4
 	};
 	/**
 	* 装配本功能。
@@ -6671,8 +6669,8 @@ var dshUsageAggregator = (function(exports) {
 	* @param {object} ctx 插件上下文。
 	* @param {(key: string, vars?: object) => string} t 本功能命名空间的 translator。
 	*/
-	function apply$5(ctx, t) {
-		const translator = typeof t === "function" ? t : (key) => zh$5[key] !== void 0 ? zh$5[key] : key;
+	function apply$4(ctx, t) {
+		const translator = typeof t === "function" ? t : (key) => zh$4[key] !== void 0 ? zh$4[key] : key;
 		registerDockEntry({
 			id: "axzo-boost",
 			order: 30,
@@ -6701,26 +6699,26 @@ var dshUsageAggregator = (function(exports) {
 	* @param {{t: Function}} props 属性。
 	* @returns {object} React 元素。
 	*/
-	var HubView$4 = (props) => h(BoostPanel, props);
+	var HubView$3 = (props) => h(BoostPanel, props);
 	/**
 	* 离线渲染自检用（scripts/ui-check-boost.mjs）：把组件暴露出来，好在没有浏览器的
 	* 环境里用 react-dom/server 真渲染一遍，抓「组件一渲染就崩」这类只在页面上
 	* 才暴露的问题。运行时不受影响（聚合入口只认 meta / dictionaries / apply / HubView）。
 	*/
-	var __ui$4 = {
+	var __ui$3 = {
 		BoostEntry,
 		BoostPanel,
 		DiagnosisBlock,
 		ItemList,
 		useHandoff,
-		zh: zh$5,
-		en: en$5
+		zh: zh$4,
+		en: en$4
 	};
 	// src/client/features/autocomplete/i18n.js
 	/** locale 命名空间。 */
-	var NS$4 = "pcAutocomplete";
+	var NS$3 = "pcAutocomplete";
 	/** 中文（基准字典）。 */
-	var zh$4 = {
+	var zh$3 = {
 		tab: "AI 补全",
 		title: "AI 自动补全",
 		intro: "在会话输入框里自动补全：打字停顿后由模型给出候选，按 Tab 采纳第一条，下拉列表里可以换其他候选。",
@@ -6765,7 +6763,7 @@ var dshUsageAggregator = (function(exports) {
 		ghostLabel: "补全"
 	};
 	/** 英文。 */
-	var en$4 = {
+	var en$3 = {
 		tab: "AI Complete",
 		title: "AI autocomplete",
 		intro: "Autocomplete in the conversation composer: the model proposes candidates after you pause typing, Tab accepts the first one, and the dropdown offers the others.",
@@ -6810,7 +6808,7 @@ var dshUsageAggregator = (function(exports) {
 		ghostLabel: "complete"
 	};
 	// src/client/features/autocomplete/api.js
-	var api$3 = {
+	var api$2 = {
 		/** 读设置。 */
 		settings: function() {
 			return callApi("GET", AUTOCOMPLETE_ENDPOINT + "/settings");
@@ -6985,7 +6983,7 @@ var dshUsageAggregator = (function(exports) {
 	* @param {string} sessionId 会话 id。
 	* @returns {object} 状态。
 	*/
-	function getState$2(sessionId) {
+	function getState$1(sessionId) {
 		return entryOf$1(sessionId).state;
 	}
 	/**
@@ -6994,7 +6992,7 @@ var dshUsageAggregator = (function(exports) {
 	* @param {string} sessionId 会话 id。
 	* @param {object} patch 要改的字段。
 	*/
-	function setState$2(sessionId, patch) {
+	function setState$1(sessionId, patch) {
 		const item = entryOf$1(sessionId);
 		item.state = {
 			...item.state,
@@ -7024,7 +7022,7 @@ var dshUsageAggregator = (function(exports) {
 				item.listeners.delete(listener);
 			};
 		}, [sessionId]);
-		return getState$2(sessionId);
+		return getState$1(sessionId);
 	}
 	/**
 	* 采纳一条候选。
@@ -7042,7 +7040,7 @@ var dshUsageAggregator = (function(exports) {
 	* @returns {boolean} 是否采纳成功。
 	*/
 	function acceptSuggestion(sessionId, inputActions, draft, index) {
-		const state = getState$2(sessionId);
+		const state = getState$1(sessionId);
 		const suggestion = Array.isArray(state.suggestions) ? state.suggestions[index] : void 0;
 		if (typeof suggestion !== "string" || suggestion.trim() === "") return false;
 		if (inputActions === null || inputActions === void 0) return false;
@@ -7056,7 +7054,7 @@ var dshUsageAggregator = (function(exports) {
 			inputActions.setDraft(suggestion);
 			applied = true;
 		}
-		if (applied) setState$2(sessionId, {
+		if (applied) setState$1(sessionId, {
 			suggestions: [],
 			activeIndex: 0,
 			open: false,
@@ -7114,10 +7112,10 @@ var dshUsageAggregator = (function(exports) {
 		const phase = input !== null && input !== void 0 && typeof input.phase === "string" ? input.phase : "plain";
 		useEffect(function() {
 			let alive = true;
-			api$3.settings().then(function(result) {
+			api$2.settings().then(function(result) {
 				if (!alive) return;
 				const loaded = result !== null && typeof result === "object" && result.settings !== null && typeof result.settings === "object" ? result.settings : null;
-				setState$2(sessionId, { settings: loaded });
+				setState$1(sessionId, { settings: loaded });
 			}).catch(function() {});
 			return function() {
 				alive = false;
@@ -7131,7 +7129,7 @@ var dshUsageAggregator = (function(exports) {
 				if (settings.placeholderHint !== true) return void 0;
 			} else {
 				if (trimmed.length < settings.minChars) {
-					setState$2(sessionId, {
+					setState$1(sessionId, {
 						suggestions: [],
 						activeIndex: 0,
 						status: "idle",
@@ -7144,9 +7142,9 @@ var dshUsageAggregator = (function(exports) {
 			const timer = window.setTimeout(function() {
 				const seq = seqRef.current + 1;
 				seqRef.current = seq;
-				setState$2(sessionId, { status: "thinking" });
+				setState$1(sessionId, { status: "thinking" });
 				const context = contextFromChat(chat, settings.contextMessages);
-				api$3.suggest({
+				api$2.suggest({
 					sessionId,
 					draft,
 					context,
@@ -7154,7 +7152,7 @@ var dshUsageAggregator = (function(exports) {
 				}).then(function(result) {
 					if (seqRef.current !== seq) return;
 					const list = result !== null && typeof result === "object" && Array.isArray(result.suggestions) ? result.suggestions : [];
-					setState$2(sessionId, {
+					setState$1(sessionId, {
 						suggestions: list,
 						activeIndex: 0,
 						status: list.length > 0 ? "ready" : "idle",
@@ -7162,7 +7160,7 @@ var dshUsageAggregator = (function(exports) {
 					});
 				}).catch(function() {
 					if (seqRef.current !== seq) return;
-					setState$2(sessionId, {
+					setState$1(sessionId, {
 						suggestions: [],
 						activeIndex: 0,
 						status: "idle"
@@ -7183,7 +7181,7 @@ var dshUsageAggregator = (function(exports) {
 		return state;
 	}
 	// src/client/features/autocomplete/styles.js
-	var CSS$4 = [
+	var CSS$3 = [
 		".dsh-ac-root{position:absolute;left:0;right:0;top:0;height:0;}",
 		".dsh-ac-ghost{position:absolute;white-space:pre;pointer-events:none;color:var(--dsw-alias-label-tertiary);z-index:1;}",
 		".dsh-ac-wrap{position:relative;width:100%;max-width:var(--dsh-composer-card-max-width);margin:0 auto;}",
@@ -7231,10 +7229,10 @@ var dshUsageAggregator = (function(exports) {
 	*
 	* @returns {object} React 元素。
 	*/
-	function Styles$4() {
+	function Styles$3() {
 		return h("style", {
 			"data-dsh-usage-aggregator": "autocomplete",
-			dangerouslySetInnerHTML: { __html: CSS$4 }
+			dangerouslySetInnerHTML: { __html: CSS$3 }
 		});
 	}
 	// src/client/features/autocomplete/dock.js
@@ -7268,14 +7266,14 @@ var dshUsageAggregator = (function(exports) {
 		* 关掉这一次的候选：清掉候选、收起卡片。不动草稿，也不关功能。
 		*/
 		const dismiss = function() {
-			setState$2(sessionId, {
+			setState$1(sessionId, {
 				suggestions: [],
 				activeIndex: 0,
 				open: false,
 				status: "idle"
 			});
 		};
-		return h("div", { className: "dsh-ac-wrap" }, h(Styles$4, null), open ? h("div", {
+		return h("div", { className: "dsh-ac-wrap" }, h(Styles$3, null), open ? h("div", {
 			className: "dsh-ac-menu",
 			role: "listbox",
 			"aria-label": t("dropdownTitle")
@@ -7300,7 +7298,7 @@ var dshUsageAggregator = (function(exports) {
 					pick(index);
 				},
 				onMouseEnter: function() {
-					setState$2(sessionId, { activeIndex: index });
+					setState$1(sessionId, { activeIndex: index });
 				}
 			}, h("span", { className: "dsh-ac-row-index" }, String(index + 1)), h("span", { className: "dsh-ac-row-text" }, text));
 		})) : null, h("div", { className: "dsh-ac-bar" }, h("span", { className: "dsh-ac-badge" }, "AI"), h("button", {
@@ -7317,7 +7315,7 @@ var dshUsageAggregator = (function(exports) {
 			"aria-expanded": open ? "true" : "false",
 			onMouseDown: function(event) {
 				event.preventDefault();
-				setState$2(sessionId, { open: !open });
+				setState$1(sessionId, { open: !open });
 			}
 		}, t("hintMore")) : null));
 	}
@@ -7429,13 +7427,13 @@ var dshUsageAggregator = (function(exports) {
 				if (event.key === "ArrowDown") {
 					event.preventDefault();
 					event.stopPropagation();
-					setState$2(sessionId, { activeIndex: moveIndex(suggestions, current.activeIndex, 1) });
+					setState$1(sessionId, { activeIndex: moveIndex(suggestions, current.activeIndex, 1) });
 					return;
 				}
 				if (event.key === "ArrowUp") {
 					event.preventDefault();
 					event.stopPropagation();
-					setState$2(sessionId, { activeIndex: moveIndex(suggestions, current.activeIndex, -1) });
+					setState$1(sessionId, { activeIndex: moveIndex(suggestions, current.activeIndex, -1) });
 					return;
 				}
 				if (event.key === "Enter") {
@@ -7447,7 +7445,7 @@ var dshUsageAggregator = (function(exports) {
 				if (event.key === "Escape") {
 					event.preventDefault();
 					event.stopPropagation();
-					setState$2(sessionId, { open: false });
+					setState$1(sessionId, { open: false });
 				}
 			};
 			document.addEventListener("keydown", onKeyDown, true);
@@ -7506,7 +7504,7 @@ var dshUsageAggregator = (function(exports) {
 		return h("div", {
 			className: "dsh-ac-root",
 			ref: rootRef
-		}, h(Styles$4, null), ghost !== null ? h("span", {
+		}, h(Styles$3, null), ghost !== null ? h("span", {
 			className: "dsh-ac-ghost",
 			"aria-hidden": "true",
 			style: {
@@ -7603,14 +7601,14 @@ var dshUsageAggregator = (function(exports) {
 		const [busy, setBusy] = useState(false);
 		useEffect(function() {
 			let alive = true;
-			api$3.settings().then(function(result) {
+			api$2.settings().then(function(result) {
 				if (!alive) return;
 				setSettings(result !== null && typeof result === "object" && result.settings !== null ? result.settings : null);
 			}).catch(function(failure) {
 				if (!alive) return;
 				setError(t("loadFailed", { error: String(failure.message || failure) }));
 			});
-			api$3.models().then(function(result) {
+			api$2.models().then(function(result) {
 				if (!alive) return;
 				setModels(result !== null && typeof result === "object" ? result : null);
 			}).catch(function() {});
@@ -7618,7 +7616,7 @@ var dshUsageAggregator = (function(exports) {
 				alive = false;
 			};
 		}, [t]);
-		if (settings === null) return h("div", { className: "dsh-ac-page" }, h(Styles$4, null), error !== "" ? h("p", { className: "dsh-ac-msg is-error" }, error) : h("p", { className: "dsh-ac-msg" }, "…"));
+		if (settings === null) return h("div", { className: "dsh-ac-page" }, h(Styles$3, null), error !== "" ? h("p", { className: "dsh-ac-msg is-error" }, error) : h("p", { className: "dsh-ac-msg" }, "…"));
 		/**
 		* 改一项设置。
 		*
@@ -7642,7 +7640,7 @@ var dshUsageAggregator = (function(exports) {
 			setBusy(true);
 			setMessage("");
 			setError("");
-			api$3.saveSettings({
+			api$2.saveSettings({
 				enabled: settings.enabled,
 				maxSuggestions: settings.maxSuggestions,
 				minChars: settings.minChars,
@@ -7674,7 +7672,7 @@ var dshUsageAggregator = (function(exports) {
 				items: [option]
 			});
 		}
-		return h("div", { className: "dsh-ac-page" }, h(Styles$4, null), h("p", { className: "dsh-ac-intro" }, t("intro")), h("div", { className: "dsh-ac-card" }, h("h3", { className: "dsh-ac-card-title" }, t("sectionSuggest")), ToggleField$2({
+		return h("div", { className: "dsh-ac-page" }, h(Styles$3, null), h("p", { className: "dsh-ac-intro" }, t("intro")), h("div", { className: "dsh-ac-card" }, h("h3", { className: "dsh-ac-card-title" }, t("sectionSuggest")), ToggleField$2({
 			label: t("enabled"),
 			hint: t("enabledHint"),
 			checked: settings.enabled === true,
@@ -7781,11 +7779,11 @@ var dshUsageAggregator = (function(exports) {
 	}
 	// src/client/features/autocomplete/index.js
 	var autocomplete_exports = /* @__PURE__ */ __exportAll({
-		HubView: () => HubView$3,
-		__ui: () => __ui$3,
-		apply: () => apply$4,
-		dictionaries: () => dictionaries$3,
-		meta: () => meta$3
+		HubView: () => HubView$2,
+		__ui: () => __ui$2,
+		apply: () => apply$3,
+		dictionaries: () => dictionaries$2,
+		meta: () => meta$2
 	});
 	/**
 	* 功能元信息。
@@ -7794,16 +7792,16 @@ var dshUsageAggregator = (function(exports) {
 	* hubOrder 50 —— 聚合页里排第五（主题 10 / 用量 20 / 插件更新 30 / 加速 40）。
 	* hubTabKey 'tabAutocomplete' —— 页签标签在聚合页自己的字典里。
 	*/
-	var meta$3 = {
+	var meta$2 = {
 		id: "autocomplete",
-		namespace: NS$4,
+		namespace: NS$3,
 		hubOrder: 50,
 		hubTabKey: "tabAutocomplete"
 	};
 	/** 完整字典。聚合入口拿它注册 locale 命名空间。 */
-	var dictionaries$3 = {
-		zh: zh$4,
-		en: en$4
+	var dictionaries$2 = {
+		zh: zh$3,
+		en: en$3
 	};
 	/**
 	* 装配本功能。
@@ -7811,14 +7809,14 @@ var dshUsageAggregator = (function(exports) {
 	* @param {object} ctx 插件上下文。
 	* @param {Function} t 本功能命名空间的 translator。
 	*/
-	function apply$4(ctx, t) {
-		const translator = typeof t === "function" ? t : (key) => zh$4[key] !== void 0 ? zh$4[key] : key;
+	function apply$3(ctx, t) {
+		const translator = typeof t === "function" ? t : (key) => zh$3[key] !== void 0 ? zh$3[key] : key;
 		ctx.slots.inject("conversation.input.dock", function() {
 			return ctx.slots.register({
 				name: "conversation.input.dock",
 				id: "axzo-autocomplete-bar",
 				order: 20,
-				locale: NS$4
+				locale: NS$3
 			}, function(slotProps) {
 				const props = slotProps !== void 0 && slotProps !== null ? slotProps : {};
 				return h(AutocompleteDock, {
@@ -7834,7 +7832,7 @@ var dshUsageAggregator = (function(exports) {
 				name: "conversation.input.overlay",
 				id: "axzo-autocomplete",
 				order: 20,
-				locale: NS$4
+				locale: NS$3
 			}, function(slotProps) {
 				const props = slotProps !== void 0 && slotProps !== null ? slotProps : {};
 				return h(AutocompleteOverlay, {
@@ -7853,24 +7851,24 @@ var dshUsageAggregator = (function(exports) {
 	* @param {{t: Function}} props 属性。
 	* @returns {object} React 元素。
 	*/
-	var HubView$3 = (props) => h(AutocompletePanel, props);
+	var HubView$2 = (props) => h(AutocompletePanel, props);
 	/**
 	* 离线渲染自检用（scripts/ui-check-autocomplete.mjs）：把组件暴露出来，好在没有
 	* 浏览器的环境里用 react-dom/server 真渲染一遍，抓「组件一渲染就崩」这类只在
 	* 页面上才暴露的问题。运行时不受影响。
 	*/
-	var __ui$3 = {
+	var __ui$2 = {
 		AutocompleteDock,
 		AutocompleteOverlay,
 		AutocompletePanel,
 		modelOptions,
-		zh: zh$4,
-		en: en$4
+		zh: zh$3,
+		en: en$3
 	};
 	// src/client/features/dingtalk/i18n.js
 	/** locale 命名空间。 */
-	var NS$3 = "pcDingtalk";
-	var zh$3 = {
+	var NS$2 = "pcDingtalk";
+	var zh$2 = {
 		heading: "发钉钉消息",
 		to: "收件人",
 		why: "为什么发给他",
@@ -7978,7 +7976,7 @@ var dshUsageAggregator = (function(exports) {
 		saveFailed: "保存失败：{error}",
 		loadFailed: "读取设置失败：{error}"
 	};
-	var en$3 = {
+	var en$2 = {
 		heading: "Send a DingTalk message",
 		to: "Recipient",
 		why: "Why this person",
@@ -8087,7 +8085,7 @@ var dshUsageAggregator = (function(exports) {
 		loadFailed: "Could not load the settings: {error}"
 	};
 	// src/client/features/dingtalk/api.js
-	var api$2 = {
+	var api$1 = {
 		/** 读设置与状态。 */
 		status: function() {
 			return callApi("GET", DINGTALK_ENDPOINT + "/settings");
@@ -8159,7 +8157,7 @@ var dshUsageAggregator = (function(exports) {
 		}));
 	}
 	// src/client/features/dingtalk/styles.js
-	var CSS$3 = [
+	var CSS$2 = [
 		".dsh-dt-root{display:flex;flex-direction:column;}",
 		".dsh-dt-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 20px;background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.5;}",
 		".dsh-dt-badge{flex:0 0 auto;padding:1px 8px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:11px;}",
@@ -8244,10 +8242,10 @@ var dshUsageAggregator = (function(exports) {
 	*
 	* @returns {object} React 元素。
 	*/
-	function Styles$3() {
+	function Styles$2() {
 		return h("style", {
 			"data-dsh-usage-aggregator": "dingtalk",
-			dangerouslySetInnerHTML: { __html: CSS$3 }
+			dangerouslySetInnerHTML: { __html: CSS$2 }
 		});
 	}
 	// src/client/features/dingtalk/badge.js
@@ -8345,7 +8343,7 @@ var dshUsageAggregator = (function(exports) {
 		useEffect(function() {
 			let alive = true;
 			const tick = function() {
-				api$2.pending().then(function(result) {
+				api$1.pending().then(function(result) {
 					if (!alive || result === null || typeof result !== "object") return;
 					const list = Array.isArray(result.items) ? result.items : [];
 					setItems(list);
@@ -8413,7 +8411,7 @@ var dshUsageAggregator = (function(exports) {
 			seenRef.current.add(item.id);
 			setChoice("");
 			setBusy(false);
-			api$2.ignore(item.id).catch(function() {});
+			api$1.ignore(item.id).catch(function() {});
 		}, []);
 		/**
 		* 点【处理】。
@@ -8448,7 +8446,7 @@ var dshUsageAggregator = (function(exports) {
 		*/
 		const ignore = useCallback(function(item) {
 			setBusy(true);
-			api$2.ignore(item.id).then(function() {
+			api$1.ignore(item.id).then(function() {
 				done(item);
 			}).catch(function(failure) {
 				setBusy(false);
@@ -8505,7 +8503,7 @@ var dshUsageAggregator = (function(exports) {
 			setBlinking(false);
 			if (typeof props.onToggle === "function") props.onToggle();
 		}, [props.onToggle]);
-		return h("div", { className: "dsh-dock-entry" }, h(Styles$3, null), open ? h(DockPanel, { label: t("panelTitle", { count: String(count) }) }, h("div", { className: "dsh-dt-badge-head" }, h("span", { className: "dsh-dt-badge-title" }, t("panelTitle", { count: String(count) })), h("button", {
+		return h("div", { className: "dsh-dock-entry" }, h(Styles$2, null), open ? h(DockPanel, { label: t("panelTitle", { count: String(count) }) }, h("div", { className: "dsh-dt-badge-head" }, h("span", { className: "dsh-dt-badge-title" }, t("panelTitle", { count: String(count) })), h("button", {
 			type: "button",
 			className: "dsh-dt-badge-close",
 			"aria-label": t("close"),
@@ -8715,7 +8713,7 @@ var dshUsageAggregator = (function(exports) {
 				setPending("");
 			}
 		};
-		return h("div", { className: "dsh-dt-root" }, h(Styles$3, null), h("header", { className: "dsh-dt-head" }, h("span", null, t("heading")), h("span", { className: "dsh-dt-badge " + state.badge.tone }, state.badge.text)), h("div", { className: "dsh-dt-body" }, props.summary, h("dl", { className: "dsh-dt-meta" }, h("dt", null, t("to")), h("dd", null, details.recipient === "" ? "—" : details.recipient, details.recipientId === "" ? null : h("span", { className: "dsh-dt-idhint" }, "（" + idHint(details.recipientId) + "）"), h("span", { className: "dsh-dt-tag" }, details.channel === "group" ? t("channelGroup") : t("channelDm"))), h("dt", null, t("why")), h("dd", null, details.reason === "" ? "—" : details.reason)), h("p", { className: "dsh-dt-section-label" }, t("content")), h("div", { className: "dsh-dt-content" }, h(props.Folded, {
+		return h("div", { className: "dsh-dt-root" }, h(Styles$2, null), h("header", { className: "dsh-dt-head" }, h("span", null, t("heading")), h("span", { className: "dsh-dt-badge " + state.badge.tone }, state.badge.text)), h("div", { className: "dsh-dt-body" }, props.summary, h("dl", { className: "dsh-dt-meta" }, h("dt", null, t("to")), h("dd", null, details.recipient === "" ? "—" : details.recipient, details.recipientId === "" ? null : h("span", { className: "dsh-dt-idhint" }, "（" + idHint(details.recipientId) + "）"), h("span", { className: "dsh-dt-tag" }, details.channel === "group" ? t("channelGroup") : t("channelDm"))), h("dt", null, t("why")), h("dd", null, details.reason === "" ? "—" : details.reason)), h("p", { className: "dsh-dt-section-label" }, t("content")), h("div", { className: "dsh-dt-content" }, h(props.Folded, {
 			text: details.body,
 			expandLabel: t("expand"),
 			collapseLabel: t("collapse")
@@ -8846,7 +8844,7 @@ var dshUsageAggregator = (function(exports) {
 		* 重新读一次 Host 的状态。
 		*/
 		const refresh = () => {
-			api$2.status().then((result) => {
+			api$1.status().then((result) => {
 				setStatus(result !== null && typeof result === "object" ? result : null);
 				if (result !== null && typeof result === "object" && result.settings !== null) setSettings(result.settings);
 			}).catch((failure) => {
@@ -8855,7 +8853,7 @@ var dshUsageAggregator = (function(exports) {
 		};
 		useEffect(function() {
 			let alive = true;
-			api$2.status().then((result) => {
+			api$1.status().then((result) => {
 				if (!alive) return;
 				setStatus(result !== null && typeof result === "object" ? result : null);
 				if (result !== null && typeof result === "object" && result.settings !== null) setSettings(result.settings);
@@ -8870,7 +8868,7 @@ var dshUsageAggregator = (function(exports) {
 		useEffect(function() {
 			if (installRunning !== true) return void 0;
 			const timer = window.setInterval(function() {
-				api$2.status().then((result) => {
+				api$1.status().then((result) => {
 					if (result === null || typeof result !== "object") return;
 					setStatus(result);
 					if (result.settings !== null) setSettings(result.settings);
@@ -8884,7 +8882,7 @@ var dshUsageAggregator = (function(exports) {
 		useEffect(function() {
 			if (authActive !== true) return void 0;
 			const timer = window.setInterval(function() {
-				api$2.status().then((result) => {
+				api$1.status().then((result) => {
 					if (result === null || typeof result !== "object") return;
 					setStatus(result);
 					if (result.settings !== null) setSettings(result.settings);
@@ -8894,7 +8892,7 @@ var dshUsageAggregator = (function(exports) {
 				window.clearInterval(timer);
 			};
 		}, [authActive]);
-		if (settings === null) return h("div", { className: "dsh-dt-page" }, h(Styles$3, null), error !== "" ? h("p", { className: "dsh-dt-msg is-error" }, error) : h("p", { className: "dsh-dt-msg" }, "…"));
+		if (settings === null) return h("div", { className: "dsh-dt-page" }, h(Styles$2, null), error !== "" ? h("p", { className: "dsh-dt-msg is-error" }, error) : h("p", { className: "dsh-dt-msg" }, "…"));
 		/**
 		* 改一项设置。
 		*
@@ -8916,7 +8914,7 @@ var dshUsageAggregator = (function(exports) {
 			setBusy(true);
 			setMessage("");
 			setError("");
-			api$2.saveSettings({
+			api$1.saveSettings({
 				enabled: settings.enabled === true,
 				pollIntervalSeconds: settings.pollIntervalSeconds
 			}).then((result) => {
@@ -8936,7 +8934,7 @@ var dshUsageAggregator = (function(exports) {
 			setPolling(true);
 			setMessage("");
 			setError("");
-			api$2.poll().then((result) => {
+			api$1.poll().then((result) => {
 				setPolling(false);
 				if (result !== null && typeof result === "object" && result.ok === false) {
 					setError(t("pollFailed", { error: String(result.error || "") }));
@@ -8961,7 +8959,7 @@ var dshUsageAggregator = (function(exports) {
 			setInstalling(true);
 			setMessage("");
 			setError("");
-			api$2.install().then((result) => {
+			api$1.install().then((result) => {
 				if (result !== null && typeof result === "object" && result.ok === false) {
 					setInstalling(false);
 					setError(t("installFailed", { error: String(result.error || "") }));
@@ -8982,7 +8980,7 @@ var dshUsageAggregator = (function(exports) {
 		const authLogin = () => {
 			setAuthStarting(true);
 			setAuthStartError("");
-			api$2.authLogin().then((result) => {
+			api$1.authLogin().then((result) => {
 				setAuthStarting(false);
 				if (result !== null && typeof result === "object" && result.auth !== null && result.auth !== void 0) setStatus((current) => current === null ? current : {
 					...current,
@@ -9020,7 +9018,7 @@ var dshUsageAggregator = (function(exports) {
 		const installers = Array.isArray(availability.installers) ? availability.installers : [];
 		const at = status?.lastPollAt ?? 0;
 		const methodLabel = installJob.method === "" ? "" : t("method" + installJob.method.charAt(0).toUpperCase() + installJob.method.slice(1));
-		return h("div", { className: "dsh-dt-page" }, h(Styles$3, null), h("p", { className: "dsh-dt-intro" }, t("intro")), h("div", { className: "dsh-dt-card-box" }, h("h3", { className: "dsh-dt-card-title" }, t("sectionSwitch")), ToggleField$1({
+		return h("div", { className: "dsh-dt-page" }, h(Styles$2, null), h("p", { className: "dsh-dt-intro" }, t("intro")), h("div", { className: "dsh-dt-card-box" }, h("h3", { className: "dsh-dt-card-title" }, t("sectionSwitch")), ToggleField$1({
 			label: t("enabled"),
 			hint: t("enabledHint"),
 			checked: settings.enabled === true,
@@ -9073,11 +9071,11 @@ var dshUsageAggregator = (function(exports) {
 	// src/client/features/dingtalk/index.js
 	var dingtalk_exports = /* @__PURE__ */ __exportAll({
 		CARD_ACTION: () => CARD_ACTION,
-		HubView: () => HubView$2,
-		__ui: () => __ui$2,
-		apply: () => apply$3,
-		dictionaries: () => dictionaries$2,
-		meta: () => meta$2
+		HubView: () => HubView$1,
+		__ui: () => __ui$1,
+		apply: () => apply$2,
+		dictionaries: () => dictionaries$1,
+		meta: () => meta$1
 	});
 	/** 卡片动作名（与 Host 侧 card.js 里的 ACTION 一致）。 */
 	var CARD_ACTION = "dingtalk.send";
@@ -9095,16 +9093,16 @@ var dshUsageAggregator = (function(exports) {
 	* hubTabKey 'tabDingtalk' —— 聚合页里本功能页签的标签键，标签文案在聚合页自己的
 	* 字典里（src/client/hub/i18n.js）。
 	*/
-	var meta$2 = {
+	var meta$1 = {
 		id: "dingtalk",
-		namespace: NS$3,
+		namespace: NS$2,
 		hubOrder: 60,
 		hubTabKey: "tabDingtalk"
 	};
 	/** 完整字典。 */
-	var dictionaries$2 = {
-		zh: zh$3,
-		en: en$3
+	var dictionaries$1 = {
+		zh: zh$2,
+		en: en$2
 	};
 	/**
 	* 装配本功能。
@@ -9112,8 +9110,8 @@ var dshUsageAggregator = (function(exports) {
 	* @param {object} ctx 插件上下文。
 	* @param {Function} t 本功能命名空间的 translator。
 	*/
-	function apply$3(ctx, t) {
-		const translator = typeof t === "function" ? t : (key) => zh$3[key] !== void 0 ? zh$3[key] : key;
+	function apply$2(ctx, t) {
+		const translator = typeof t === "function" ? t : (key) => zh$2[key] !== void 0 ? zh$2[key] : key;
 		registerDockEntry({
 			id: "axzo-dingtalk-badge",
 			order: 31,
@@ -9138,7 +9136,7 @@ var dshUsageAggregator = (function(exports) {
 		ctx.inject(["actionCards"], (scope) => {
 			ctx.effect(() => scope.actionCards.register({
 				action: CARD_ACTION,
-				locale: NS$3,
+				locale: NS$2,
 				Body: DingtalkCardBody
 			}), "dsh-usage-aggregator: dingtalk card body");
 		});
@@ -9149,27 +9147,27 @@ var dshUsageAggregator = (function(exports) {
 	* @param {{t: Function, ctx: object}} props 属性。
 	* @returns {object} React 元素。
 	*/
-	function HubView$2(props) {
+	function HubView$1(props) {
 		return h(DingtalkPanel, { t: props.t });
 	}
 	/**
 	* 离线渲染自检用（scripts/ui-check-dingtalk.mjs）。
 	*/
-	var __ui$2 = {
+	var __ui$1 = {
 		DingtalkCardBody,
 		DingtalkPanel,
 		DingtalkEntry,
-		Styles: Styles$3,
+		Styles: Styles$2,
 		readDetails,
 		idHint,
-		zh: zh$3,
-		en: en$3
+		zh: zh$2,
+		en: en$2
 	};
 	// src/client/features/effort/i18n.js
 	/** locale 命名空间。 */
-	var NS$2 = "pcEffort";
+	var NS$1 = "pcEffort";
 	/** 中文（基准字典）。 */
-	var zh$2 = {
+	var zh$1 = {
 		tab: "推理档位",
 		badgeLabel: "推理档位",
 		badgeTitle: "推理档位：{name}",
@@ -9201,7 +9199,7 @@ var dshUsageAggregator = (function(exports) {
 		variableHint: "complete 型人格会丢弃所有非 complete 的提示词段落 —— 那类人格请在人格文本里写 {{effort_notice}}，这段话才会出现。"
 	};
 	/** 英文。 */
-	var en$2 = {
+	var en$1 = {
 		tab: "Effort",
 		badgeLabel: "Reasoning effort",
 		badgeTitle: "Reasoning effort: {name}",
@@ -9474,7 +9472,7 @@ var dshUsageAggregator = (function(exports) {
 		};
 	}
 	// src/client/features/effort/api.js
-	var api$1 = {
+	var api = {
 		/** 读设置。 */
 		settings: function() {
 			return callApi("GET", EFFORT_ENDPOINT + "/settings");
@@ -9559,7 +9557,7 @@ var dshUsageAggregator = (function(exports) {
 	* @param {string} sessionId 会话 id。
 	* @returns {object} 状态。
 	*/
-	function getState$1(sessionId) {
+	function getState(sessionId) {
 		return entryOf(sessionId).state;
 	}
 	/**
@@ -9568,7 +9566,7 @@ var dshUsageAggregator = (function(exports) {
 	* @param {string} sessionId 会话 id。
 	* @param {object} patch 要改的字段。
 	*/
-	function setState$1(sessionId, patch) {
+	function setState(sessionId, patch) {
 		const item = entryOf(sessionId);
 		item.state = {
 			...item.state,
@@ -9598,7 +9596,7 @@ var dshUsageAggregator = (function(exports) {
 				item.listeners.delete(listener);
 			};
 		}, [sessionId]);
-		return getState$1(sessionId);
+		return getState(sessionId);
 	}
 	/**
 	* 从 Host 读这个会话的状态（设置 + 深度模式）。
@@ -9609,8 +9607,8 @@ var dshUsageAggregator = (function(exports) {
 	async function refreshState(sessionId) {
 		if (typeof sessionId !== "string" || sessionId === "") return;
 		try {
-			const payload = await api$1.state(sessionId);
-			if (payload !== null && payload !== void 0 && payload.ok === true) setState$1(sessionId, {
+			const payload = await api.state(sessionId);
+			if (payload !== null && payload !== void 0 && payload.ok === true) setState(sessionId, {
 				settings: payload.settings ?? null,
 				deep: {
 					enabled: payload.enabled === true,
@@ -9619,7 +9617,7 @@ var dshUsageAggregator = (function(exports) {
 				error: ""
 			});
 		} catch (error) {
-			setState$1(sessionId, { error: error?.message ?? String(error) });
+			setState(sessionId, { error: error?.message ?? String(error) });
 		}
 	}
 	/**
@@ -9634,14 +9632,14 @@ var dshUsageAggregator = (function(exports) {
 	* @returns {Promise<void>} 写完即止。
 	*/
 	async function setDeepMode(sessionId, enabled, effort) {
-		setState$1(sessionId, {
+		setState(sessionId, {
 			busy: true,
 			error: ""
 		});
 		try {
-			const payload = await api$1.setDeepMode(sessionId, enabled, enabled === true ? effort : null);
+			const payload = await api.setDeepMode(sessionId, enabled, enabled === true ? effort : null);
 			const next = payload !== null && payload !== void 0 ? payload.state : null;
-			setState$1(sessionId, {
+			setState(sessionId, {
 				busy: false,
 				deep: next !== null && next !== void 0 ? {
 					enabled: next.enabled === true,
@@ -9653,7 +9651,7 @@ var dshUsageAggregator = (function(exports) {
 				error: ""
 			});
 		} catch (error) {
-			setState$1(sessionId, {
+			setState(sessionId, {
 				busy: false,
 				error: error?.message ?? String(error)
 			});
@@ -9673,18 +9671,18 @@ var dshUsageAggregator = (function(exports) {
 	*/
 	function reconcileEffort(sessionId, snapshot) {
 		if (snapshot === null || snapshot === void 0) return;
-		const state = getState$1(sessionId);
+		const state = getState(sessionId);
 		if (state.deep.enabled !== true) return;
 		const effortId = currentEffort(snapshot);
 		if (state.deep.effort === effortId) return;
-		setState$1(sessionId, { deep: {
+		setState(sessionId, { deep: {
 			enabled: false,
 			effort: null
 		} });
-		api$1.setDeepMode(sessionId, false, null).catch(() => {});
+		api.setDeepMode(sessionId, false, null).catch(() => {});
 	}
 	// src/client/features/effort/styles.js
-	var CSS$2 = [
+	var CSS$1 = [
 		".dsh-ef-badge{display:inline-flex;align-items:center;gap:4px;flex:none;box-sizing:border-box;height:24px;padding:0 8px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;line-height:1;cursor:pointer;white-space:nowrap;}",
 		".dsh-ef-badge:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}",
 		".dsh-ef-badge.is-on{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary);}",
@@ -9735,8 +9733,8 @@ var dshUsageAggregator = (function(exports) {
 	*
 	* @returns {object} React 元素。
 	*/
-	function Styles$2() {
-		return h("style", { dangerouslySetInnerHTML: { __html: CSS$2.join("\n") } });
+	function Styles$1() {
+		return h("style", { dangerouslySetInnerHTML: { __html: CSS$1.join("\n") } });
 	}
 	// src/client/features/effort/badge.js
 	/**
@@ -9754,7 +9752,7 @@ var dshUsageAggregator = (function(exports) {
 			if (typeof sessionId !== "string" || sessionId === "" || ctx === null || ctx === void 0) return void 0;
 			const access = createDirectoryAccess(ctx, sessionId);
 			const read = function() {
-				setState$1(sessionId, { snapshot: access.snapshot() });
+				setState(sessionId, { snapshot: access.snapshot() });
 			};
 			read();
 			const unsubscribe = access.subscribe(read);
@@ -9785,9 +9783,9 @@ var dshUsageAggregator = (function(exports) {
 			"aria-label": t("badgeTitle", { name }),
 			"aria-expanded": state.open === true ? "true" : "false",
 			onClick: function() {
-				setState$1(sessionId, { open: !state.open });
+				setState(sessionId, { open: !state.open });
 			}
-		}, deepOn ? h("span", { className: "dsh-ef-badge-dot" }) : null, h("span", null, name), h(Styles$2, null));
+		}, deepOn ? h("span", { className: "dsh-ef-badge-dot" }) : null, h("span", null, name), h(Styles$1, null));
 	}
 	// src/client/features/effort/panel.js
 	/**
@@ -9808,7 +9806,7 @@ var dshUsageAggregator = (function(exports) {
 			if (typeof sessionId !== "string" || sessionId === "" || ctx === null || ctx === void 0) return void 0;
 			const access = createDirectoryAccess(ctx, sessionId);
 			const read = function() {
-				setState$1(sessionId, { snapshot: access.snapshot() });
+				setState(sessionId, { snapshot: access.snapshot() });
 			};
 			read();
 			const unsubscribe = access.subscribe(read);
@@ -9846,7 +9844,7 @@ var dshUsageAggregator = (function(exports) {
 			}).then(function(result) {
 				setBusy(false);
 				access.close();
-				if (result.ok !== true) setState$1(sessionId, { error: t("panelFailed", { error: result.error ?? "" }) });
+				if (result.ok !== true) setState(sessionId, { error: t("panelFailed", { error: result.error ?? "" }) });
 			});
 		}
 		/**
@@ -9892,7 +9890,7 @@ var dshUsageAggregator = (function(exports) {
 			"aria-label": t("panelClose"),
 			title: t("panelClose"),
 			onClick: function() {
-				setState$1(sessionId, { open: false });
+				setState(sessionId, { open: false });
 			}
 		}, "×")), h("div", { className: "dsh-ef-section" }, h("span", { className: "dsh-ef-label" }, t("panelEffort")), efforts.length === 0 ? h("div", { className: "dsh-ef-hint" }, t("panelEmpty")) : h("div", { className: "dsh-ef-list" }, rows)), h("div", { className: "dsh-ef-deep" + (atTop ? "" : " is-off") }, h("button", {
 			type: "button",
@@ -9902,23 +9900,23 @@ var dshUsageAggregator = (function(exports) {
 			className: "dsh-ef-switch" + (deepOn ? " is-on" : ""),
 			disabled: !atTop || disabled,
 			onClick: toggleDeep
-		}, h("span", { className: "dsh-ef-knob" })), h("div", { className: "dsh-ef-deep-text" }, h("span", { className: "dsh-ef-deep-name" }, t("panelDeep") + " · " + (deepOn ? t("panelOn") : t("panelOff"))), h("span", { className: "dsh-ef-deep-hint" }, deepHint))), state.error !== "" ? h("div", { className: "dsh-ef-error" }, state.error) : null), h(Styles$2, null));
+		}, h("span", { className: "dsh-ef-knob" })), h("div", { className: "dsh-ef-deep-text" }, h("span", { className: "dsh-ef-deep-name" }, t("panelDeep") + " · " + (deepOn ? t("panelOn") : t("panelOff"))), h("span", { className: "dsh-ef-deep-hint" }, deepHint))), state.error !== "" ? h("div", { className: "dsh-ef-error" }, state.error) : null), h(Styles$1, null));
 	}
 	// src/client/features/effort/prefs.js
 	/** 当前设置状态。 */
-	var state$1 = {
+	var state = {
 		settings: null,
 		error: "",
 		status: "",
 		busy: false
 	};
 	/** 订阅者。 */
-	var listeners$1 = /* @__PURE__ */ new Set();
+	var listeners = /* @__PURE__ */ new Set();
 	/**
 	* 通知订阅者。
 	*/
-	function notify$1() {
-		for (const listener of Array.from(listeners$1)) try {
+	function notify() {
+		for (const listener of Array.from(listeners)) try {
 			listener();
 		} catch {}
 	}
@@ -9928,11 +9926,11 @@ var dshUsageAggregator = (function(exports) {
 	* @param {object} patch 要改的字段。
 	*/
 	function setPrefs(patch) {
-		state$1 = {
-			...state$1,
+		state = {
+			...state,
 			...patch
 		};
-		notify$1();
+		notify();
 	}
 	/**
 	* 订阅设置状态（组件用）。
@@ -9947,12 +9945,12 @@ var dshUsageAggregator = (function(exports) {
 					return n + 1;
 				});
 			};
-			listeners$1.add(listener);
+			listeners.add(listener);
 			return function() {
-				listeners$1.delete(listener);
+				listeners.delete(listener);
 			};
 		}, []);
-		return state$1;
+		return state;
 	}
 	/**
 	* 从 Host 读设置。
@@ -9965,7 +9963,7 @@ var dshUsageAggregator = (function(exports) {
 			error: ""
 		});
 		try {
-			const payload = await api$1.settings();
+			const payload = await api.settings();
 			setPrefs({
 				busy: false,
 				settings: payload !== null && payload !== void 0 ? payload.settings : null
@@ -9990,7 +9988,7 @@ var dshUsageAggregator = (function(exports) {
 			status: ""
 		});
 		try {
-			const payload = await api$1.saveSettings(patch);
+			const payload = await api.saveSettings(patch);
 			if (payload !== null && payload !== void 0 && payload.ok === true) {
 				setPrefs({
 					busy: false,
@@ -10049,9 +10047,9 @@ var dshUsageAggregator = (function(exports) {
 			loadPrefs();
 		}, []);
 		const settings = prefs.settings;
-		if (settings === null) return h("div", { className: "dsh-ef-page" }, h(Styles$2, null), h("p", null, prefs.error !== "" ? prefs.error : t("panelLoading")));
+		if (settings === null) return h("div", { className: "dsh-ef-page" }, h(Styles$1, null), h("p", null, prefs.error !== "" ? prefs.error : t("panelLoading")));
 		const shown = notice !== null ? notice : typeof settings.notice === "string" ? settings.notice : "";
-		return h("div", { className: "dsh-ef-page" }, h(Styles$2, null), h("h3", null, t("title")), h("p", null, t("intro")), h(ToggleField, {
+		return h("div", { className: "dsh-ef-page" }, h(Styles$1, null), h("h3", null, t("title")), h("p", null, t("intro")), h(ToggleField, {
 			label: t("enabled"),
 			hint: t("enabledHint"),
 			checked: settings.enabled === true,
@@ -10079,11 +10077,11 @@ var dshUsageAggregator = (function(exports) {
 	}
 	// src/client/features/effort/index.js
 	var effort_exports = /* @__PURE__ */ __exportAll({
-		HubView: () => HubView$1,
-		__ui: () => __ui$1,
-		apply: () => apply$2,
-		dictionaries: () => dictionaries$1,
-		meta: () => meta$1
+		HubView: () => HubView,
+		__ui: () => __ui,
+		apply: () => apply$1,
+		dictionaries: () => dictionaries,
+		meta: () => meta
 	});
 	/**
 	* 功能元信息。
@@ -10093,16 +10091,16 @@ var dshUsageAggregator = (function(exports) {
 	* AI 补全 50 / 钉钉 60）。
 	* hubTabKey 'tabEffort' —— 页签标签在聚合页自己的字典里。
 	*/
-	var meta$1 = {
+	var meta = {
 		id: "effort",
-		namespace: NS$2,
+		namespace: NS$1,
 		hubOrder: 70,
 		hubTabKey: "tabEffort"
 	};
 	/** 完整字典。聚合入口拿它注册 locale 命名空间。 */
-	var dictionaries$1 = {
-		zh: zh$2,
-		en: en$2
+	var dictionaries = {
+		zh: zh$1,
+		en: en$1
 	};
 	/**
 	* 装配本功能。
@@ -10110,8 +10108,8 @@ var dshUsageAggregator = (function(exports) {
 	* @param {object} ctx 插件上下文。
 	* @param {Function} t 本功能命名空间的 translator。
 	*/
-	function apply$2(ctx, t) {
-		const translator = typeof t === "function" ? t : (key) => zh$2[key] !== void 0 ? zh$2[key] : key;
+	function apply$1(ctx, t) {
+		const translator = typeof t === "function" ? t : (key) => zh$1[key] !== void 0 ? zh$1[key] : key;
 		ctx.inject([
 			"sessions",
 			"modelDirectories",
@@ -10158,1237 +10156,16 @@ var dshUsageAggregator = (function(exports) {
 	* @param {{t: Function}} props 属性。
 	* @returns {object} React 元素。
 	*/
-	var HubView$1 = (props) => h(EffortSettings, props);
+	var HubView = (props) => h(EffortSettings, props);
 	/**
 	* 离线渲染自检用（scripts/ui-check-effort.mjs）：把组件暴露出来，好在没有
 	* 浏览器的环境里用 react-dom/server 真渲染一遍，抓「组件一渲染就崩」这类只在
 	* 页面上才暴露的问题。运行时不受影响。
 	*/
-	var __ui$1 = {
+	var __ui = {
 		EffortBadge,
 		EffortPanel,
 		EffortSettings,
-		zh: zh$2,
-		en: en$2
-	};
-	// src/client/features/expert/i18n.js
-	/** locale 命名空间。 */
-	var NS$1 = "pcExpert";
-	/** 中文（基准字典）。 */
-	var zh$1 = {
-		tab: "持久专家",
-		mentionGroup: "持久专家",
-		listTitle: "持久专家",
-		listEmpty: "还没有专家。每个专家都有自己的会话与跨会话记忆。",
-		loadFailed: "读取失败：{error}",
-		retry: "重试",
-		create: "新建专家",
-		edit: "编辑",
-		remove: "解雇",
-		cancel: "取消",
-		save: "保存",
-		saving: "保存中…",
-		working: "处理中…",
-		formTitleCreate: "新建专家",
-		formTitleEdit: "编辑专家",
-		fieldName: "名称",
-		fieldNameHint: "给人看的名字，1–24 字",
-		fieldId: "标识",
-		fieldIdHint: "小写字母、数字、连字符；创建后不可改",
-		fieldDuty: "职责与判据",
-		fieldDutyHint: "写清它负责什么、凭什么判。保存时由模型据此生成人设。",
-		fieldModel: "模型",
-		fieldModelHint: "留空 = 跟随调用方会话的模型",
-		fieldEffort: "推理档位",
-		fieldEffortHint: "留空 = 用模型默认档",
-		fieldEffortEmpty: "这个模型没有提供可选档位，只能用默认档",
-		effortLoading: "读取档位中…",
-		effortDefault: "模型默认档",
-		fieldPreset: "人格预设",
-		fieldPresetHint: "承载它的通用预设，决定它有哪些工具",
-		fieldWorkdir: "工作目录",
-		fieldWorkdirHint: "留空 = 继承调用方",
-		fieldAllowWrite: "允许改文件",
-		fieldAllowWriteHint: "关掉 = 只许复审，不许动手",
-		fieldEnabled: "启用",
-		fieldEnabledHint: "关掉 = 只保存不上场",
-		modelFollowCaller: "跟随调用方会话的模型",
-		modelPickPlaceholder: "先选 provider",
-		modelEmptyHint: "没读到模型清单，这一项暂时只有「跟随调用方」可选{error}",
-		fieldReviewMode: "把关方式",
-		fieldReviewModeHint: "可拦 = 下一次改动型调用前拦；仅提醒 = 把结论投回会话",
-		reviewModeGate: "可拦（跨步生效）",
-		reviewModeAsync: "仅提醒（投回会话）",
-		fieldTrigger: "自动出场",
-		fieldTriggerHint: "只手动 = 不自动复审；全域自检 = 所有会话回合结束都判；白名单 = 只判列出的会话。在输入框 @ 专家名可随时召唤，不受这一项限制",
-		triggerManual: "只手动调用",
-		triggerIdle: "全域自检",
-		triggerWhitelist: "白名单会话",
-		fieldFallback: "兜底模型",
-		fieldFallbackHint: "专家没指定模型、调用方也问不出模型时用它（生成人设、模型直答）",
-		criteriaTitle: "判据",
-		criteriaEmpty: "还没有判据：保存时会由模型从你写的职责里拆出来。",
-		rawDutyHint: "你输入的原文（{count} 字）已保留为分析依据。",
-		memoryTitle: "记忆",
-		memoryEmpty: "还没有记忆。问它的时候会带上这里的内容。",
-		memoryAdd: "记住一条",
-		memoryPlaceholder: "要被反复用到的事实或判据",
-		memoryForget: "忘掉",
-		memoryKind: "类型",
-		ledgerTitle: "审阅台",
-		ledgerHint: "各专家的复审结论汇总，最新在前。",
-		ledgerEmpty: "还没有复审结论。",
-		ledgerNormal: "专家",
-		ledgerError: "失败",
-		ledgerRefresh: "刷新",
-		sessionLabel: "会话",
-		sessionNone: "尚未建立",
-		sessionHint: "专家第一次被问到时建会话；之后一直被复用。",
-		created: "已建好，它的会话也起来了。",
-		updated: "已保存。",
-		removed: "已解雇。它的记忆一并删除，会话日志仍留在 DSH 里。",
-		confirmRemove: "解雇后它的记忆会一起删掉（会话日志保留）。确定吗？",
-		reanalyze: "重新分析职责",
-		exportPreset: "复制预设片段",
-		exported: "已复制预设片段到剪贴板。",
-		exportFailed: "复制失败，请检查浏览器剪贴板权限。"
-	};
-	/** English. */
-	var en$1 = {
-		tab: "Experts",
-		mentionGroup: "Persistent experts",
-		listTitle: "Persistent Experts",
-		listEmpty: "No experts yet. Each expert owns its own session and cross-session memory.",
-		loadFailed: "Failed to load: {error}",
-		retry: "Retry",
-		create: "New expert",
-		edit: "Edit",
-		remove: "Dismiss",
-		cancel: "Cancel",
-		save: "Save",
-		saving: "Saving…",
-		working: "Working…",
-		formTitleCreate: "New expert",
-		formTitleEdit: "Edit expert",
-		fieldName: "Name",
-		fieldNameHint: "Display name, 1–24 characters",
-		fieldId: "Id",
-		fieldIdHint: "Lowercase letters, digits, hyphens; cannot change after creation",
-		fieldDuty: "Duty and criteria",
-		fieldDutyHint: "What it owns and how it judges. The model turns this into a persona on save.",
-		fieldModel: "Model",
-		fieldModelHint: "Leave empty to follow the calling session",
-		fieldEffort: "Reasoning effort",
-		fieldEffortHint: "Leave on model default to follow the model default",
-		fieldEffortEmpty: "This model exposes no selectable efforts; model default only",
-		effortLoading: "Loading efforts…",
-		effortDefault: "Model default",
-		fieldPreset: "Persona preset",
-		fieldPresetHint: "The generic preset that decides which tools it gets",
-		fieldWorkdir: "Working directory",
-		fieldWorkdirHint: "Leave empty to inherit from the caller",
-		fieldAllowWrite: "May change files",
-		fieldAllowWriteHint: "Off means review only, no hands on the repo",
-		fieldEnabled: "Enabled",
-		fieldEnabledHint: "Off keeps it saved but off stage",
-		modelFollowCaller: "Follow the calling session model",
-		modelPickPlaceholder: "Pick a provider first",
-		modelEmptyHint: "Model list unavailable; only \"follow caller\" is selectable{error}",
-		fieldReviewMode: "Enforcement",
-		fieldReviewModeHint: "Block = deny the next mutating call; Notify = post the verdict back",
-		reviewModeGate: "Block (next step)",
-		reviewModeAsync: "Notify only",
-		fieldTrigger: "Auto trigger",
-		fieldTriggerHint: "Manual = never auto-review; Idle = judge every session; Whitelist = only listed sessions. @ the expert name in the composer to summon it at any time",
-		triggerManual: "Manual only",
-		triggerIdle: "All sessions",
-		triggerWhitelist: "Whitelisted sessions",
-		fieldFallback: "Fallback model",
-		fieldFallbackHint: "Used when neither the expert nor the caller has a model",
-		criteriaTitle: "Criteria",
-		criteriaEmpty: "No criteria yet: the model derives them from your duty text on save.",
-		rawDutyHint: "Your original text ({count} chars) is kept as the analysis source.",
-		memoryTitle: "Memory",
-		memoryEmpty: "No memory yet. What it remembers is fed to it on every question.",
-		memoryAdd: "Remember this",
-		memoryPlaceholder: "A fact or criterion worth reusing",
-		memoryForget: "Forget",
-		memoryKind: "Kind",
-		ledgerTitle: "Review ledger",
-		ledgerHint: "Review verdicts across all experts, newest first.",
-		ledgerEmpty: "No review verdicts yet.",
-		ledgerNormal: "Expert",
-		ledgerError: "Failed",
-		ledgerRefresh: "Refresh",
-		sessionLabel: "Session",
-		sessionNone: "Not created yet",
-		sessionHint: "A session is created the first time it is asked, then reused.",
-		created: "Created, and its session is live.",
-		updated: "Saved.",
-		removed: "Dismissed. Its memory is gone; the session log stays in DSH.",
-		confirmRemove: "Dismissing deletes its memory (the session log is kept). Continue?",
-		reanalyze: "Re-analyze duty",
-		exportPreset: "Copy preset snippet",
-		exported: "Preset snippet copied to clipboard.",
-		exportFailed: "Copy failed; check clipboard permission."
-	};
-	// src/client/features/expert/api.js
-	var api = {
-		/** 读全部专家。 */
-		list: function() {
-			return callApi("GET", EXPERT_ENDPOINT + "/list");
-		},
-		/** 读单个专家（含记忆）。 */
-		one: function(expert) {
-			return callApi("GET", EXPERT_ENDPOINT + "/one?expert=" + encodeURIComponent(expert));
-		},
-		/** 可选模型（provider → models），来自 Host 的 llm 服务。 */
-		models: function() {
-			return callApi("GET", EXPERT_ENDPOINT + "/models");
-		},
-		/** 某个模型可选的推理档位。 */
-		efforts: function(provider, model) {
-			return callApi("GET", EXPERT_ENDPOINT + "/efforts?provider=" + encodeURIComponent(provider) + "&model=" + encodeURIComponent(model));
-		},
-		/** 导出专家的预设片段（YAML 文本）。 */
-		exportPreset: function(expert) {
-			return callApi("GET", EXPERT_ENDPOINT + "/export-preset?expert=" + encodeURIComponent(expert));
-		},
-		/** 可选 Agent 预设。 */
-		presets: function() {
-			return callApi("GET", EXPERT_ENDPOINT + "/presets");
-		},
-		/** 新建专家（Host 侧会生成人设并建会话）。 */
-		create: function(input) {
-			return callApi("POST", EXPERT_ENDPOINT + "/create", input);
-		},
-		/** 改专家（标识与会话不可改）。 */
-		update: function(expert, patch) {
-			return callApi("POST", EXPERT_ENDPOINT + "/update", {
-				expert,
-				patch
-			});
-		},
-		/** 解雇专家。 */
-		remove: function(expert) {
-			return callApi("POST", EXPERT_ENDPOINT + "/remove", { expert });
-		},
-		/** 读记忆。 */
-		memory: function(expert) {
-			return callApi("GET", EXPERT_ENDPOINT + "/memory?expert=" + encodeURIComponent(expert));
-		},
-		/** 记一条。 */
-		remember: function(expert, text, kind) {
-			return callApi("POST", EXPERT_ENDPOINT + "/memory/add", {
-				expert,
-				text,
-				kind
-			});
-		},
-		/** 审阅台：跨专家的复审结论汇总。 */
-		ledger: function(limit) {
-			return callApi("GET", EXPERT_ENDPOINT + "/ledger" + (limit ? "?limit=" + encodeURIComponent(limit) : ""));
-		},
-		/** 忘掉一条。 */
-		forget: function(expert, index, text) {
-			return callApi("POST", EXPERT_ENDPOINT + "/memory/forget", {
-				expert,
-				index,
-				text
-			});
-		}
-	};
-	// src/client/features/expert/mention.js
-	/** 清单缓存时长（毫秒）。菜单每敲一个字都会问一次，不能每次都打接口。 */
-	var CACHE_TTL_MS = 15e3;
-	/** 列表缓存：{ at, rows }。 */
-	var cache = {
-		at: 0,
-		rows: []
-	};
-	/**
-	* 读专家清单（带短缓存）。
-	*
-	* @returns {Promise<Array<object>>} 可被 @ 的专家。
-	*/
-	async function loadExperts() {
-		if (Date.now() - cache.at < CACHE_TTL_MS) return cache.rows;
-		try {
-			const result = await api.list();
-			const rows = Array.isArray(result?.experts) ? result.experts : [];
-			cache = {
-				at: Date.now(),
-				rows: rows.filter((expert) => expert !== null && typeof expert === "object" && expert.enabled !== false)
-			};
-		} catch {
-			cache = {
-				at: Date.now(),
-				rows: cache.rows
-			};
-		}
-		return cache.rows;
-	}
-	/**
-	* 强制下次重新拉清单（面板改过专家之后调用）。
-	*/
-	function invalidateMentionCache() {
-		cache = {
-			at: 0,
-			rows: []
-		};
-	}
-	/**
-	* 造 `@` 菜单的专家分组。
-	*
-	* @param {Function} t 本功能命名空间的 translator。
-	* @returns {object} InputTriggerSource。
-	*/
-	function createMentionSource(t) {
-		return {
-			trigger: "@",
-			name: t("mentionGroup"),
-			order: 50,
-			async candidates(session, req) {
-				const rows = await loadExperts();
-				const query = req !== null && typeof req === "object" && typeof req.query === "string" ? req.query.trim().toLowerCase() : "";
-				return (query === "" ? rows : rows.filter((expert) => String(expert.name ?? "").toLowerCase().includes(query) || String(expert.id ?? "").toLowerCase().includes(query))).slice(0, 20).map((expert) => ({
-					name: String(expert.name ?? expert.id),
-					description: typeof expert.duty === "string" && expert.duty !== "" ? expert.duty.slice(0, 80) : void 0,
-					value: expert.id
-				}));
-			},
-			onPick(pick) {
-				const candidate = pick !== null && typeof pick === "object" ? pick.candidate : null;
-				if (candidate === null || typeof candidate !== "object") return void 0;
-				const name = typeof candidate.name === "string" ? candidate.name.trim() : "";
-				if (name === "") return void 0;
-				return { text: "@" + name + " " };
-			}
-		};
-	}
-	// src/client/features/expert/store.js
-	/** 当前状态。 */
-	var state = {
-		experts: [],
-		loading: false,
-		error: "",
-		notice: "",
-		selected: "",
-		busy: false,
-		ledger: [],
-		ledgerLoading: false,
-		ledgerError: "",
-		view: "experts",
-		providers: [],
-		providersLoading: false,
-		providersError: "",
-		presets: []
-	};
-	/** 订阅者。 */
-	var listeners = /* @__PURE__ */ new Set();
-	/**
-	* 通知订阅者。
-	*/
-	function notify() {
-		for (const listener of Array.from(listeners)) try {
-			listener();
-		} catch {}
-	}
-	/**
-	* 读当前状态。
-	*
-	* @returns {object} 状态。
-	*/
-	function getState() {
-		return state;
-	}
-	/**
-	* 改状态并通知。
-	*
-	* @param {object} patch 要合并的字段。
-	*/
-	function setState(patch) {
-		state = {
-			...state,
-			...patch
-		};
-		notify();
-	}
-	/**
-	* 订阅状态（组件用）。
-	*
-	* @returns {object} 当前状态。
-	*/
-	function useExpertState() {
-		const [, force] = useState(0);
-		useEffect(function() {
-			const listener = function() {
-				force(function(n) {
-					return n + 1;
-				});
-			};
-			listeners.add(listener);
-			return function() {
-				listeners.delete(listener);
-			};
-		}, []);
-		return state;
-	}
-	/**
-	* 拉一遍专家列表。
-	*
-	* @returns {Promise<void>} 完成。
-	*/
-	async function refresh() {
-		setState({
-			loading: true,
-			error: ""
-		});
-		invalidateMentionCache();
-		try {
-			const result = await api.list();
-			const experts = Array.isArray(result?.experts) ? result.experts : [];
-			setState({
-				experts,
-				loading: false,
-				error: "",
-				selected: experts.some((expert) => expert.id === state.selected) ? state.selected : experts.length > 0 ? experts[0].id : ""
-			});
-		} catch (error) {
-			setState({
-				loading: false,
-				error: String(error?.message ?? error)
-			});
-		}
-	}
-	/**
-	* 拉一遍可选模型清单。
-	*
-	* @returns {Promise<void>} 完成。
-	*/
-	async function refreshProviders() {
-		setState({
-			providersLoading: true,
-			providersError: ""
-		});
-		try {
-			const result = await api.models();
-			setState({
-				providers: Array.isArray(result?.providers) ? result.providers : [],
-				providersLoading: false,
-				providersError: result?.ok === false ? String(result?.error ?? "") : ""
-			});
-		} catch (error) {
-			setState({
-				providersLoading: false,
-				providersError: String(error?.message ?? error)
-			});
-		}
-	}
-	/**
-	* 拉一遍可选预设。
-	*
-	* @returns {Promise<void>} 完成。
-	*/
-	async function refreshPresets() {
-		try {
-			const result = await api.presets();
-			const rows = Array.isArray(result?.presets) ? result.presets : [];
-			if (rows.length > 0) setState({ presets: rows });
-		} catch {}
-	}
-	/**
-	* 拉一遍审阅台。
-	*
-	* @returns {Promise<void>} 完成。
-	*/
-	async function refreshLedger() {
-		setState({
-			ledgerLoading: true,
-			ledgerError: ""
-		});
-		try {
-			const result = await api.ledger(200);
-			setState({
-				ledger: Array.isArray(result?.entries) ? result.entries : [],
-				ledgerLoading: false
-			});
-		} catch (error) {
-			setState({
-				ledgerLoading: false,
-				ledgerError: String(error?.message ?? error)
-			});
-		}
-	}
-	/**
-	* 包一层「忙碌 + 报错」，让每个动作的写法一致。
-	*
-	* @param {Function} run 要跑的动作。
-	* @returns {Promise<any>} 动作结果。
-	*/
-	async function withBusy(run) {
-		setState({
-			busy: true,
-			error: "",
-			notice: ""
-		});
-		try {
-			const result = await run();
-			setState({ busy: false });
-			return result;
-		} catch (error) {
-			setState({
-				busy: false,
-				error: String(error?.message ?? error)
-			});
-			return null;
-		}
-	}
-	/**
-	* 新建专家。
-	*
-	* @param {object} input 表单值。
-	* @returns {Promise<boolean>} 是否成功。
-	*/
-	async function createExpert(input) {
-		const result = await withBusy(() => api.create(input));
-		if (result === null) return false;
-		await refresh();
-		if (result?.expert?.id) setState({
-			selected: result.expert.id,
-			notice: "created"
-		});
-		return true;
-	}
-	/**
-	* 改专家。
-	*
-	* @param {string} expert 专家标识。
-	* @param {object} patch 要改的字段。
-	* @returns {Promise<boolean>} 是否成功。
-	*/
-	async function updateExpert(expert, patch) {
-		if (await withBusy(() => api.update(expert, patch)) === null) return false;
-		await refresh();
-		setState({ notice: "updated" });
-		return true;
-	}
-	/**
-	* 解雇专家。
-	*
-	* @param {string} expert 专家标识。
-	* @returns {Promise<boolean>} 是否成功。
-	*/
-	async function removeExpert(expert) {
-		if (await withBusy(() => api.remove(expert)) === null) return false;
-		await refresh();
-		setState({ notice: "removed" });
-		return true;
-	}
-	/**
-	* 记一条记忆。
-	*
-	* @param {string} expert 专家标识。
-	* @param {string} text 内容。
-	* @param {string} kind 类型。
-	* @returns {Promise<boolean>} 是否成功。
-	*/
-	async function remember(expert, text, kind) {
-		if (await withBusy(() => api.remember(expert, text, kind)) === null) return false;
-		await refresh();
-		return true;
-	}
-	/**
-	* 忘掉一条记忆。
-	*
-	* @param {string} expert 专家标识。
-	* @param {number} index 序号。
-	* @returns {Promise<boolean>} 是否成功。
-	*/
-	async function forget(expert, index) {
-		if (await withBusy(() => api.forget(expert, index, void 0)) === null) return false;
-		await refresh();
-		return true;
-	}
-	// src/client/features/expert/styles.js
-	var CSS$1 = [
-		".dsh-ex{display:flex;flex-direction:column;gap:12px;font:inherit;}",
-		".dsh-ex-head{display:flex;align-items:center;gap:8px;}",
-		".dsh-ex-title{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary);}",
-		".dsh-ex-body{display:flex;gap:14px;align-items:flex-start;}",
-		".dsh-ex-list{flex:none;width:196px;display:flex;flex-direction:column;gap:4px;}",
-		".dsh-ex-item{display:flex;flex-direction:column;gap:2px;padding:7px 9px;border-radius:8px;border:1px solid transparent;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;}",
-		".dsh-ex-item:hover{background:var(--dsw-alias-interactive-bg-hover);}",
-		".dsh-ex-item.is-on{border-color:var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-elevated);}",
-		".dsh-ex-item-name{font-size:12px;color:var(--dsw-alias-label-primary);}",
-		".dsh-ex-item-meta{font-size:11px;color:var(--dsw-alias-label-tertiary);}",
-		".dsh-ex-detail{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;}",
-		".dsh-ex-field{display:flex;flex-direction:column;gap:4px;}",
-		".dsh-ex-label{font-size:12px;color:var(--dsw-alias-label-secondary);}",
-		".dsh-ex-hint{font-size:11px;color:var(--dsw-alias-label-tertiary);}",
-		".dsh-ex-input,.dsh-ex-textarea,.dsh-ex-select{box-sizing:border-box;width:100%;padding:6px 8px;border-radius:6px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;}",
-		".dsh-ex-textarea{min-height:76px;resize:vertical;line-height:1.5;}",
-		".dsh-ex-row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;}",
-		".dsh-ex-btn{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 10px;border-radius:6px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap;}",
-		".dsh-ex-btn:hover{background:var(--dsw-alias-interactive-bg-hover);}",
-		".dsh-ex-btn.is-primary{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary);}",
-		".dsh-ex-btn.is-danger{color:var(--dsw-alias-label-danger, var(--dsw-alias-label-secondary));}",
-		".dsh-ex-btn[disabled]{opacity:.5;cursor:not-allowed;}",
-		".dsh-ex-switch{display:flex;align-items:center;gap:8px;}",
-		".dsh-ex-knob{position:relative;flex:none;width:30px;height:17px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2);background:transparent;cursor:pointer;padding:0;}",
-		".dsh-ex-knob.is-on{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);}",
-		".dsh-ex-knob::after{content:\"\";position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:var(--dsw-alias-label-tertiary);transition:left .12s ease;}",
-		".dsh-ex-knob.is-on::after{left:15px;background:var(--dsw-alias-bg-base);}",
-		".dsh-ex-memory{display:flex;flex-direction:column;gap:4px;max-height:180px;overflow:auto;}",
-		".dsh-ex-memory-item{display:flex;gap:8px;align-items:flex-start;padding:5px 7px;border-radius:6px;background:var(--dsw-alias-bg-elevated);font-size:12px;line-height:1.5;}",
-		".dsh-ex-memory-text{flex:1;min-width:0;white-space:pre-wrap;word-break:break-word;color:var(--dsw-alias-label-primary);}",
-		".dsh-ex-memory-kind{flex:none;font-size:11px;color:var(--dsw-alias-label-tertiary);}",
-		".dsh-ex-empty{padding:18px 0;font-size:12px;color:var(--dsw-alias-label-tertiary);}",
-		".dsh-ex-err{font-size:12px;color:var(--dsw-alias-label-danger, var(--dsw-alias-label-primary));}",
-		".dsh-ex-ok{font-size:12px;color:var(--dsw-alias-label-secondary);}",
-		".dsh-ex-actions{display:flex;gap:8px;justify-content:flex-end;}"
-	];
-	/**
-	* 样式表。
-	*
-	* @returns {object} React 元素。
-	*/
-	function Styles$1() {
-		return h("style", { "data-dsh-expert": "" }, CSS$1.join("\n"));
-	}
-	// src/client/features/expert/settings.js
-	/** 空的表单草稿。 */
-	function emptyDraft() {
-		return {
-			id: "",
-			name: "",
-			duty: "",
-			preset: "cordis",
-			workdir: "",
-			modelProvider: "",
-			modelName: "",
-			modelEffort: "",
-			allowWrite: false,
-			enabled: true,
-			reviewMode: "gate",
-			trigger: "manual"
-		};
-	}
-	/**
-	* 把专家记录翻成表单草稿。
-	*
-	* @param {object} expert 专家记录。
-	* @returns {object} 草稿。
-	*/
-	function draftOf(expert) {
-		return {
-			id: expert.id,
-			name: expert.name,
-			duty: expert.duty,
-			preset: expert.preset,
-			workdir: expert.workdir,
-			modelProvider: expert.model !== null ? expert.model.provider : "",
-			modelName: expert.model !== null ? expert.model.model : "",
-			modelEffort: expert.model !== null && typeof expert.model.reasoningEffort === "string" ? expert.model.reasoningEffort : "",
-			allowWrite: expert.allowWrite === true,
-			enabled: expert.enabled !== false,
-			reviewMode: expert.reviewMode === "async" ? "async" : "gate",
-			trigger: Array.isArray(expert.trigger) && expert.trigger.length > 0 ? expert.trigger[0] : "manual"
-		};
-	}
-	/**
-	* 一个带说明的输入行。
-	*
-	* @param {{label: string, hint?: string, children: object}} props 属性。
-	* @returns {object} React 元素。
-	*/
-	function Field(props) {
-		return h("div", { className: "dsh-ex-field" }, h("span", { className: "dsh-ex-label" }, props.label), props.children, props.hint === void 0 ? null : h("span", { className: "dsh-ex-hint" }, props.hint));
-	}
-	/**
-	* 开关行。
-	*
-	* @param {{label: string, hint: string, checked: boolean, onChange: Function, disabled: boolean}} props 属性。
-	* @returns {object} React 元素。
-	*/
-	function Toggle(props) {
-		return h("div", { className: "dsh-ex-switch" }, h("button", {
-			type: "button",
-			role: "switch",
-			"aria-checked": props.checked ? "true" : "false",
-			"aria-label": props.label,
-			className: "dsh-ex-knob" + (props.checked ? " is-on" : ""),
-			disabled: props.disabled === true,
-			onClick: function() {
-				props.onChange(!props.checked);
-			}
-		}), h("div", {
-			className: "dsh-ex-field",
-			style: { gap: "2px" }
-		}, h("span", { className: "dsh-ex-label" }, props.label), h("span", { className: "dsh-ex-hint" }, props.hint)));
-	}
-	/**
-	* 持久专家的设置页。
-	*
-	* @param {{t: Function, ctx: object}} props 属性。
-	* @returns {object} React 元素。
-	*/
-	function ExpertSettings(props) {
-		const t = typeof props?.t === "function" ? props.t : (key) => key;
-		props?.ctx;
-		const state = useExpertState();
-		const [draft, setDraft] = useState(emptyDraft);
-		const [editing, setEditing] = useState(false);
-		const [memoryText, setMemoryText] = useState("");
-		const [effortOptions, setEffortOptions] = useState([]);
-		const [effortsLoading, setEffortsLoading] = useState(false);
-		const providersList = Array.isArray(state.providers) ? state.providers : [];
-		const presetList = Array.isArray(state.presets) && state.presets.length > 0 ? state.presets : null;
-		const modelOptions = (function() {
-			const group = providersList.find(function(entry) {
-				return entry.id === draft.modelProvider;
-			});
-			return group !== void 0 && Array.isArray(group.models) ? group.models : [];
-		})();
-		useEffect(function() {
-			if (getState().experts.length === 0 && getState().loading !== true) refresh();
-			if (getState().providers.length === 0) refreshProviders();
-			if (getState().presets.length === 0) refreshPresets();
-		}, []);
-		useEffect(function() {
-			const provider = draft.modelProvider.trim();
-			const model = draft.modelName.trim();
-			if (editing !== true || provider === "" || model === "") {
-				setEffortOptions([]);
-				setEffortsLoading(false);
-				return;
-			}
-			let stale = false;
-			setEffortsLoading(true);
-			api.efforts(provider, model).then(function(result) {
-				if (stale) return;
-				setEffortOptions(result !== null && result !== void 0 && result.ok === true && Array.isArray(result.efforts) ? result.efforts : []);
-				setEffortsLoading(false);
-			}).catch(function() {
-				if (stale) return;
-				setEffortOptions([]);
-				setEffortsLoading(false);
-			});
-			return function() {
-				stale = true;
-			};
-		}, [
-			editing,
-			draft.modelProvider,
-			draft.modelName
-		]);
-		const selected = state.experts.find((expert) => expert.id === state.selected) ?? null;
-		const busy = state.busy === true;
-		const saving = busy;
-		/**
-		* 进入编辑。
-		*
-		* @param {object|null} expert 要编辑的专家；null 表示新建。
-		*/
-		function startEdit(expert) {
-			setDraft(expert === null ? emptyDraft() : draftOf(expert));
-			setEditing(true);
-		}
-		/**
-		* 退出编辑。
-		*/
-		function cancelEdit() {
-			setEditing(false);
-			setDraft(emptyDraft());
-		}
-		/**
-		* 提交表单（新建或保存）。
-		*/
-		function submit() {
-			const provider = draft.modelProvider.trim();
-			const modelName = draft.modelName.trim();
-			const effort = draft.modelEffort.trim();
-			const model = provider !== "" && modelName !== "" ? {
-				provider,
-				model: modelName,
-				...effort === "" ? {} : { reasoningEffort: effort }
-			} : null;
-			const payload = {
-				name: draft.name,
-				duty: draft.duty,
-				preset: draft.preset,
-				workdir: draft.workdir,
-				model,
-				allowWrite: draft.allowWrite === true,
-				enabled: draft.enabled !== false,
-				reviewMode: draft.reviewMode,
-				trigger: [draft.trigger]
-			};
-			(async function() {
-				if (draft.id === "" ? await createExpert({
-					...payload,
-					...draft.id.trim() === "" ? {} : { id: draft.id.trim() }
-				}) : await updateExpert(draft.id, payload)) cancelEdit();
-			})();
-		}
-		/**
-		* 解雇当前专家。
-		*/
-		function dismissCurrent() {
-			if (selected === null) return;
-			if (typeof window !== "undefined" && typeof window.confirm === "function" && window.confirm(t("confirmRemove")) !== true) return;
-			removeExpert(selected.id);
-		}
-		/**
-		* 重新分析职责（把已存的原文重新拆成职责 + 判据 + 人设）。
-		*/
-		async function reanalyze() {
-			if (selected === null) return;
-			const source = typeof selected.rawDuty === "string" && selected.rawDuty !== "" ? selected.rawDuty : selected.duty;
-			await updateExpert(selected.id, {
-				duty: source,
-				reanalyze: true
-			});
-		}
-		/**
-		* 复制预设片段到剪贴板。
-		*/
-		async function exportPreset() {
-			if (selected === null) return;
-			try {
-				const result = await api.exportPreset(selected.id);
-				if (result === null || result.ok !== true || typeof result.yaml !== "string") {
-					setState({ error: (result !== null && result !== void 0 && result.error) !== void 0 ? String(result.error) : "导出失败" });
-					return;
-				}
-				if (typeof navigator !== "undefined" && navigator.clipboard !== void 0 && typeof navigator.clipboard.writeText === "function") {
-					await navigator.clipboard.writeText(result.yaml);
-					setState({
-						notice: "exported",
-						error: ""
-					});
-				} else setState({
-					notice: "",
-					error: t("exportFailed")
-				});
-			} catch (error) {
-				setState({
-					notice: "",
-					error: String(error?.message ?? error)
-				});
-			}
-		}
-		/**
-		* 记一条记忆。
-		*/
-		function addMemory() {
-			if (selected === null || memoryText.trim() === "") return;
-			remember(selected.id, memoryText.trim(), "lesson").then(function() {
-				setMemoryText("");
-			});
-		}
-		const notice = state.notice === "" ? null : t(state.notice);
-		return h("div", { className: "dsh-ex" }, h(Styles$1, null), h("div", { className: "dsh-ex-head" }, h("button", {
-			type: "button",
-			className: "dsh-ex-btn" + (state.view === "experts" ? " is-primary" : ""),
-			onClick: function() {
-				setState({ view: "experts" });
-			}
-		}, t("listTitle")), h("button", {
-			type: "button",
-			className: "dsh-ex-btn" + (state.view === "ledger" ? " is-primary" : ""),
-			onClick: function() {
-				setState({ view: "ledger" });
-				refreshLedger();
-			}
-		}, t("ledgerTitle")), state.view === "experts" ? h("button", {
-			type: "button",
-			className: "dsh-ex-btn is-primary",
-			disabled: busy,
-			onClick: function() {
-				startEdit(null);
-			}
-		}, t("create")) : h("button", {
-			type: "button",
-			className: "dsh-ex-btn",
-			disabled: state.ledgerLoading === true,
-			onClick: function() {
-				refreshLedger();
-			}
-		}, t("ledgerRefresh")), state.loading ? h("span", { className: "dsh-ex-hint" }, t("working")) : null), state.error === "" ? null : h("div", { className: "dsh-ex-err" }, t("loadFailed", { error: state.error })), notice === null ? null : h("div", { className: "dsh-ex-ok" }, notice), state.view === "ledger" ? renderLedger() : h("div", { className: "dsh-ex-body" }, h("div", { className: "dsh-ex-list" }, state.experts.length === 0 ? h("div", { className: "dsh-ex-empty" }, t("listEmpty")) : state.experts.map(function(expert) {
-			const isOn = expert.id === state.selected && editing !== true;
-			return h("button", {
-				key: expert.id,
-				type: "button",
-				className: "dsh-ex-item" + (isOn ? " is-on" : ""),
-				onClick: function() {
-					setEditing(false);
-					setState({
-						selected: expert.id,
-						notice: ""
-					});
-				}
-			}, h("span", { className: "dsh-ex-item-name" }, expert.name), h("span", { className: "dsh-ex-item-meta" }, expert.id + " · " + expert.memory.length + (expert.enabled === false ? " · 停用" : "")));
-		})), h("div", { className: "dsh-ex-detail" }, editing ? renderForm() : renderDetail())));
-		/** 渲染审阅台。 */
-		function renderLedger() {
-			if (state.ledgerError !== "") return h("div", { className: "dsh-ex-err" }, t("loadFailed", { error: state.ledgerError }));
-			if (state.ledger.length === 0) return h("div", { className: "dsh-ex-empty" }, t("ledgerEmpty"));
-			return h("div", { className: "dsh-ex-detail" }, h("span", { className: "dsh-ex-hint" }, t("ledgerHint")), h("div", { className: "dsh-ex-memory" }, state.ledger.map(function(entry, index) {
-				return h("div", {
-					key: String(index),
-					className: "dsh-ex-memory-item"
-				}, h("span", { className: "dsh-ex-memory-kind" }, (entry.expertName || entry.expertId) + " · " + (entry.kind === "error" ? t("ledgerError") : t("ledgerNormal"))), h("span", { className: "dsh-ex-memory-text" }, entry.text));
-			})));
-		}
-		/** 渲染表单（新建 / 编辑共用）。 */
-		function renderForm() {
-			const isNew = draft.id === "";
-			return h("div", { className: "dsh-ex-detail" }, h("span", { className: "dsh-ex-title" }, isNew ? t("formTitleCreate") : t("formTitleEdit")), h(Field, {
-				label: t("fieldName"),
-				hint: t("fieldNameHint")
-			}, h("input", {
-				className: "dsh-ex-input",
-				value: draft.name,
-				maxLength: 24,
-				onChange: function(event) {
-					setDraft({
-						...draft,
-						name: event.target.value
-					});
-				}
-			})), h(Field, {
-				label: t("fieldId"),
-				hint: t("fieldIdHint")
-			}, h("input", {
-				className: "dsh-ex-input",
-				value: draft.id,
-				placeholder: "reviewer",
-				disabled: !isNew,
-				onChange: function(event) {
-					setDraft({
-						...draft,
-						id: event.target.value
-					});
-				}
-			})), h(Field, {
-				label: t("fieldDuty"),
-				hint: t("fieldDutyHint")
-			}, h("textarea", {
-				className: "dsh-ex-textarea",
-				value: draft.duty,
-				onChange: function(event) {
-					setDraft({
-						...draft,
-						duty: event.target.value
-					});
-				}
-			})), h(Field, {
-				label: t("fieldModel"),
-				hint: t("fieldModelHint")
-			}, h("div", { className: "dsh-ex-row" }, h("select", {
-				className: "dsh-ex-select",
-				style: {
-					flex: "1",
-					minWidth: "140px"
-				},
-				value: draft.modelProvider,
-				onChange: function(event) {
-					setDraft({
-						...draft,
-						modelProvider: event.target.value,
-						modelName: "",
-						modelEffort: ""
-					});
-				}
-			}, h("option", { value: "" }, t("modelFollowCaller")), providersList.map(function(entry) {
-				return h("option", {
-					key: entry.id,
-					value: entry.id
-				}, entry.name + "（" + entry.id + "）");
-			})), h("select", {
-				className: "dsh-ex-select",
-				style: {
-					flex: "1",
-					minWidth: "160px"
-				},
-				value: draft.modelName,
-				disabled: draft.modelProvider === "",
-				onChange: function(event) {
-					setDraft({
-						...draft,
-						modelName: event.target.value,
-						modelEffort: ""
-					});
-				}
-			}, h("option", { value: "" }, t("modelPickPlaceholder")), modelOptions.map(function(entry) {
-				return h("option", {
-					key: entry.id,
-					value: entry.id
-				}, entry.name);
-			}))), providersList.length === 0 ? h("span", { className: "dsh-ex-hint" }, t("modelEmptyHint", { error: state.providersError ?? "" })) : null), h(Field, {
-				label: t("fieldEffort"),
-				hint: effortsLoading ? t("effortLoading") : draft.modelName !== "" && effortOptions.length === 0 ? t("fieldEffortEmpty") : t("fieldEffortHint")
-			}, h("select", {
-				className: "dsh-ex-select",
-				value: draft.modelEffort,
-				disabled: draft.modelProvider === "" || draft.modelName === "" || effortsLoading,
-				onChange: function(event) {
-					setDraft({
-						...draft,
-						modelEffort: event.target.value
-					});
-				}
-			}, h("option", { value: "" }, t("effortDefault")), effortOptions.map(function(entry) {
-				return h("option", {
-					key: entry.id,
-					value: entry.id,
-					title: entry.description ?? void 0
-				}, entry.name);
-			}), draft.modelEffort !== "" && !effortOptions.some(function(entry) {
-				return entry.id === draft.modelEffort;
-			}) ? h("option", {
-				key: "saved:" + draft.modelEffort,
-				value: draft.modelEffort
-			}, draft.modelEffort) : null)), h(Field, {
-				label: t("fieldPreset"),
-				hint: t("fieldPresetHint")
-			}, h("select", {
-				className: "dsh-ex-select",
-				value: draft.preset,
-				onChange: function(event) {
-					setDraft({
-						...draft,
-						preset: event.target.value
-					});
-				}
-			}, (presetList !== null ? presetList : [
-				{
-					id: "cordis",
-					name: "cordis",
-					description: "定制 DSH 本身（带 dsh-doc 技能）"
-				},
-				{
-					id: "standard",
-					name: "standard",
-					description: "通用编码（读写文件、跑命令、网页）"
-				},
-				{
-					id: "ptc",
-					name: "ptc",
-					description: "通用编码 + 程序化工具调用"
-				},
-				{
-					id: "minimal",
-					name: "minimal",
-					description: "最精简（只有文件读写）"
-				},
-				{
-					id: "chat",
-					name: "chat",
-					description: "纯聊天（不带编码工具）"
-				}
-			]).map(function(entry) {
-				const label = entry.description !== void 0 && entry.description !== "" ? entry.id + " · " + entry.description : entry.name !== void 0 && entry.name !== entry.id ? entry.id + "（" + entry.name + "）" : entry.id;
-				return h("option", {
-					key: entry.id,
-					value: entry.id
-				}, label);
-			}))), h(Field, {
-				label: t("fieldReviewMode"),
-				hint: t("fieldReviewModeHint")
-			}, h("select", {
-				className: "dsh-ex-select",
-				value: draft.reviewMode,
-				onChange: function(event) {
-					setDraft({
-						...draft,
-						reviewMode: event.target.value
-					});
-				}
-			}, h("option", { value: "gate" }, t("reviewModeGate")), h("option", { value: "async" }, t("reviewModeAsync")))), h(Field, {
-				label: t("fieldTrigger"),
-				hint: t("fieldTriggerHint")
-			}, h("select", {
-				className: "dsh-ex-select",
-				value: draft.trigger,
-				onChange: function(event) {
-					setDraft({
-						...draft,
-						trigger: event.target.value
-					});
-				}
-			}, h("option", { value: "manual" }, t("triggerManual")), h("option", { value: "idle" }, t("triggerIdle")), h("option", { value: "whitelist" }, t("triggerWhitelist")))), h(Field, {
-				label: t("fieldWorkdir"),
-				hint: t("fieldWorkdirHint")
-			}, h("input", {
-				className: "dsh-ex-input",
-				value: draft.workdir,
-				onChange: function(event) {
-					setDraft({
-						...draft,
-						workdir: event.target.value
-					});
-				}
-			})), h(Toggle, {
-				label: t("fieldAllowWrite"),
-				hint: t("fieldAllowWriteHint"),
-				checked: draft.allowWrite,
-				onChange: function(next) {
-					setDraft({
-						...draft,
-						allowWrite: next
-					});
-				}
-			}), h(Toggle, {
-				label: t("fieldEnabled"),
-				hint: t("fieldEnabledHint"),
-				checked: draft.enabled,
-				onChange: function(next) {
-					setDraft({
-						...draft,
-						enabled: next
-					});
-				}
-			}), h("div", { className: "dsh-ex-actions" }, h("button", {
-				type: "button",
-				className: "dsh-ex-btn",
-				onClick: cancelEdit,
-				disabled: saving
-			}, t("cancel")), h("button", {
-				type: "button",
-				className: "dsh-ex-btn is-primary",
-				onClick: submit,
-				disabled: saving || draft.name.trim() === "" || draft.duty.trim() === ""
-			}, saving ? t("saving") : t("save"))));
-		}
-		/** 渲染详情（只读 + 记忆管理）。 */
-		function renderDetail() {
-			if (selected === null) return h("div", { className: "dsh-ex-empty" }, t("listEmpty"));
-			return h("div", { className: "dsh-ex-detail" }, h("span", { className: "dsh-ex-title" }, selected.name), h("span", { className: "dsh-ex-hint" }, selected.duty), Array.isArray(selected.criteria) && selected.criteria.length > 0 ? h("div", { className: "dsh-ex-detail" }, h("span", { className: "dsh-ex-label" }, t("criteriaTitle") + "（" + selected.criteria.length + "）"), h("div", { className: "dsh-ex-memory" }, selected.criteria.map(function(item, index) {
-				return h("div", {
-					key: String(index),
-					className: "dsh-ex-memory-item"
-				}, h("span", { className: "dsh-ex-memory-kind" }, String(index + 1)), h("span", { className: "dsh-ex-memory-text" }, item));
-			}))) : h("span", { className: "dsh-ex-hint" }, t("criteriaEmpty")), typeof selected.rawDuty === "string" && selected.rawDuty !== "" ? h("span", { className: "dsh-ex-hint" }, t("rawDutyHint", { count: selected.rawDuty.length })) : null, h("div", { className: "dsh-ex-hint" }, t("sessionLabel") + "：" + (selected.sessionId === "" ? t("sessionNone") : selected.sessionId) + " —— " + t("sessionHint")), h("div", {
-				className: "dsh-ex-row",
-				style: { justifyContent: "flex-end" }
-			}, h("button", {
-				type: "button",
-				className: "dsh-ex-btn",
-				disabled: busy,
-				onClick: function() {
-					reanalyze();
-				}
-			}, t("reanalyze")), h("button", {
-				type: "button",
-				className: "dsh-ex-btn",
-				disabled: busy,
-				onClick: function() {
-					exportPreset();
-				}
-			}, t("exportPreset")), h("button", {
-				type: "button",
-				className: "dsh-ex-btn",
-				disabled: busy,
-				onClick: function() {
-					startEdit(selected);
-				}
-			}, t("edit")), h("button", {
-				type: "button",
-				className: "dsh-ex-btn is-danger",
-				disabled: busy,
-				onClick: dismissCurrent
-			}, t("remove"))), h("span", { className: "dsh-ex-title" }, t("memoryTitle")), selected.memory.length === 0 ? h("div", { className: "dsh-ex-empty" }, t("memoryEmpty")) : h("div", { className: "dsh-ex-memory" }, selected.memory.map(function(entry, index) {
-				return h("div", {
-					key: String(index),
-					className: "dsh-ex-memory-item"
-				}, h("span", { className: "dsh-ex-memory-kind" }, entry.kind), h("span", { className: "dsh-ex-memory-text" }, entry.text), h("button", {
-					type: "button",
-					className: "dsh-ex-btn",
-					disabled: busy,
-					onClick: function() {
-						forget(selected.id, index);
-					}
-				}, t("memoryForget")));
-			})), h("div", { className: "dsh-ex-row" }, h("input", {
-				className: "dsh-ex-input",
-				placeholder: t("memoryPlaceholder"),
-				value: memoryText,
-				onChange: function(event) {
-					setMemoryText(event.target.value);
-				}
-			}), h("button", {
-				type: "button",
-				className: "dsh-ex-btn",
-				disabled: busy || memoryText.trim() === "",
-				onClick: addMemory
-			}, t("memoryAdd"))));
-		}
-	}
-	// src/client/features/expert/index.js
-	var expert_exports = /* @__PURE__ */ __exportAll({
-		HubView: () => HubView,
-		__ui: () => __ui,
-		apply: () => apply$1,
-		dictionaries: () => dictionaries,
-		meta: () => meta
-	});
-	/**
-	* 功能元信息。
-	*
-	* namespace 'pcExpert' —— 新功能，取一个不会与别的包撞的名字。
-	* hubOrder 80 —— 聚合页里排第八（主题 10 / 用量 20 / 插件更新 30 / 加速 40 /
-	* AI 补全 50 / 钉钉 60 / 推理档位 70）。
-	* hubTabKey 'tabExpert' —— 页签标签在聚合页自己的字典里。
-	*/
-	var meta = {
-		id: "expert",
-		namespace: NS$1,
-		hubOrder: 80,
-		hubTabKey: "tabExpert"
-	};
-	/** 完整字典。聚合入口拿它注册 locale 命名空间。 */
-	var dictionaries = {
-		zh: zh$1,
-		en: en$1
-	};
-	/**
-	* 装配本功能。
-	*
-	* 只做一件事：把专家注册进 `@` 菜单。没有会话级槽位，也不起定时器。
-	*
-	* ⚠️ `inputTriggers` 走 `ctx.inject` 的可选注入：没有这条管线的宿主里，
-	*   本功能只是不出现 `@` 分组，插件照常加载。
-	*
-	* @param {object} ctx 插件上下文。
-	* @param {Function} t 本功能命名空间的 translator。
-	*/
-	function apply$1(ctx, t) {
-		const translator = typeof t === "function" ? t : (key) => key;
-		ctx.inject(["inputTriggers"], (scope) => {
-			const service = scope.inputTriggers;
-			if (service === null || service === void 0 || typeof service.registerSource !== "function") return () => {};
-			const source = createMentionSource(translator);
-			return ctx.effect(() => service.registerSource(source), "dsh-usage-aggregator: expert @ source");
-		});
-	}
-	/**
-	* 聚合设置页里本功能的视图。
-	*
-	* @param {{t: Function, ctx: object}} props 属性。
-	* @returns {object} React 元素。
-	*/
-	var HubView = (props) => h(ExpertSettings, props);
-	/**
-	* 离线渲染自检用（scripts/ui-check-expert.mjs）：把组件暴露出来，好在没有
-	* 浏览器的环境里用 react-dom/server 真渲染一遍，抓「组件一渲染就崩」这类只在
-	* 页面上才暴露的问题。运行时不受影响。
-	*/
-	var __ui = {
-		ExpertSettings,
-		createMentionSource,
-		invalidateMentionCache,
 		zh: zh$1,
 		en: en$1
 	};
@@ -11401,8 +10178,7 @@ var dshUsageAggregator = (function(exports) {
 		boost_exports,
 		autocomplete_exports,
 		dingtalk_exports,
-		effort_exports,
-		expert_exports
+		effort_exports
 	];
 	// src/client/hub/i18n.js
 	/** 聚合页的 locale 命名空间。 */
@@ -11416,8 +10192,7 @@ var dshUsageAggregator = (function(exports) {
 		tabAutocomplete: "AI 补全",
 		tabDingtalk: "钉钉",
 		tabEffort: "推理档位",
-		tabExpert: "持久专家",
-		hint: "八块能力在同一个插件里。左侧切换，下方是当前功能的设置。",
+		hint: "七块能力在同一个插件里。左侧切换，下方是当前功能的设置。",
 		empty: "没有可用的功能。",
 		buildAt: "客户端构建于 {at}",
 		quickTitle: "Aggregator"
@@ -11431,8 +10206,7 @@ var dshUsageAggregator = (function(exports) {
 		tabAutocomplete: "AI Complete",
 		tabDingtalk: "DingTalk",
 		tabEffort: "Effort",
-		tabExpert: "Experts",
-		hint: "Eight capabilities in one plugin. Switch below to configure each one.",
+		hint: "Seven capabilities in one plugin. Switch below to configure each one.",
 		empty: "No capability available.",
 		buildAt: "Client built at {at}",
 		quickTitle: "Aggregator"
@@ -11640,7 +10414,7 @@ var dshUsageAggregator = (function(exports) {
 	* 由 vite 的 define 注入。页面上显示它，是为了回答「我改了代码，怎么没生效」——
 	* 看到旧时间戳就知道进程里的还是旧产物。
 	*/
-	var BUILD_AT = "2026-12-16 18:40:48";
+	var BUILD_AT = "2026-12-21 01:30:01";
 	/**
 	* 声明要等的服务。
 	*

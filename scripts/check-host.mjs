@@ -62,7 +62,7 @@ const EXPECTED_NAME = 'dsh-usage-aggregator';
 const EXPECTED_INJECT = ['tools'];
 
 /** 期望注册出来的 Agent 工具名。改名会打断已有会话里的工具调用。 */
-const EXPECTED_TOOLS = ['usage_query', 'plugin_update', 'dingtalk_read', 'dingtalk_find', 'effort_control', 'expert_ask', 'expert_memory', 'expert_assign'];
+const EXPECTED_TOOLS = ['usage_query', 'plugin_update', 'dingtalk_read', 'dingtalk_find', 'effort_control'];
 
 /**
  * 一份覆盖全部功能的 config。
@@ -99,12 +99,6 @@ const FULL_CONFIG = {
   effort: {
     enabled: true,
     notice: '自检用的注入文案',
-  },
-  // 持久专家：显式给一段（不给时 apply 会读 config.expert 的默认值，
-  // 那条路径也该被覆盖到）。
-  expert: {
-    enabled: true,
-    fallback: { provider: 'axzo-one', model: 'auto/deepseek-flash' },
   },
 };
 
